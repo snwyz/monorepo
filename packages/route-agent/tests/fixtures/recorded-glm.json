@@ -1,0 +1,810 @@
+{
+  "noteId": "6accc28f000000001b023b6e",
+  "extraction": {
+    "visits": [
+      {
+        "sequence": 1,
+        "name": "乌鲁木齐",
+        "source_day": 1,
+        "arrival_mode": "driving",
+        "evidence": "十二日自驾路线｜乌鲁木齐起止"
+      },
+      {
+        "sequence": 2,
+        "name": "福海",
+        "source_day": 1,
+        "arrival_mode": "driving",
+        "evidence": "D1｜乌鲁木齐 → S21沙漠高速 → 福海"
+      },
+      {
+        "sequence": 3,
+        "name": "阿勒泰",
+        "source_day": 2,
+        "arrival_mode": "driving",
+        "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+      },
+      {
+        "sequence": 4,
+        "name": "铁热克提",
+        "source_day": 2,
+        "arrival_mode": "driving",
+        "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+      },
+      {
+        "sequence": 5,
+        "name": "白哈巴",
+        "source_day": 3,
+        "arrival_mode": "driving",
+        "evidence": "D3｜铁热克提 → 白哈巴"
+      },
+      {
+        "sequence": 6,
+        "name": "喀纳斯",
+        "source_day": 4,
+        "arrival_mode": "shuttle_bus",
+        "evidence": "D4｜白哈巴 ⇄ 喀纳斯（区间车往返）"
+      },
+      {
+        "sequence": 7,
+        "name": "白哈巴",
+        "source_day": 4,
+        "arrival_mode": "shuttle_bus",
+        "evidence": "白哈巴 ⇄ 喀纳斯（区间车往返）"
+      },
+      {
+        "sequence": 8,
+        "name": "哈巴河",
+        "source_day": 5,
+        "arrival_mode": "driving",
+        "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+      },
+      {
+        "sequence": 9,
+        "name": "布尔津",
+        "source_day": 5,
+        "arrival_mode": "driving",
+        "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+      },
+      {
+        "sequence": 10,
+        "name": "克拉玛依",
+        "source_day": 5,
+        "arrival_mode": "driving",
+        "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+      },
+      {
+        "sequence": 11,
+        "name": "精河",
+        "source_day": 6,
+        "arrival_mode": "driving",
+        "evidence": "D6｜克拉玛依 → 精河 → 温泉县"
+      },
+      {
+        "sequence": 12,
+        "name": "温泉县",
+        "source_day": 6,
+        "arrival_mode": "driving",
+        "evidence": "D6｜克拉玛依 → 精河 → 温泉县"
+      },
+      {
+        "sequence": 13,
+        "name": "赛里木湖",
+        "source_day": 7,
+        "arrival_mode": "driving",
+        "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+      },
+      {
+        "sequence": 14,
+        "name": "果子沟",
+        "source_day": 7,
+        "arrival_mode": "driving",
+        "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+      },
+      {
+        "sequence": 15,
+        "name": "伊宁",
+        "source_day": 7,
+        "arrival_mode": "driving",
+        "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+      },
+      {
+        "sequence": 16,
+        "name": "特克斯八卦城",
+        "source_day": 8,
+        "arrival_mode": "driving",
+        "evidence": "D8｜伊宁 → 特克斯八卦城 → 琼库什台"
+      },
+      {
+        "sequence": 17,
+        "name": "琼库什台",
+        "source_day": 8,
+        "arrival_mode": "driving",
+        "evidence": "D8｜伊宁 → 特克斯八卦城 → 琼库什台"
+      },
+      {
+        "sequence": 18,
+        "name": "巩留",
+        "source_day": 10,
+        "arrival_mode": "driving",
+        "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+      },
+      {
+        "sequence": 19,
+        "name": "新源",
+        "source_day": 10,
+        "arrival_mode": "driving",
+        "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+      },
+      {
+        "sequence": 20,
+        "name": "那拉提",
+        "source_day": 10,
+        "arrival_mode": "driving",
+        "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+      },
+      {
+        "sequence": 21,
+        "name": "巴音布鲁克镇",
+        "source_day": 10,
+        "arrival_mode": "driving",
+        "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+      },
+      {
+        "sequence": 22,
+        "name": "库车大峡谷",
+        "source_day": 11,
+        "arrival_mode": "driving",
+        "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+      },
+      {
+        "sequence": 23,
+        "name": "轮台",
+        "source_day": 11,
+        "arrival_mode": "driving",
+        "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+      },
+      {
+        "sequence": 24,
+        "name": "轮台胡杨林",
+        "source_day": 12,
+        "arrival_mode": "driving",
+        "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+      },
+      {
+        "sequence": 25,
+        "name": "库尔勒",
+        "source_day": 12,
+        "arrival_mode": "driving",
+        "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+      },
+      {
+        "sequence": 26,
+        "name": "乌鲁木齐",
+        "source_day": 12,
+        "arrival_mode": "driving",
+        "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+      }
+    ],
+    "road_requirements": [
+      {
+        "name": "S21沙漠高速",
+        "from": "乌鲁木齐",
+        "to": "福海",
+        "evidence": "D1｜乌鲁木齐 → S21沙漠高速 → 福海"
+      },
+      {
+        "name": "阿禾公路",
+        "from": "阿勒泰",
+        "to": "铁热克提",
+        "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+      },
+      {
+        "name": "独库公路（独库南段）",
+        "from": "巴音布鲁克",
+        "to": "库车大峡谷",
+        "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+      }
+    ],
+    "uncertainties": [
+      "果子沟在原文中列为途经点，可能是峡谷/道路地段而非明确景点，未提供具体入口证据",
+      "D9琼库什台为原地活动（骑马、徒步、看日落），未增设地点",
+      "原文提到伊昭公路和独库北段被封，仅说明未走该路段，未验证封路信息真实性",
+      "白哈巴与喀纳斯之间仅有区间车往返证据，未提供自驾可达证据"
+    ]
+  },
+  "review": {
+    "place_decisions": [
+      {
+        "source_name": "果子沟",
+        "candidate_id": "B0L6771P6A",
+        "needs_confirmation": true,
+        "reason": "D7为温泉县→赛里木湖→果子沟→伊宁的途经点，原文无具体停留点；选霍城县伊犁果子沟作为合理参考候选，精确点位需确认"
+      },
+      {
+        "source_name": "轮台胡杨林",
+        "candidate_id": "B03E400E1E",
+        "needs_confirmation": true,
+        "reason": "原文仅提轮台胡杨林，选塔里木胡杨林公园（轮台县轮南镇沙漠公路旁）为参考候选，未提具体入口"
+      },
+      {
+        "source_name": "白哈巴",
+        "candidate_id": "B0FFHA1OK9",
+        "needs_confirmation": true,
+        "reason": "原文为白哈巴住宿并往返喀纳斯，选白哈巴村为参考候选，未提具体停车或入口"
+      },
+      {
+        "source_name": "喀纳斯",
+        "candidate_id": "B038A0061O",
+        "needs_confirmation": true,
+        "reason": "D4乘区间车往返喀纳斯，未提具体入口；选喀纳斯景区为参考候选，需确认具体到达点"
+      },
+      {
+        "source_name": "赛里木湖",
+        "candidate_id": "B038D0LN3D",
+        "needs_confirmation": true,
+        "reason": "D7途经赛里木湖，原文未提东门/西门等入口，选国家级风景名胜区为参考候选"
+      },
+      {
+        "source_name": "那拉提",
+        "candidate_id": "B03E70MJKW",
+        "needs_confirmation": true,
+        "reason": "D10途经那拉提，原文未提入口或停留细节，选那拉提风景区为参考候选"
+      },
+      {
+        "source_name": "巴音布鲁克",
+        "candidate_id": "B0FFKW4SWD",
+        "needs_confirmation": true,
+        "reason": "原文住宿为巴音布鲁克镇，选巴音布鲁克镇所在候选为参考，具体住宿位置需确认"
+      }
+    ],
+    "uncertainties": [
+      "果子沟原文仅为途经，未指明观景台或大桥等具体点位",
+      "轮台胡杨林、赛里木湖、那拉提、喀纳斯、白哈巴均未给出明确入口或停车点，所选候选仅为地名/景区参考",
+      "巴音布鲁克具体住宿位置（镇内）未在原文指明",
+      "D11终点为轮台而非库车，road-b仅覆盖巴音布鲁克至库车大峡谷段，库车大峡谷至轮台段无候选覆盖"
+    ],
+    "road_decisions": [
+      {
+        "task_id": "duku",
+        "candidate_id": "road-b",
+        "rejected_candidate_ids": ["road-a"],
+        "reason": "D11笔记意图为巴音布鲁克经独库南段至库车大峡谷，road-b约190公里、主体为G217独库公路，符合独库南段走向；road-a为绕行路线（G216+G218为主，仅28公里G217），不符合笔记道路意图"
+      }
+    ]
+  },
+  "evidence": {
+    "placeTasks": [
+      {
+        "sourceName": "果子沟",
+        "candidates": [
+          {
+            "id": "B03850LXF1",
+            "name": "果子沟",
+            "coordinate": [83.558859, 46.145554],
+            "kind": "other",
+            "district": "新疆维吾尔自治区塔城地区托里县"
+          },
+          {
+            "id": "B0FFFDXFBK",
+            "name": "果子沟大桥",
+            "coordinate": [81.140191, 44.475984],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0L6771P6A",
+            "name": "伊犁果子沟",
+            "coordinate": [81.166458, 44.46541],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0LBZHH7PQ",
+            "name": "云龙栖大酒店(果子沟观景台店)",
+            "coordinate": [81.160666, 44.475351],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B03E700B1X",
+            "name": "果子沟瀑布",
+            "coordinate": [81.179838, 44.458465],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0KU7M7BSX",
+            "name": "果子沟观景台",
+            "coordinate": [81.163958, 44.474484],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0FFJGPUQI",
+            "name": "果子沟牧场",
+            "coordinate": [80.938619, 44.31685],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0M6O7M59M",
+            "name": "果子沟观景台地上停车场",
+            "coordinate": [81.166934, 44.46542],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          },
+          {
+            "id": "B0GRUU7Q5N",
+            "name": "赛里木湖果子沟民宿",
+            "coordinate": [81.167552, 44.459608],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县"
+          }
+        ]
+      },
+      {
+        "sourceName": "轮台胡杨林",
+        "candidates": [
+          {
+            "id": "B03E400HJ1",
+            "name": "轮台县",
+            "coordinate": [84.251508, 41.778043],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B03E400E1E",
+            "name": "塔里木胡杨林公园",
+            "coordinate": [84.210727, 41.256734],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B0FFL6977I",
+            "name": "轮台胡杨酒店",
+            "coordinate": [84.209286, 41.249356],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B03E400E1H",
+            "name": "塔里木胡杨林公园停车场",
+            "coordinate": [84.2099, 41.249707],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B03E400EO0",
+            "name": "轮台县胡杨林管护站",
+            "coordinate": [84.256134, 41.772531],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B0H1PPEYEM",
+            "name": "小胡杨林",
+            "coordinate": [84.903112, 41.981146],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B0K2AZZLF5",
+            "name": "塔里木胡杨林观景台餐厅(暂停营业)",
+            "coordinate": [84.210523, 41.251306],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B0H2JSTYCB",
+            "name": "塔里木胡杨林公园(西门)",
+            "coordinate": [84.210748, 41.251769],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          },
+          {
+            "id": "B0JUZCDSCI",
+            "name": "八方客餐厅",
+            "coordinate": [84.210744, 41.251002],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县"
+          }
+        ]
+      },
+      {
+        "sourceName": "白哈巴",
+        "candidates": [
+          {
+            "id": "B0FFJH4B8Z",
+            "name": "白哈巴景区",
+            "coordinate": [86.783913, 48.693499],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0FFHA1OK9",
+            "name": "白哈巴村",
+            "coordinate": [86.783893, 48.693531],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0KRFUT5ZN",
+            "name": "白哈巴西北第一村-石碑",
+            "coordinate": [86.7796, 48.696514],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0KUMH6NW7",
+            "name": "白哈巴新村观景台",
+            "coordinate": [86.784978, 48.690707],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0HRSZQ7M1",
+            "name": "白哈巴风景区游客中心",
+            "coordinate": [86.797897, 48.689991],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0J2PCDAR3",
+            "name": "白哈巴风景区游客中心停车场",
+            "coordinate": [86.797343, 48.689467],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0JR9CLC1N",
+            "name": "白哈巴风景区停车点",
+            "coordinate": [86.78144, 48.682104],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0KRB5R45W",
+            "name": "白哈巴存欢民宿",
+            "coordinate": [86.780359, 48.686265],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0FFLHQFH3",
+            "name": "白哈巴村停车场",
+            "coordinate": [86.777679, 48.692622],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          },
+          {
+            "id": "B0LUGME6BT",
+            "name": "白哈巴村考拉精品民宿",
+            "coordinate": [86.786404, 48.6962],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区哈巴河县"
+          }
+        ]
+      },
+      {
+        "sourceName": "喀纳斯",
+        "candidates": [
+          {
+            "id": "B038A0061O",
+            "name": "喀纳斯景区",
+            "coordinate": [86.999057, 48.607285],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0JAPA1S19",
+            "name": "喀纳斯塔桥",
+            "coordinate": [86.880102, 47.699676],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0FFFQ6VG0",
+            "name": "喀纳斯湖",
+            "coordinate": [87.055797, 48.82663],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0H0AUVJ5M",
+            "name": "喀纳斯湖景区",
+            "coordinate": [87.07132, 48.764264],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0M6NSE8FP",
+            "name": "喀纳斯老桥",
+            "coordinate": [87.031829, 48.695764],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0FFLIE3KF",
+            "name": "喀纳斯湖边观景台",
+            "coordinate": [87.025867, 48.712438],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0FFLBPIDY",
+            "name": "喀纳斯景区-神仙湾",
+            "coordinate": [87.040845, 48.658992],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0FFLBPIOC",
+            "name": "喀纳斯景区-月亮湾",
+            "coordinate": [87.045764, 48.640995],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B038A0LOFX",
+            "name": "布尔津喀纳斯机场",
+            "coordinate": [87.000724, 48.222971],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          },
+          {
+            "id": "B0FFG9LGII",
+            "name": "喀纳斯旧村",
+            "coordinate": [87.034676, 48.695694],
+            "kind": "other",
+            "district": "新疆维吾尔自治区阿勒泰地区布尔津县"
+          }
+        ]
+      },
+      {
+        "sourceName": "赛里木湖",
+        "candidates": [
+          {
+            "id": "B038D0LN3D",
+            "name": "赛里木湖国家级风景名胜区",
+            "coordinate": [81.386542, 44.617077],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0FFFQ6VG6",
+            "name": "赛里木湖",
+            "coordinate": [81.172193, 44.604112],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0FFKLFJNS",
+            "name": "赛里木湖点将台",
+            "coordinate": [81.070187, 44.688238],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0L3SC3CB5",
+            "name": "赛里木湖S弯",
+            "coordinate": [81.129894, 44.511175],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0L0X5M3FK",
+            "name": "赛里木湖城际酒店",
+            "coordinate": [81.385287, 44.619555],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0M64RJWE2",
+            "name": "赛里木湖逸扉酒店",
+            "coordinate": [81.38451, 44.623479],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0FFM98V9Y",
+            "name": "赛里木湖景区金花紫卉",
+            "coordinate": [81.083919, 44.52889],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0LDDH4DIQ",
+            "name": "赛里木湖万豪AC酒店",
+            "coordinate": [81.385075, 44.618809],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0LBAAXWPF",
+            "name": "赛里木湖灯塔",
+            "coordinate": [81.093503, 44.523709],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          },
+          {
+            "id": "B0LBHHLJ6N",
+            "name": "赛里木湖婚姻登记中心",
+            "coordinate": [81.386332, 44.615261],
+            "kind": "other",
+            "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市"
+          }
+        ]
+      },
+      {
+        "sourceName": "那拉提",
+        "candidates": [
+          {
+            "id": "B03E70MJKW",
+            "name": "那拉提风景区",
+            "coordinate": [84.023757, 43.239725],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B03E70M4FQ",
+            "name": "那拉提河谷草原",
+            "coordinate": [84.229038, 43.292522],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0FFG6J6J1",
+            "name": "那拉提草原-游牧人家",
+            "coordinate": [83.941909, 43.209219],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0FFH44Y6D",
+            "name": "那拉提杏花谷",
+            "coordinate": [83.438162, 43.535168],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0FFI6JY5A",
+            "name": "花海那拉提",
+            "coordinate": [84.148288, 43.315068],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0JUGY0L7W",
+            "name": "那拉提万森度假酒店",
+            "coordinate": [83.995272, 43.330007],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B03E70M6G5",
+            "name": "那拉提客运中心",
+            "coordinate": [84.000328, 43.327279],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0FFGTCZIK",
+            "name": "那拉提旅游度假区-塔吾萨尼",
+            "coordinate": [84.061166, 43.308692],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          },
+          {
+            "id": "B0LDS701ZQ",
+            "name": "那拉提绿发英迪格酒店",
+            "coordinate": [84.036304, 43.318954],
+            "kind": "other",
+            "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县"
+          }
+        ]
+      },
+      {
+        "sourceName": "巴音布鲁克",
+        "candidates": [
+          {
+            "id": "B0FFKW4SWD",
+            "name": "巴音布鲁克",
+            "coordinate": [84.14412, 43.025805],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0FFGLQNN0",
+            "name": "巴音布鲁克大草原",
+            "coordinate": [84.432649, 42.763958],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0HUZAIXKS",
+            "name": "巴音布鲁克景区(大门)",
+            "coordinate": [84.135156, 43.015829],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0FFF35QGD",
+            "name": "巴音布鲁克天鹅湖风景区(暂停开放)",
+            "coordinate": [84.134136, 43.012549],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0K6SC65P3",
+            "name": "和静巴音布鲁克机场",
+            "coordinate": [83.997583, 42.976994],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0HUZAHW13",
+            "name": "巴音布鲁克大草原售票处",
+            "coordinate": [84.159156, 43.033288],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0J1NADO7F",
+            "name": "巴音布鲁克浩博酒店",
+            "coordinate": [84.147192, 43.029979],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0I1XAKD0O",
+            "name": "巴音布鲁克九重天酒店",
+            "coordinate": [84.15432, 43.031372],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          },
+          {
+            "id": "B0FFL93UYF",
+            "name": "巴音布鲁克镇人民政府",
+            "coordinate": [84.148424, 43.032469],
+            "kind": "other",
+            "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县"
+          }
+        ]
+      }
+    ],
+    "roadTasks": [
+      {
+        "id": "duku",
+        "requirementName": "独库南段",
+        "fromName": "巴音布鲁克",
+        "toName": "库车大峡谷",
+        "requiredRefs": ["G217"],
+        "minimumCoverageRatio": 0.7,
+        "candidates": [
+          {
+            "id": "road-a",
+            "source": "routing",
+            "distanceMeters": 705600,
+            "sections": [
+              {
+                "ref": "G217",
+                "distanceMeters": 28000
+              }
+            ]
+          },
+          {
+            "id": "road-b",
+            "source": "reference",
+            "distanceMeters": 190358.9,
+            "sections": [
+              {
+                "ref": "G217",
+                "distanceMeters": 189734.4
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

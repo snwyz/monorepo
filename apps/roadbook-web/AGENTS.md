@@ -43,6 +43,7 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 | ------------------------------ | --------------------------------------------------------------------------------- |
 | 讨论或实施整个 Web 的职责边界与状态架构重构 | `apps/roadbook-web/docs/迭代文档/2026-10-07-Web职责边界与状态架构重构方案.md`（核心试点已实施；外围迁移与独立性能验收尚未完成；不代表安装授权） |
 | 了解当前腾讯地图和路线规划实现 | `apps/roadbook-web/docs/迭代文档/2026-09-18-腾讯地图Web适配与路线规划体验迭代.md` |
+| 实现笔记链接导入、解析器或模型切换 | `packages/route-import/README.md`；`packages/route-agent/README.md`；`apps/roadbook-web/docs/迭代文档/2026-10-12-笔记链接路线导入验证.md`；`apps/roadbook-web/docs/验证文档.md` |
 | 了解桌面目录、规划与详情的统一面板 | `apps/roadbook-web/docs/迭代文档/2026-10-07-桌面路线工作面板整合.md` |
 | 设计、实现或验证路线海拔与持续坡段 | `apps/roadbook-web/docs/需求文档/路线海拔与持续坡段分析需求_V1.0.md`；`apps/roadbook-web/docs/迭代文档/2026-10-07-路线起伏与持续坡段分析迭代准备.md` |
 | 评估未来完整多日路线能力       | `apps/roadbook-web/docs/refel/多日自驾环线路线规划工具-产品需求文档.md`           |

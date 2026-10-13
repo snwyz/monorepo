@@ -1,0 +1,2253 @@
+{
+  "task_id": "24db831b-f6ed-40d7-b4a7-69ae21ea0ea4",
+  "verified_at_utc": "2026-10-12T14:53:50.419399+00:00",
+  "task_status": "awaiting_route_review",
+  "note_id": "6accc28f000000001b023b6e",
+  "title": "北疆十二日·山河入秋｜4000 公里自驾北疆",
+  "description_chars": 1081,
+  "image_count": 11,
+  "note_field_names": [
+    "time",
+    "lastUpdateTime",
+    "poi",
+    "noteId",
+    "interactInfo",
+    "imageList",
+    "tagList",
+    "atUserList",
+    "shareInfo",
+    "type",
+    "title",
+    "desc",
+    "user",
+    "cover"
+  ],
+  "route_extraction": {
+    "visits": [
+      {
+        "sequence": 1,
+        "source_day": 1,
+        "source_name": "乌鲁木齐",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 2,
+        "source_day": 1,
+        "source_name": "福海",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 3,
+        "source_day": 2,
+        "source_name": "阿勒泰",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 4,
+        "source_day": 2,
+        "source_name": "铁热克提",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 5,
+        "source_day": 3,
+        "source_name": "白哈巴",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 6,
+        "source_day": 4,
+        "source_name": "喀纳斯",
+        "arrival_mode": "shuttle_bus"
+      },
+      {
+        "sequence": 7,
+        "source_day": 4,
+        "source_name": "白哈巴",
+        "arrival_mode": "shuttle_bus"
+      },
+      {
+        "sequence": 8,
+        "source_day": 5,
+        "source_name": "哈巴河",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 9,
+        "source_day": 5,
+        "source_name": "布尔津",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 10,
+        "source_day": 5,
+        "source_name": "克拉玛依",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 11,
+        "source_day": 6,
+        "source_name": "精河",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 12,
+        "source_day": 6,
+        "source_name": "温泉县",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 13,
+        "source_day": 7,
+        "source_name": "赛里木湖",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 14,
+        "source_day": 7,
+        "source_name": "果子沟",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 15,
+        "source_day": 7,
+        "source_name": "伊宁",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 16,
+        "source_day": 8,
+        "source_name": "特克斯八卦城",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 17,
+        "source_day": 8,
+        "source_name": "琼库什台",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 18,
+        "source_day": 10,
+        "source_name": "巩留",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 19,
+        "source_day": 10,
+        "source_name": "新源",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 20,
+        "source_day": 10,
+        "source_name": "那拉提",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 21,
+        "source_day": 10,
+        "source_name": "巴音布鲁克",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 22,
+        "source_day": 11,
+        "source_name": "库车大峡谷",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 23,
+        "source_day": 11,
+        "source_name": "轮台",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 24,
+        "source_day": 12,
+        "source_name": "轮台胡杨林",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 25,
+        "source_day": 12,
+        "source_name": "库尔勒",
+        "arrival_mode": "driving"
+      },
+      {
+        "sequence": 26,
+        "source_day": 12,
+        "source_name": "乌鲁木齐",
+        "arrival_mode": "driving"
+      }
+    ],
+    "road_requirements": [
+      {
+        "source_day": 1,
+        "name": "S21沙漠高速",
+        "status": "道路约束待落实"
+      },
+      {
+        "source_day": 2,
+        "name": "阿禾公路",
+        "status": "道路约束待落实"
+      },
+      {
+        "source_day": 11,
+        "name": "独库南段",
+        "status": "道路约束待落实"
+      }
+    ],
+    "excluded_activities": [
+      {
+        "source_day": 9,
+        "reason": "原地活动，没有地点间移动"
+      }
+    ]
+  },
+  "image_verification": [
+    {
+      "index": 1,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 181094,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 2,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 149125,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 3,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 306162,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 4,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 350328,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 5,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 248563,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 6,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 152435,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 7,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 192748,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 8,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 417083,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 9,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 268132,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 10,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 232294,
+      "format": "jpeg",
+      "status": "readable"
+    },
+    {
+      "index": 11,
+      "http_status": "200",
+      "content_type": "image/jpeg",
+      "bytes": 126999,
+      "format": "jpeg",
+      "status": "readable"
+    }
+  ],
+  "place_matches": [
+    {
+      "source_name": "乌鲁木齐",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B0FFFQ2NHY",
+          "name": "乌鲁木齐站",
+          "district": "新疆维吾尔自治区乌鲁木齐市头屯河区",
+          "adcode": "650106",
+          "location": "87.528997,43.840272"
+        },
+        {
+          "id": "B03DF03BCF",
+          "name": "乌鲁木齐南站",
+          "district": "新疆维吾尔自治区乌鲁木齐市沙依巴克区",
+          "adcode": "650103",
+          "location": "87.585627,43.780419"
+        },
+        {
+          "id": "B03DF0668Z",
+          "name": "乌鲁木齐天山国际机场",
+          "district": "新疆维吾尔自治区乌鲁木齐市新市区",
+          "adcode": "650104",
+          "location": "87.481092,43.917012"
+        },
+        {
+          "id": "B0FFH9PUUW",
+          "name": "乌鲁木齐站(北进站口)",
+          "district": "新疆维吾尔自治区乌鲁木齐市头屯河区",
+          "adcode": "650106",
+          "location": "87.530489,43.841776"
+        },
+        {
+          "id": "B0FFH9HBUT",
+          "name": "乌鲁木齐站(南进站口)",
+          "district": "新疆维吾尔自治区乌鲁木齐市头屯河区",
+          "adcode": "650106",
+          "location": "87.528403,43.839571"
+        },
+        {
+          "id": "B03DF0109D",
+          "name": "乌鲁木齐市植物园",
+          "district": "新疆维吾尔自治区乌鲁木齐市新市区",
+          "adcode": "650104",
+          "location": "87.556274,43.890807"
+        },
+        {
+          "id": "B0HA1CFMTU",
+          "name": "乌鲁木齐市博物馆",
+          "district": "新疆维吾尔自治区乌鲁木齐市水磨沟区",
+          "adcode": "650105",
+          "location": "87.619092,43.870987"
+        },
+        {
+          "id": "B0FFJ4BG5D",
+          "name": "乌鲁木齐铁路局",
+          "district": "新疆维吾尔自治区乌鲁木齐市新市区",
+          "adcode": "650104",
+          "location": "87.559932,43.870991"
+        },
+        {
+          "id": "B0FFH6KZ0U",
+          "name": "乌鲁木齐市第十二中学",
+          "district": "新疆维吾尔自治区乌鲁木齐市沙依巴克区",
+          "adcode": "650103",
+          "location": "87.584691,43.761484"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "福海",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A00602",
+          "name": "福海县",
+          "district": "新疆维吾尔自治区阿勒泰地区福海县",
+          "adcode": "654323",
+          "location": "87.486703,47.111919"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "阿勒泰",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A005YY",
+          "name": "阿勒泰市",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.131842,47.827309"
+        },
+        {
+          "id": "B0FFI1Z611",
+          "name": "阿勒泰站",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.090818,47.719282"
+        },
+        {
+          "id": "B0FFIZTDBE",
+          "name": "阿勒泰博物馆",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.125913,47.810913"
+        },
+        {
+          "id": "B038A0LPOW",
+          "name": "阿勒泰客运站",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.129288,47.825014"
+        },
+        {
+          "id": "B0H2JSUDF3",
+          "name": "阿勒泰吉域合酒店",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.127416,47.806942"
+        },
+        {
+          "id": "B0IRYADM8Q",
+          "name": "阿勒泰雪都机场(国内出发)",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.093493,47.753393"
+        },
+        {
+          "id": "B0HKKDHP7L",
+          "name": "阿勒泰市人民政府",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.131949,47.827056"
+        },
+        {
+          "id": "B0K39CEQ7D",
+          "name": "阿勒泰尊茂宝石酒店",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.123854,47.803227"
+        },
+        {
+          "id": "B0IRYABXLB",
+          "name": "阿勒泰雪都机场(国内到达)",
+          "district": "新疆维吾尔自治区阿勒泰地区阿勒泰市",
+          "adcode": "654301",
+          "location": "88.094456,47.753086"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "铁热克提",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A0LOVH",
+          "name": "铁热克提乡人民政府",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.701153,48.475301"
+        },
+        {
+          "id": "B0HUZLIMIQ",
+          "name": "喀纳斯景区铁热克提门票站",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.704144,48.524716"
+        },
+        {
+          "id": "B0J1NHF6P7",
+          "name": "中国石油新疆销售有限公司哈巴河铁热克提加油站",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.708097,48.469466"
+        },
+        {
+          "id": "B0FFI27X4P",
+          "name": "铁热克提村",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.704421,48.476584"
+        },
+        {
+          "id": "B038A006ZT",
+          "name": "铁热克提",
+          "district": "新疆维吾尔自治区阿勒泰地区富蕴县",
+          "adcode": "654322",
+          "location": "89.028155,46.579668"
+        },
+        {
+          "id": "B0K1LUC21Y",
+          "name": "铁热克提别力克山庄",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.706261,48.471433"
+        },
+        {
+          "id": "B03E7000UW",
+          "name": "铁热克提村",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.327045,43.225301"
+        },
+        {
+          "id": "B03850M3RR",
+          "name": "铁热克提",
+          "district": "新疆维吾尔自治区塔城地区塔城市",
+          "adcode": "654201",
+          "location": "83.130941,47.021819"
+        },
+        {
+          "id": "B0FFHLSXLD",
+          "name": "哈巴河县公安局铁热克提乡边防派出所",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.706562,48.475001"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "白哈巴",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B0FFJH4B8Z",
+          "name": "白哈巴景区",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.783913,48.693499"
+        },
+        {
+          "id": "B0FFHA1OK9",
+          "name": "白哈巴村",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.783893,48.693531"
+        },
+        {
+          "id": "B0KRFUT5ZN",
+          "name": "白哈巴西北第一村-石碑",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.779600,48.696514"
+        },
+        {
+          "id": "B0KUMH6NW7",
+          "name": "白哈巴新村观景台",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.784978,48.690707"
+        },
+        {
+          "id": "B0HRSZQ7M1",
+          "name": "白哈巴风景区游客中心",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.797897,48.689991"
+        },
+        {
+          "id": "B0J2PCDAR3",
+          "name": "白哈巴风景区游客中心停车场",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.797343,48.689467"
+        },
+        {
+          "id": "B0JR9CLC1N",
+          "name": "白哈巴风景区停车点",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.781440,48.682104"
+        },
+        {
+          "id": "B0KRB5R45W",
+          "name": "白哈巴存欢民宿",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.780359,48.686265"
+        },
+        {
+          "id": "B0FFLHQFH3",
+          "name": "白哈巴村停车场",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.777679,48.692622"
+        },
+        {
+          "id": "B0LUGME6BT",
+          "name": "白哈巴村考拉精品民宿",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.786404,48.696200"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "喀纳斯",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A0061O",
+          "name": "喀纳斯景区",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.999057,48.607285"
+        },
+        {
+          "id": "B0JAPA1S19",
+          "name": "喀纳斯塔桥",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.880102,47.699676"
+        },
+        {
+          "id": "B0FFFQ6VG0",
+          "name": "喀纳斯湖",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.055797,48.826630"
+        },
+        {
+          "id": "B0H0AUVJ5M",
+          "name": "喀纳斯湖景区",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.071320,48.764264"
+        },
+        {
+          "id": "B0M6NSE8FP",
+          "name": "喀纳斯老桥",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.031829,48.695764"
+        },
+        {
+          "id": "B0FFLIE3KF",
+          "name": "喀纳斯湖边观景台",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.025867,48.712438"
+        },
+        {
+          "id": "B0FFLBPIDY",
+          "name": "喀纳斯景区-神仙湾",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.040845,48.658992"
+        },
+        {
+          "id": "B0FFLBPIOC",
+          "name": "喀纳斯景区-月亮湾",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.045764,48.640995"
+        },
+        {
+          "id": "B038A0LOFX",
+          "name": "布尔津喀纳斯机场",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.000724,48.222971"
+        },
+        {
+          "id": "B0FFG9LGII",
+          "name": "喀纳斯旧村",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.034676,48.695694"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "哈巴河",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A0061G",
+          "name": "哈巴河县",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.418621,48.060846"
+        },
+        {
+          "id": "B0FFGXCAJN",
+          "name": "哈巴河",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.370024,48.099964"
+        },
+        {
+          "id": "B0FFGXCAJ7",
+          "name": "哈巴河",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.228602,47.895103"
+        },
+        {
+          "id": "B038A0LOCH",
+          "name": "哈巴河客运站",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.428490,48.057884"
+        },
+        {
+          "id": "B0FFFEFDOR",
+          "name": "哈巴河宾馆",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.428390,48.065194"
+        },
+        {
+          "id": "B038A005NW",
+          "name": "哈巴河县人民政府",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.418117,48.060865"
+        },
+        {
+          "id": "B0L0UUVTGI",
+          "name": "哈巴河县人民医院",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.426408,48.075554"
+        },
+        {
+          "id": "B0LUS72VE2",
+          "name": "汉庭酒店(阿勒泰哈巴河店)",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.434238,48.054652"
+        },
+        {
+          "id": "B0KD9DKFZX",
+          "name": "哈巴河璞悦东方酒店",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "86.423014,48.070121"
+        },
+        {
+          "id": "B0FFF33PYQ",
+          "name": "一八五团机关(阿勒泰地区哈巴河县)",
+          "district": "新疆维吾尔自治区阿勒泰地区哈巴河县",
+          "adcode": "654324",
+          "location": "85.611669,48.138043"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "布尔津",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038A0M47C",
+          "name": "布尔津县",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.875043,47.701892"
+        },
+        {
+          "id": "B038A002LC",
+          "name": "布尔津客运站",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.868162,47.704582"
+        },
+        {
+          "id": "B038A0LOFX",
+          "name": "布尔津喀纳斯机场",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "87.000724,48.222971"
+        },
+        {
+          "id": "B0FFIVCGO7",
+          "name": "布尔津俄罗斯步行街",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.854703,47.700030"
+        },
+        {
+          "id": "B0H0PRF9JK",
+          "name": "布尔津河景观桥",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.841099,47.715957"
+        },
+        {
+          "id": "B0FFG9MP90",
+          "name": "布尔津西大桥",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.840860,47.715292"
+        },
+        {
+          "id": "B038A005PP",
+          "name": "布尔津旅游宾馆",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.857837,47.701885"
+        },
+        {
+          "id": "B0JR4D4P4S",
+          "name": "布尔津夜光城假日酒店",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.874475,47.697771"
+        },
+        {
+          "id": "B038A002MI",
+          "name": "布尔津商贸城",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.863976,47.703468"
+        },
+        {
+          "id": "B0L26DEMNM",
+          "name": "布尔津不大酒店",
+          "district": "新疆维吾尔自治区阿勒泰地区布尔津县",
+          "adcode": "654321",
+          "location": "86.867938,47.704897"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "克拉玛依",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03DE0LOYD",
+          "name": "克拉玛依站",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.894794,45.528757"
+        },
+        {
+          "id": "B0FFHEAMZP",
+          "name": "克拉玛依大学城",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.932615,45.547504"
+        },
+        {
+          "id": "B03DE005T8",
+          "name": "克拉玛依开放大学",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.860464,45.612438"
+        },
+        {
+          "id": "B03DE007OP",
+          "name": "克拉玛依古海机场",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.956853,45.467354"
+        },
+        {
+          "id": "B03DE0LVC2",
+          "name": "克拉玛依站(出站口)",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.895611,45.528764"
+        },
+        {
+          "id": "B03DE0LRVK",
+          "name": "克拉玛依市图书馆",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.884568,45.564891"
+        },
+        {
+          "id": "B03DE0LVC1",
+          "name": "克拉玛依站(进站口)",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.894689,45.528255"
+        },
+        {
+          "id": "B0FFF5Y149",
+          "name": "克拉玛依雪莲宾馆",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.878676,45.568189"
+        },
+        {
+          "id": "B03DE005Z6",
+          "name": "克拉玛依客运站",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.869879,45.590384"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "精河",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038D004WQ",
+          "name": "精河县",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.890709,44.599202"
+        },
+        {
+          "id": "B038D00008",
+          "name": "精河站",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "83.024831,44.635864"
+        },
+        {
+          "id": "B038D0LN32",
+          "name": "精河南站",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.921320,44.605774"
+        },
+        {
+          "id": "B0IDSLOHUX",
+          "name": "精河迎宾馆",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.874755,44.603558"
+        },
+        {
+          "id": "B0LAAROI7V",
+          "name": "精河万达美华酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.869211,44.599809"
+        },
+        {
+          "id": "B0IG2S6IPX",
+          "name": "精河县人民政府",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.889847,44.605138"
+        },
+        {
+          "id": "B038D005NM",
+          "name": "精河生态园",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.879310,44.601880"
+        },
+        {
+          "id": "B038D0042P",
+          "name": "精河商场",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.894517,44.603903"
+        },
+        {
+          "id": "B0LDM7EHT6",
+          "name": "精河县乌图精仙女湖",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "83.297641,44.164621"
+        },
+        {
+          "id": "B0LDBR20Z8",
+          "name": "西渡(精河)酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州精河县",
+          "adcode": "652722",
+          "location": "82.857137,44.590058"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "温泉县",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038D004VF",
+          "name": "温泉县",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.024828,44.968857"
+        },
+        {
+          "id": "B038D000SN",
+          "name": "温泉县人民政府",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.024934,44.969249"
+        },
+        {
+          "id": "B0J1UMZA58",
+          "name": "温泉县天泉酒店(湿地公园店)",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.026093,44.973573"
+        },
+        {
+          "id": "B0K0AMTE60",
+          "name": "温泉县莲花池温泉(暂停营业)",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.028600,44.978015"
+        },
+        {
+          "id": "B0HA4USZ9C",
+          "name": "温泉县鄂托克赛尔天泉景区",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "80.858634,44.800069"
+        },
+        {
+          "id": "B0FFKJK2A2",
+          "name": "温泉县人民医院",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.018477,44.967355"
+        },
+        {
+          "id": "B0HR0SU5D9",
+          "name": "温泉县河谷林景区",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.000129,44.987867"
+        },
+        {
+          "id": "B0LKJ52E17",
+          "name": "温泉县泉韵酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.037656,44.984578"
+        },
+        {
+          "id": "B0IDR5H583",
+          "name": "新疆温泉县哈日布呼镇红十月社区",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.631724,45.003634"
+        },
+        {
+          "id": "B038D000S5",
+          "name": "温泉县高级中学",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州温泉县",
+          "adcode": "652723",
+          "location": "81.028015,44.964634"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "赛里木湖",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B038D0LN3D",
+          "name": "赛里木湖国家级风景名胜区",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.386542,44.617077"
+        },
+        {
+          "id": "B0FFFQ6VG6",
+          "name": "赛里木湖",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.172193,44.604112"
+        },
+        {
+          "id": "B0FFKLFJNS",
+          "name": "赛里木湖点将台",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.070187,44.688238"
+        },
+        {
+          "id": "B0L3SC3CB5",
+          "name": "赛里木湖S弯",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.129894,44.511175"
+        },
+        {
+          "id": "B0L0X5M3FK",
+          "name": "赛里木湖城际酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.385287,44.619555"
+        },
+        {
+          "id": "B0M64RJWE2",
+          "name": "赛里木湖逸扉酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.384510,44.623479"
+        },
+        {
+          "id": "B0FFM98V9Y",
+          "name": "赛里木湖景区金花紫卉",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.083919,44.528890"
+        },
+        {
+          "id": "B0LDDH4DIQ",
+          "name": "赛里木湖万豪AC酒店",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.385075,44.618809"
+        },
+        {
+          "id": "B0LBAAXWPF",
+          "name": "赛里木湖灯塔",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.093503,44.523709"
+        },
+        {
+          "id": "B0LBHHLJ6N",
+          "name": "赛里木湖婚姻登记中心",
+          "district": "新疆维吾尔自治区博尔塔拉蒙古自治州博乐市",
+          "adcode": "652701",
+          "location": "81.386332,44.615261"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "果子沟",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03850LXF1",
+          "name": "果子沟",
+          "district": "新疆维吾尔自治区塔城地区托里县",
+          "adcode": "654224",
+          "location": "83.558859,46.145554"
+        },
+        {
+          "id": "B0FFFDXFBK",
+          "name": "果子沟大桥",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.140191,44.475984"
+        },
+        {
+          "id": "B0L6771P6A",
+          "name": "伊犁果子沟",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.166458,44.465410"
+        },
+        {
+          "id": "B0LBZHH7PQ",
+          "name": "云龙栖大酒店(果子沟观景台店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.160666,44.475351"
+        },
+        {
+          "id": "B03E700B1X",
+          "name": "果子沟瀑布",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.179838,44.458465"
+        },
+        {
+          "id": "B0KU7M7BSX",
+          "name": "果子沟观景台",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.163958,44.474484"
+        },
+        {
+          "id": "B0FFJGPUQI",
+          "name": "果子沟牧场",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "80.938619,44.316850"
+        },
+        {
+          "id": "B0M6O7M59M",
+          "name": "果子沟观景台地上停车场",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.166934,44.465420"
+        },
+        {
+          "id": "B0GRUU7Q5N",
+          "name": "赛里木湖果子沟民宿",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+          "adcode": "654023",
+          "location": "81.167552,44.459608"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "伊宁",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E70M9B5",
+          "name": "伊宁市",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.277715,43.908021"
+        },
+        {
+          "id": "B03E70M3D1",
+          "name": "伊宁站",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.277732,43.967034"
+        },
+        {
+          "id": "B0FFHPIVOZ",
+          "name": "伊宁四中",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.339719,43.906292"
+        },
+        {
+          "id": "B0FFF4WZW3",
+          "name": "伊宁体育馆",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.276151,43.904944"
+        },
+        {
+          "id": "B03E70M56U",
+          "name": "伊宁市六中",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.303068,43.930539"
+        },
+        {
+          "id": "B03E700D4T",
+          "name": "伊宁县",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁县",
+          "adcode": "654021",
+          "location": "81.527450,43.977119"
+        },
+        {
+          "id": "B0FFG26KRD",
+          "name": "伊宁市开发区",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.274110,43.944031"
+        },
+        {
+          "id": "B03E70MMAL",
+          "name": "伊宁东站",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁县",
+          "adcode": "654021",
+          "location": "81.502829,43.955211"
+        },
+        {
+          "id": "B03E7007SP",
+          "name": "伊宁市公安局",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.330954,43.917211"
+        },
+        {
+          "id": "B03E70M7BT",
+          "name": "伊宁市教育局",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州伊宁市",
+          "adcode": "654002",
+          "location": "81.283434,43.908066"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "特克斯八卦城",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E700ARS",
+          "name": "特克斯八卦城",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.839833,43.214965"
+        },
+        {
+          "id": "B0K22DF1QO",
+          "name": "全季酒店(特克斯八卦城太极坛店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.841472,43.213458"
+        },
+        {
+          "id": "B0MB4KY3T6",
+          "name": "特克斯八卦城-西北侧地上停车场",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.837523,43.217678"
+        },
+        {
+          "id": "B0J1A75LVU",
+          "name": "桔子酒店(特克斯八卦城太极坛店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.839365,43.219572"
+        },
+        {
+          "id": "B03E70M71B",
+          "name": "中国石油伊犁特克斯八卦城加油站",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.822952,43.234219"
+        },
+        {
+          "id": "B0JURZ9W03",
+          "name": "安驿民宿(特克斯八卦城离街店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.840577,43.205551"
+        },
+        {
+          "id": "B0MA15ET7O",
+          "name": "特克斯八卦城鹿也·花园民宿(暂停营业)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.836992,43.208387"
+        },
+        {
+          "id": "B0JROD30ND",
+          "name": "特克斯八卦城三木先生民宿(太极坛店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.835182,43.209720"
+        },
+        {
+          "id": "B0FFKM34JK",
+          "name": "君德酒店(特克斯八卦城中心太极坛店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.843529,43.213406"
+        },
+        {
+          "id": "B0MUCA0KFQ",
+          "name": "特克斯八卦城迎宾南路亚朵酒店(V3.6)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.875280,43.193726"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "琼库什台",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E70MD7D",
+          "name": "琼库什台村",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.198785,42.921034"
+        },
+        {
+          "id": "B0FFJE6GOO",
+          "name": "新疆琼库什台大草原",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.219097,42.954568"
+        },
+        {
+          "id": "B0KDBAP5S7",
+          "name": "琼库什台游客服务中心",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.166775,42.923061"
+        },
+        {
+          "id": "B0HAZA4WFH",
+          "name": "琼库什台村委会",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.197243,42.916638"
+        },
+        {
+          "id": "B0FFGZLJ7R",
+          "name": "琼库什台村落",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.200075,42.916463"
+        },
+        {
+          "id": "B0FFL8L3XI",
+          "name": "琼库什台观景台",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "81.886835,43.007301"
+        },
+        {
+          "id": "B0JRNAA32O",
+          "name": "琼库什台村落停车点",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.196091,42.917080"
+        },
+        {
+          "id": "B0KR76GRCW",
+          "name": "琼库什台沐朵民宿",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.172688,42.930854"
+        },
+        {
+          "id": "B0JU75PV0G",
+          "name": "琼库什台岚川民宿",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.167982,42.923100"
+        },
+        {
+          "id": "B0LUGDE9XF",
+          "name": "琼库什台云上时光民宿",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州特克斯县",
+          "adcode": "654027",
+          "location": "82.152410,42.920568"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "巩留",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E700D6X",
+          "name": "巩留县",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.231219,43.483130"
+        },
+        {
+          "id": "B03E70M6YP",
+          "name": "巩留县汽车站",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.241549,43.483813"
+        },
+        {
+          "id": "B0KD61I8SG",
+          "name": "巩留县蝶湖秀街",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.253079,43.469850"
+        },
+        {
+          "id": "B0LDPS1C0T",
+          "name": "巩留桃里·留墅酒店",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.264034,43.454238"
+        },
+        {
+          "id": "B0FFFOP1XF",
+          "name": "巩留牛场",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.276255,43.480721"
+        },
+        {
+          "id": "B03E7009O6",
+          "name": "巩留县公安局",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.227339,43.489803"
+        },
+        {
+          "id": "B0KUL9V5PL",
+          "name": "巩留温度湾S酒店(蝶湖秀街店)",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.248229,43.465469"
+        },
+        {
+          "id": "B03E70M364",
+          "name": "巩留县人民医院",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.243971,43.478030"
+        },
+        {
+          "id": "B03E700A1M",
+          "name": "巩留县人民政府",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州巩留县",
+          "adcode": "654024",
+          "location": "82.231219,43.483130"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "新源",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E700D79",
+          "name": "新源县",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "83.233002,43.434803"
+        },
+        {
+          "id": "B03E700A9S",
+          "name": "新源客运站",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "83.264550,43.432920"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "那拉提",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E70MJKW",
+          "name": "那拉提风景区",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.023757,43.239725"
+        },
+        {
+          "id": "B03E70M4FQ",
+          "name": "那拉提河谷草原",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.229038,43.292522"
+        },
+        {
+          "id": "B0FFG6J6J1",
+          "name": "那拉提草原-游牧人家",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "83.941909,43.209219"
+        },
+        {
+          "id": "B0FFH44Y6D",
+          "name": "那拉提杏花谷",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "83.438162,43.535168"
+        },
+        {
+          "id": "B0FFI6JY5A",
+          "name": "花海那拉提",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.148288,43.315068"
+        },
+        {
+          "id": "B0JUGY0L7W",
+          "name": "那拉提万森度假酒店",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "83.995272,43.330007"
+        },
+        {
+          "id": "B03E70M6G5",
+          "name": "那拉提客运中心",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.000328,43.327279"
+        },
+        {
+          "id": "B0FFGTCZIK",
+          "name": "那拉提旅游度假区-塔吾萨尼",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.061166,43.308692"
+        },
+        {
+          "id": "B0LDS701ZQ",
+          "name": "那拉提绿发英迪格酒店",
+          "district": "新疆维吾尔自治区伊犁哈萨克自治州新源县",
+          "adcode": "654025",
+          "location": "84.036304,43.318954"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "巴音布鲁克",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B0FFKW4SWD",
+          "name": "巴音布鲁克",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.144120,43.025805"
+        },
+        {
+          "id": "B0FFGLQNN0",
+          "name": "巴音布鲁克大草原",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.432649,42.763958"
+        },
+        {
+          "id": "B0HUZAIXKS",
+          "name": "巴音布鲁克景区(大门)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.135156,43.015829"
+        },
+        {
+          "id": "B0FFF35QGD",
+          "name": "巴音布鲁克天鹅湖风景区(暂停开放)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.134136,43.012549"
+        },
+        {
+          "id": "B0K6SC65P3",
+          "name": "和静巴音布鲁克机场",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "83.997583,42.976994"
+        },
+        {
+          "id": "B0HUZAHW13",
+          "name": "巴音布鲁克大草原售票处",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.159156,43.033288"
+        },
+        {
+          "id": "B0J1NADO7F",
+          "name": "巴音布鲁克浩博酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.147192,43.029979"
+        },
+        {
+          "id": "B0I1XAKD0O",
+          "name": "巴音布鲁克九重天酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.154320,43.031372"
+        },
+        {
+          "id": "B0FFL93UYF",
+          "name": "巴音布鲁克镇人民政府",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州和静县",
+          "adcode": "652827",
+          "location": "84.148424,43.032469"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "库车大峡谷",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B0HD2SB364",
+          "name": "库车大峡谷",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.056984,42.116442"
+        },
+        {
+          "id": "B03E500JWP",
+          "name": "库车市",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "82.998544,41.719073"
+        },
+        {
+          "id": "B03E50MAWX",
+          "name": "大龙池旅游风景区(暂停开放)",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.302401,42.448839"
+        },
+        {
+          "id": "B03E5001ON",
+          "name": "天山神秘大峡谷",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.065893,42.122058"
+        },
+        {
+          "id": "B0LDN167SE",
+          "name": "克孜利亚大峡谷",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.043472,42.104105"
+        },
+        {
+          "id": "B0MUB76YOX",
+          "name": "库车大峡谷供销便利店",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.059075,42.110075"
+        },
+        {
+          "id": "B0LUOZJKEY",
+          "name": "大峡谷直升机游览",
+          "district": "新疆维吾尔自治区阿克苏地区库车市",
+          "adcode": "652902",
+          "location": "83.059148,42.110492"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "轮台",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E400HJ1",
+          "name": "轮台县",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.251508,41.778043"
+        },
+        {
+          "id": "B03E4004VN",
+          "name": "轮台站",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.121866,41.861080"
+        },
+        {
+          "id": "B03E4004WZ",
+          "name": "轮台客运站",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.244984,41.785809"
+        },
+        {
+          "id": "B03E4005NM",
+          "name": "轮台县人民政府",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.251508,41.778043"
+        },
+        {
+          "id": "B0GKCHT32Q",
+          "name": "轮台站(进站口)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.121862,41.861091"
+        },
+        {
+          "id": "B0K23CZ9V9",
+          "name": "轮台锦泰酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.251426,41.771205"
+        },
+        {
+          "id": "B0KKO7MUHB",
+          "name": "轮台县人民医院新院区",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.279129,41.781055"
+        },
+        {
+          "id": "B0L3DU5U7I",
+          "name": "巴音郭楞轮台机场",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.285345,41.583881"
+        },
+        {
+          "id": "B0LUJ1B7XC",
+          "name": "轮台云际酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.251610,41.780342"
+        },
+        {
+          "id": "B03E400JJV",
+          "name": "轮台都护府迎宾馆",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.249947,41.778589"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "轮台胡杨林",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E400HJ1",
+          "name": "轮台县",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.251508,41.778043"
+        },
+        {
+          "id": "B03E400E1E",
+          "name": "塔里木胡杨林公园",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.210727,41.256734"
+        },
+        {
+          "id": "B0FFL6977I",
+          "name": "轮台胡杨酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.209286,41.249356"
+        },
+        {
+          "id": "B03E400E1H",
+          "name": "塔里木胡杨林公园停车场",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.209900,41.249707"
+        },
+        {
+          "id": "B03E400EO0",
+          "name": "轮台县胡杨林管护站",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.256134,41.772531"
+        },
+        {
+          "id": "B0H1PPEYEM",
+          "name": "小胡杨林",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.903112,41.981146"
+        },
+        {
+          "id": "B0K2AZZLF5",
+          "name": "塔里木胡杨林观景台餐厅(暂停营业)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.210523,41.251306"
+        },
+        {
+          "id": "B0H2JSTYCB",
+          "name": "塔里木胡杨林公园(西门)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.210748,41.251769"
+        },
+        {
+          "id": "B0JUZCDSCI",
+          "name": "八方客餐厅",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州轮台县",
+          "adcode": "652822",
+          "location": "84.210744,41.251002"
+        }
+      ],
+      "status": "candidates_obtained"
+    },
+    {
+      "source_name": "库尔勒",
+      "provider_status": "1",
+      "provider_info": "OK",
+      "candidates": [
+        {
+          "id": "B03E40MAAP",
+          "name": "库尔勒市",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.174633,41.725892"
+        },
+        {
+          "id": "B03E400CPU",
+          "name": "库尔勒站",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.196394,41.747620"
+        },
+        {
+          "id": "B0FFMHH1J3",
+          "name": "库尔勒市天鹅河景区",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.150594,41.755924"
+        },
+        {
+          "id": "B03E40MQF8",
+          "name": "库尔勒站(进站口)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.194881,41.747119"
+        },
+        {
+          "id": "B03E400C64",
+          "name": "库尔勒市第一中学",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.145980,41.741386"
+        },
+        {
+          "id": "B0FFGSKZQT",
+          "name": "库尔勒体育公园",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.169913,41.656294"
+        },
+        {
+          "id": "B03E400C3K",
+          "name": "库尔勒市第一人民医院",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.143559,41.740663"
+        },
+        {
+          "id": "B0LAR9DRNO",
+          "name": "库尔勒绿发万丽酒店",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.133704,41.730245"
+        },
+        {
+          "id": "B03E40MQF7",
+          "name": "库尔勒站(出站口)",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.194588,41.747365"
+        },
+        {
+          "id": "B03E400JOV",
+          "name": "库尔勒市气象局",
+          "district": "新疆维吾尔自治区巴音郭楞蒙古自治州库尔勒市",
+          "adcode": "652801",
+          "location": "86.123064,41.761779"
+        }
+      ],
+      "status": "candidates_obtained"
+    }
+  ],
+  "task_stages": [
+    "received",
+    "content_obtained",
+    "route_order_extracted",
+    "images_checked",
+    "place_candidates_checked"
+  ],
+  "image_dimensions": [
+    {
+      "width": 6300,
+      "height": 4200
+    },
+    {
+      "width": 3931,
+      "height": 2951
+    },
+    {
+      "width": 3341,
+      "height": 2505
+    },
+    {
+      "width": 4096,
+      "height": 3076
+    },
+    {
+      "width": 4096,
+      "height": 3076
+    },
+    {
+      "width": 3997,
+      "height": 3000
+    },
+    {
+      "width": 3996,
+      "height": 2999
+    },
+    {
+      "width": 4096,
+      "height": 3072
+    },
+    {
+      "width": 4096,
+      "height": 3076
+    },
+    {
+      "width": 3950,
+      "height": 2965
+    },
+    {
+      "width": 4096,
+      "height": 3076
+    }
+  ],
+  "place_query_refinements": [
+    {
+      "source_name": "乌鲁木齐",
+      "query": "乌鲁木齐市",
+      "provider_status": "1",
+      "candidates": [
+        {
+          "id": "B03DF0109D",
+          "name": "乌鲁木齐市植物园",
+          "district": "新疆维吾尔自治区乌鲁木齐市新市区",
+          "adcode": "650104",
+          "location": "87.556274,43.890807"
+        },
+        {
+          "id": "B0HA1CFMTU",
+          "name": "乌鲁木齐市博物馆",
+          "district": "新疆维吾尔自治区乌鲁木齐市水磨沟区",
+          "adcode": "650105",
+          "location": "87.619092,43.870987"
+        },
+        {
+          "id": "B03DF06KEV",
+          "name": "乌鲁木齐市植物园(正门)",
+          "district": "新疆维吾尔自治区乌鲁木齐市新市区",
+          "adcode": "650104",
+          "location": "87.549765,43.890359"
+        },
+        {
+          "id": "B03DF06AMJ",
+          "name": "乌鲁木齐市妇幼保健院",
+          "district": "新疆维吾尔自治区乌鲁木齐市天山区",
+          "adcode": "650102",
+          "location": "87.620532,43.783594"
+        },
+        {
+          "id": "B03DF0128C",
+          "name": "乌鲁木齐市人民政府",
+          "district": "新疆维吾尔自治区乌鲁木齐市水磨沟区",
+          "adcode": "650105",
+          "location": "87.616824,43.825377"
+        },
+        {
+          "id": "B03DF04093",
+          "name": "乌鲁木齐市中医医院",
+          "district": "新疆维吾尔自治区乌鲁木齐市沙依巴克区",
+          "adcode": "650103",
+          "location": "87.599377,43.806409"
+        },
+        {
+          "id": "B0FFH6KZ0U",
+          "name": "乌鲁木齐市第十二中学",
+          "district": "新疆维吾尔自治区乌鲁木齐市沙依巴克区",
+          "adcode": "650103",
+          "location": "87.584691,43.761484"
+        },
+        {
+          "id": "B03DF06OMR",
+          "name": "乌鲁木齐市公安局",
+          "district": "新疆维吾尔自治区乌鲁木齐市水磨沟区",
+          "adcode": "650105",
+          "location": "87.617673,43.827663"
+        },
+        {
+          "id": "B03DF0SJFQ",
+          "name": "乌鲁木齐市米东区人民医院",
+          "district": "新疆维吾尔自治区乌鲁木齐市米东区",
+          "adcode": "650109",
+          "location": "87.647665,43.964617"
+        }
+      ]
+    },
+    {
+      "source_name": "克拉玛依",
+      "query": "克拉玛依市",
+      "provider_status": "1",
+      "candidates": [
+        {
+          "id": "B03DE0051B",
+          "name": "克拉玛依市人民医院",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.850724,45.601145"
+        },
+        {
+          "id": "B03DE0LRVK",
+          "name": "克拉玛依市图书馆",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.884568,45.564891"
+        },
+        {
+          "id": "B0FFI08MUJ",
+          "name": "克拉玛依市人民政府2号楼",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.894450,45.578506"
+        },
+        {
+          "id": "B03DE002LB",
+          "name": "克拉玛依市人民政府",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.889239,45.577712"
+        },
+        {
+          "id": "B0FFG0D476",
+          "name": "克拉玛依市体育馆",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.877960,45.562703"
+        },
+        {
+          "id": "B0JURH6ZYP",
+          "name": "克拉玛依市中心医院新院区",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.936040,45.569498"
+        },
+        {
+          "id": "B0FFHQ6VSU",
+          "name": "克拉玛依市独山子人民医院",
+          "district": "新疆维吾尔自治区克拉玛依市独山子区",
+          "adcode": "650202",
+          "location": "84.859157,44.318054"
+        },
+        {
+          "id": "B03DE0LOEH",
+          "name": "克拉玛依市南湖中学",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.903119,45.586052"
+        },
+        {
+          "id": "B03DE005PT",
+          "name": "克拉玛依市第六中学",
+          "district": "新疆维吾尔自治区克拉玛依市克拉玛依区",
+          "adcode": "650203",
+          "location": "84.861994,45.608666"
+        }
+      ]
+    }
+  ],
+  "independent_validation": {
+    "description_order_matches_manual_review": true,
+    "non_driving_round_trip_preserved": true,
+    "repeated_visits_preserved": true,
+    "all_images_readable": true,
+    "all_24_places_have_coordinate_candidates": true,
+    "candidate_coordinate_ranges_valid": true,
+    "road_constraints_preserved": true,
+    "city_queries_without_exact_city_candidate": [
+      "乌鲁木齐",
+      "克拉玛依"
+    ],
+    "guozigou_context_comparison": [
+      {
+        "name": "果子沟",
+        "district": "新疆维吾尔自治区塔城地区托里县",
+        "straight_line_two_leg_km": 546.8
+      },
+      {
+        "name": "果子沟大桥",
+        "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+        "straight_line_two_leg_km": 89.1
+      },
+      {
+        "name": "伊犁果子沟",
+        "district": "新疆维吾尔自治区伊犁哈萨克自治州霍城县",
+        "straight_line_two_leg_km": 86.9
+      }
+    ],
+    "distance_note": "仅用于发现同名候选绕行的球面直线距离，不是实际道路里程，不用于强行决定景区入口。",
+    "route_plan_limit": 20,
+    "source_visit_count": 26,
+    "exceeds_current_limit": true,
+    "final_status": "预检完成，待确认地点与导入规则；未生成完整驾车道路"
+  },
+  "review_requirements": [
+    {
+      "kind": "city_anchor",
+      "places": [
+        "乌鲁木齐",
+        "克拉玛依"
+      ],
+      "reason": "输入提示缺少城市本体，应增加行政区解析或让用户确定具体起止位置。"
+    },
+    {
+      "kind": "same_name_context",
+      "places": [
+        "果子沟"
+      ],
+      "reason": "首项是托里县同名地点，与前后地点明显不符；伊犁候选仍需确认大桥或观景停车点。"
+    },
+    {
+      "kind": "semantic_match",
+      "places": [
+        "轮台胡杨林"
+      ],
+      "reason": "首项县城不符合胡杨林语义；塔里木胡杨林公园及入口是待确认候选。"
+    },
+    {
+      "kind": "driving_entrance",
+      "places": [
+        "铁热克提",
+        "白哈巴",
+        "喀纳斯",
+        "赛里木湖",
+        "琼库什台",
+        "那拉提",
+        "巴音布鲁克",
+        "库车大峡谷"
+      ],
+      "reason": "地点已取得候选，正文不足以唯一确定可驾车入口或住宿落点。"
+    },
+    {
+      "kind": "unsupported_mode",
+      "places": [
+        "白哈巴",
+        "喀纳斯"
+      ],
+      "reason": "两段区间车不能转换成驾车、骑行或步行。"
+    },
+    {
+      "kind": "road_requirements",
+      "reason": "保留三项道路要求，尚未验证现有算路能满足指定道路。"
+    },
+    {
+      "kind": "point_limit",
+      "reason": "26次地点经过超过当前20点限制，不能静默截断。"
+    }
+  ]
+}

@@ -1,0 +1,440 @@
+{
+  "model": "glm-5.3-flash",
+  "note_id": "6accc28f000000001b023b6e",
+  "status": "completed_with_unresolved_place_precision",
+  "tested_at": "2026-10-12T16:21:31.512270+00:00",
+  "note_sha256": "c894b2b65993d18fbec3556d110ecdf7e2c58ba120efc8f814c5f29e2a67b24d",
+  "note_chars": 1081,
+  "scope": "仅单篇正文；不测 OCR，不以当前封闭状态限制路线；不代表批量准确率",
+  "extraction": {
+    "model": "glm-5.3-flash",
+    "stage": "extract",
+    "output": {
+      "visits": [
+        {
+          "sequence": 1,
+          "name": "乌鲁木齐",
+          "source_day": 1,
+          "arrival_mode": "driving",
+          "evidence": "十二日自驾路线｜乌鲁木齐起止"
+        },
+        {
+          "sequence": 2,
+          "name": "福海",
+          "source_day": 1,
+          "arrival_mode": "driving",
+          "evidence": "D1｜乌鲁木齐 → S21沙漠高速 → 福海"
+        },
+        {
+          "sequence": 3,
+          "name": "阿勒泰",
+          "source_day": 2,
+          "arrival_mode": "driving",
+          "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+        },
+        {
+          "sequence": 4,
+          "name": "铁热克提",
+          "source_day": 2,
+          "arrival_mode": "driving",
+          "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+        },
+        {
+          "sequence": 5,
+          "name": "白哈巴",
+          "source_day": 3,
+          "arrival_mode": "driving",
+          "evidence": "D3｜铁热克提 → 白哈巴"
+        },
+        {
+          "sequence": 6,
+          "name": "喀纳斯",
+          "source_day": 4,
+          "arrival_mode": "shuttle_bus",
+          "evidence": "D4｜白哈巴 ⇄ 喀纳斯（区间车往返）"
+        },
+        {
+          "sequence": 7,
+          "name": "白哈巴",
+          "source_day": 4,
+          "arrival_mode": "shuttle_bus",
+          "evidence": "白哈巴 ⇄ 喀纳斯（区间车往返）"
+        },
+        {
+          "sequence": 8,
+          "name": "哈巴河",
+          "source_day": 5,
+          "arrival_mode": "driving",
+          "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+        },
+        {
+          "sequence": 9,
+          "name": "布尔津",
+          "source_day": 5,
+          "arrival_mode": "driving",
+          "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+        },
+        {
+          "sequence": 10,
+          "name": "克拉玛依",
+          "source_day": 5,
+          "arrival_mode": "driving",
+          "evidence": "D5｜白哈巴 → 哈巴河 → 布尔津 → 克拉玛依"
+        },
+        {
+          "sequence": 11,
+          "name": "精河",
+          "source_day": 6,
+          "arrival_mode": "driving",
+          "evidence": "D6｜克拉玛依 → 精河 → 温泉县"
+        },
+        {
+          "sequence": 12,
+          "name": "温泉县",
+          "source_day": 6,
+          "arrival_mode": "driving",
+          "evidence": "D6｜克拉玛依 → 精河 → 温泉县"
+        },
+        {
+          "sequence": 13,
+          "name": "赛里木湖",
+          "source_day": 7,
+          "arrival_mode": "driving",
+          "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+        },
+        {
+          "sequence": 14,
+          "name": "果子沟",
+          "source_day": 7,
+          "arrival_mode": "driving",
+          "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+        },
+        {
+          "sequence": 15,
+          "name": "伊宁",
+          "source_day": 7,
+          "arrival_mode": "driving",
+          "evidence": "D7｜温泉县 → 赛里木湖 → 果子沟 → 伊宁"
+        },
+        {
+          "sequence": 16,
+          "name": "特克斯八卦城",
+          "source_day": 8,
+          "arrival_mode": "driving",
+          "evidence": "D8｜伊宁 → 特克斯八卦城 → 琼库什台"
+        },
+        {
+          "sequence": 17,
+          "name": "琼库什台",
+          "source_day": 8,
+          "arrival_mode": "driving",
+          "evidence": "D8｜伊宁 → 特克斯八卦城 → 琼库什台"
+        },
+        {
+          "sequence": 18,
+          "name": "巩留",
+          "source_day": 10,
+          "arrival_mode": "driving",
+          "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+        },
+        {
+          "sequence": 19,
+          "name": "新源",
+          "source_day": 10,
+          "arrival_mode": "driving",
+          "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+        },
+        {
+          "sequence": 20,
+          "name": "那拉提",
+          "source_day": 10,
+          "arrival_mode": "driving",
+          "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+        },
+        {
+          "sequence": 21,
+          "name": "巴音布鲁克镇",
+          "source_day": 10,
+          "arrival_mode": "driving",
+          "evidence": "D10｜琼库什台 → 巩留 → 新源 → 那拉提 → 巴音布鲁克"
+        },
+        {
+          "sequence": 22,
+          "name": "库车大峡谷",
+          "source_day": 11,
+          "arrival_mode": "driving",
+          "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+        },
+        {
+          "sequence": 23,
+          "name": "轮台",
+          "source_day": 11,
+          "arrival_mode": "driving",
+          "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+        },
+        {
+          "sequence": 24,
+          "name": "轮台胡杨林",
+          "source_day": 12,
+          "arrival_mode": "driving",
+          "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+        },
+        {
+          "sequence": 25,
+          "name": "库尔勒",
+          "source_day": 12,
+          "arrival_mode": "driving",
+          "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+        },
+        {
+          "sequence": 26,
+          "name": "乌鲁木齐",
+          "source_day": 12,
+          "arrival_mode": "driving",
+          "evidence": "D12｜轮台胡杨林 → 库尔勒 → 乌鲁木齐"
+        }
+      ],
+      "road_requirements": [
+        {
+          "name": "S21沙漠高速",
+          "from": "乌鲁木齐",
+          "to": "福海",
+          "evidence": "D1｜乌鲁木齐 → S21沙漠高速 → 福海"
+        },
+        {
+          "name": "阿禾公路",
+          "from": "阿勒泰",
+          "to": "铁热克提",
+          "evidence": "D2｜福海 → 阿勒泰 → 阿禾公路 → 铁热克提"
+        },
+        {
+          "name": "独库公路（独库南段）",
+          "from": "巴音布鲁克",
+          "to": "库车大峡谷",
+          "evidence": "D11｜巴音布鲁克 → 独库南段 → 库车大峡谷 → 轮台"
+        }
+      ],
+      "uncertainties": [
+        "果子沟在原文中列为途经点，可能是峡谷/道路地段而非明确景点，未提供具体入口证据",
+        "D9琼库什台为原地活动（骑马、徒步、看日落），未增设地点",
+        "原文提到伊昭公路和独库北段被封，仅说明未走该路段，未验证封路信息真实性",
+        "白哈巴与喀纳斯之间仅有区间车往返证据，未提供自驾可达证据"
+      ]
+    },
+    "usage": {
+      "completion_tokens": 2397,
+      "completion_tokens_details": {
+        "reasoning_tokens": 958
+      },
+      "prompt_tokens": 1002,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 3399
+    },
+    "elapsed_ms": 28654
+  },
+  "extraction_score": {
+    "expected_visits": 26,
+    "returned_visits": 26,
+    "correct_positions": 26,
+    "exact_sequence": true,
+    "position_accuracy": 1.0,
+    "incorrect_positions": [],
+    "shuttle_legs_expected": 2,
+    "shuttle_legs_returned": 2,
+    "arrival_modes_correct": 25
+  },
+  "review": {
+    "model": "glm-5.3-flash",
+    "stage": "review",
+    "output": {
+      "place_decisions": [
+        {
+          "source_name": "果子沟",
+          "candidate_id": "B0L6771P6A",
+          "needs_confirmation": true,
+          "reason": "D7为温泉县→赛里木湖→果子沟→伊宁的途经点，原文无具体停留点；选霍城县伊犁果子沟作为合理参考候选，精确点位需确认"
+        },
+        {
+          "source_name": "轮台胡杨林",
+          "candidate_id": "B03E400E1E",
+          "needs_confirmation": true,
+          "reason": "原文仅提轮台胡杨林，选塔里木胡杨林公园（轮台县轮南镇沙漠公路旁）为参考候选，未提具体入口"
+        },
+        {
+          "source_name": "白哈巴",
+          "candidate_id": "B0FFHA1OK9",
+          "needs_confirmation": true,
+          "reason": "原文为白哈巴住宿并往返喀纳斯，选白哈巴村为参考候选，未提具体停车或入口"
+        },
+        {
+          "source_name": "喀纳斯",
+          "candidate_id": "B038A0061O",
+          "needs_confirmation": true,
+          "reason": "D4乘区间车往返喀纳斯，未提具体入口；选喀纳斯景区为参考候选，需确认具体到达点"
+        },
+        {
+          "source_name": "赛里木湖",
+          "candidate_id": "B038D0LN3D",
+          "needs_confirmation": true,
+          "reason": "D7途经赛里木湖，原文未提东门/西门等入口，选国家级风景名胜区为参考候选"
+        },
+        {
+          "source_name": "那拉提",
+          "candidate_id": "B03E70MJKW",
+          "needs_confirmation": true,
+          "reason": "D10途经那拉提，原文未提入口或停留细节，选那拉提风景区为参考候选"
+        },
+        {
+          "source_name": "巴音布鲁克",
+          "candidate_id": "B0FFKW4SWD",
+          "needs_confirmation": true,
+          "reason": "原文住宿为巴音布鲁克镇，选巴音布鲁克镇所在候选为参考，具体住宿位置需确认"
+        }
+      ],
+      "road_decision": {
+        "candidate_id": "road-b",
+        "rejected_candidate_id": "road-a",
+        "reason": "D11笔记意图为巴音布鲁克经独库南段至库车大峡谷，road-b约190公里、主体为G217独库公路，符合独库南段走向；road-a为绕行路线（G216+G218为主，仅28公里G217），不符合笔记道路意图"
+      },
+      "uncertainties": [
+        "果子沟原文仅为途经，未指明观景台或大桥等具体点位",
+        "轮台胡杨林、赛里木湖、那拉提、喀纳斯、白哈巴均未给出明确入口或停车点，所选候选仅为地名/景区参考",
+        "巴音布鲁克具体住宿位置（镇内）未在原文指明",
+        "D11终点为轮台而非库车，road-b仅覆盖巴音布鲁克至库车大峡谷段，库车大峡谷至轮台段无候选覆盖"
+      ]
+    },
+    "usage": {
+      "completion_tokens": 1613,
+      "completion_tokens_details": {
+        "reasoning_tokens": 991
+      },
+      "prompt_tokens": 10264,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 11877
+    },
+    "elapsed_ms": 28268
+  },
+  "request_settings": {
+    "reasoning_effort": "high",
+    "max_tokens": 10000,
+    "successful_calls": 2
+  },
+  "independent_review": {
+    "method": "人工按原文语义、真实候选行政区/地点类型及道路编号核验；不以此前手选停车场 ID 作为作者精确入口答案",
+    "visits_correct": 26,
+    "arrival_modes_correct": 25,
+    "road_requirements": [
+      {
+        "road": "S21",
+        "correct": true
+      },
+      {
+        "road": "阿禾公路",
+        "correct": true
+      },
+      {
+        "road": "独库南段",
+        "correct": true
+      }
+    ],
+    "place_checks": [
+      {
+        "source_name": "果子沟",
+        "candidate_id": "B0L6771P6A",
+        "candidate_name": "伊犁果子沟",
+        "coordinate": "81.166458,44.465410",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      },
+      {
+        "source_name": "轮台胡杨林",
+        "candidate_id": "B03E400E1E",
+        "candidate_name": "塔里木胡杨林公园",
+        "coordinate": "84.210727,41.256734",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      },
+      {
+        "source_name": "白哈巴",
+        "candidate_id": "B0FFHA1OK9",
+        "candidate_name": "白哈巴村",
+        "coordinate": "86.783893,48.693531",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      },
+      {
+        "source_name": "喀纳斯",
+        "candidate_id": "B038A0061O",
+        "candidate_name": "喀纳斯景区",
+        "coordinate": "86.999057,48.607285",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      },
+      {
+        "source_name": "赛里木湖",
+        "candidate_id": "B038D0LN3D",
+        "candidate_name": "赛里木湖国家级风景名胜区",
+        "coordinate": "81.386542,44.617077",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      },
+      {
+        "source_name": "那拉提",
+        "candidate_id": "B03E70MJKW",
+        "candidate_name": "那拉提风景区",
+        "coordinate": "84.023757,43.239725",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "town_or_scenic_area_unresolved"
+      },
+      {
+        "source_name": "巴音布鲁克",
+        "candidate_id": "B0FFKW4SWD",
+        "candidate_name": "巴音布鲁克",
+        "coordinate": "84.144120,43.025805",
+        "candidate_from_supplied_set": true,
+        "needs_confirmation": true,
+        "independent_assessment": "place_scope_consistent_not_exact_entry"
+      }
+    ],
+    "supplied_candidate_ids_valid": 7,
+    "place_scope_consistent": 6,
+    "place_scope_unresolved": 1,
+    "exact_entry_accuracy": null,
+    "exact_entry_accuracy_reason": "原文无唯一入口或停车点证据；七处均需确认，不能以候选有效当成入口准确",
+    "duku_road_choice_correct": true,
+    "limitations": [
+      "本次为单篇两阶段测试，不代表批量准确率或稳定性",
+      "第二阶段仅测试七个重点地点与独库道路，不覆盖全部二十四个地点的自动坐标匹配",
+      "模型选择景区中心只作为待确认参考，不直接写入正式自驾路线",
+      "完整地图预览仍是此前已核验结果，不冒充本次模型端到端地图结果"
+    ]
+  },
+  "usage_summary": {
+    "prompt_tokens": 11266,
+    "completion_tokens": 4010,
+    "reasoning_tokens_included_in_completion": 1949,
+    "cached_tokens": 0,
+    "total_tokens": 15276,
+    "model_elapsed_ms": 56922
+  },
+  "estimated_cost": {
+    "currency": "CNY",
+    "amount": 0.0202408,
+    "price_date": "2026-10-13",
+    "input_cny_per_million_tokens": 0.8,
+    "output_cny_per_million_tokens": 2.8,
+    "cached_input_cny_per_million_tokens": 0.23,
+    "source": "https://docs.bigmodel.cn/cn/guide/start/pricing.md",
+    "basis": "按实际返回用量及官方刊例单价估算，推理 Token 已包含在输出用量中，不重复计费；实际扣款以账户账单为准"
+  }
+}

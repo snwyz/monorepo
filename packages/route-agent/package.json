@@ -1,0 +1,21 @@
+{
+  "name": "@roadbook/route-agent",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "build": "pnpm --config.verify-deps-before-run=false --filter roadbook-web exec tsc -b ../../packages/route-agent/tsconfig.json",
+    "typecheck": "pnpm --config.verify-deps-before-run=false --filter roadbook-web exec tsc -p ../../packages/route-agent/tsconfig.json --noEmit",
+    "test": "pnpm --config.verify-deps-before-run=false --filter roadbook-web exec vitest run --config ../../packages/route-agent/vitest.config.mts",
+    "lint": "pnpm --config.verify-deps-before-run=false --filter roadbook-web exec node ../../packages/route-agent/scripts/lint.mjs"
+  },
+  "dependencies": {
+    "@roadbook/route-import": "workspace:*"
+  }
+}

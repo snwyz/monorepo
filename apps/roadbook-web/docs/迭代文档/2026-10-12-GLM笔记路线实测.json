@@ -1,0 +1,27 @@
+{
+  "model": "glm-4.7-flash",
+  "note_id": "6accc28f000000001b023b6e",
+  "status": "blocked_by_provider_capacity",
+  "note_sha256": "c894b2b65993d18fbec3556d110ecdf7e2c58ba120efc8f814c5f29e2a67b24d",
+  "note_chars": 1081,
+  "scope": "仅单篇正文；不测 OCR，不以当前封闭状态限制路线；不代表批量准确率",
+  "failure": {
+    "stage": "extract",
+    "http_status": 429,
+    "provider_code": "1305",
+    "model_output_obtained": false
+  },
+  "recorded_at": "2026-10-12T16:09:19.715780+00:00",
+  "connection_history": {
+    "before_key_update": {
+      "http_status": 401,
+      "provider_code": "401"
+    },
+    "after_key_update": {
+      "attempts": 2,
+      "http_status": 429,
+      "provider_code": "1305"
+    }
+  },
+  "accuracy": null
+}

@@ -25,8 +25,21 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "@roadbook/route-import": [
+        "../../packages/route-import/src/index.ts"
+      ],
+      "@roadbook/route-import/server": [
+        "../../packages/route-import/src/server.ts"
+      ],
+      "@roadbook/route-agent": [
+        "../../packages/route-agent/src/index.ts"
+      ],
+      "@roadbook/route-agent/server": [
+        "../../packages/route-agent/src/server.ts"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "next-env.d.ts",

@@ -636,7 +636,6 @@ class AmapCanvasImpl implements WebMapCanvas {
         strokeColor: leg.isReturn
           ? mapOverlayColors.returnRouteCore
           : mapOverlayColors.routeCore,
-        // 隐藏原生白色方向箭头，保持路线内芯连续。
         showDir: false,
         strokeWeight: leg.selected
           ? strokeWidths.selected.core
@@ -700,12 +699,11 @@ class AmapCanvasImpl implements WebMapCanvas {
         : undefined,
     });
     const signature = JSON.stringify(
-      labels.map(({ name, coordinate, angle, isReturn, visual }) => ({
+      labels.map(({ name, coordinate, angle, isReturn }) => ({
         name,
         coordinate,
         angle,
         isReturn,
-        source: visual.source,
       })),
     );
     if (signature === this.roadLabelSignature) return;
@@ -1023,7 +1021,7 @@ export class AmapWebAdapter implements WebMapAdapter {
       rotation: 0,
       doubleClickZoom: false,
       showLabel: true,
-      mapStyle: "amap://styles/whitesmoke",
+      mapStyle: "amap://styles/macaron",
     });
     return new AmapCanvasImpl(
       this.amap,

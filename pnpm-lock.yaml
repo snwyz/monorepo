@@ -223,6 +223,12 @@ importers:
       '@roadbook/map':
         specifier: workspace:*
         version: link:../../packages/map
+      '@roadbook/route-agent':
+        specifier: workspace:*
+        version: link:../../packages/route-agent
+      '@roadbook/route-import':
+        specifier: workspace:*
+        version: link:../../packages/route-import
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -378,6 +384,14 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  packages/route-agent:
+    dependencies:
+      '@roadbook/route-import':
+        specifier: workspace:*
+        version: link:../route-import
+
+  packages/route-import: {}
 
   packages/types:
     devDependencies:
