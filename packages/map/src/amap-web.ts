@@ -22,6 +22,7 @@ import type {
   WebMapViewportPadding,
 } from "./web-types";
 import { AmapWebError } from "./web-types";
+import { bindAmapMarkerCompositing } from "./amap-marker-compositing";
 import { RouteLegCache } from "./route-leg-cache";
 import { createControlPointLabelVisual } from "./control-point-label";
 import { createChargingStationMarkerVisual } from "./charging-station-marker";
@@ -348,6 +349,8 @@ class AmapCanvasImpl implements WebMapCanvas {
     });
   }
 
+  private readonly releaseMarkerCompositing: () => void;
+
   constructor(
     private readonly amap: AmapNamespace,
     private readonly map: AmapMapInstance,
@@ -355,6 +358,7 @@ class AmapCanvasImpl implements WebMapCanvas {
     private readonly resolveCurrentLocation: () => Promise<WebMapLocation>,
     options: WebMapOptions,
   ) {
+    this.releaseMarkerCompositing = bindAmapMarkerCompositing(container);
     this.onDoubleClick = options.onDoubleClick;
     this.onMapBackgroundSelect = options.onMapBackgroundSelect;
     this.onMarkerSelect = options.onMarkerSelect;
@@ -882,6 +886,7 @@ class AmapCanvasImpl implements WebMapCanvas {
   }
 
   destroy() {
+    this.releaseMarkerCompositing();
     this.setElevationHighlight([]);
     this.setElevationPosition(null);
     if (this.dragResetFrame !== null) cancelAnimationFrame(this.dragResetFrame);

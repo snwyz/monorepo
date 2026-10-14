@@ -126,11 +126,12 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .plan-selector__count { display: inline-grid; min-width: 17px; height: 17px; padding: 0 5px; place-items: center; border-radius: 999px; background: var(--rb-color-surface-subtle); color: var(--rb-color-muted); font-size: 10px; line-height: 17px; font-variant-numeric: tabular-nums; }
 .plan-selector__copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; }
 .plan-selector__title { min-width: 0; display: flex; align-items: center; gap: 5px; }
+.plan-selector__trigger .plan-selector__title > strong { flex: 1; }
 .plan-selector__title > svg { flex: none; width: 14px; height: 14px; color: var(--rb-color-muted); transition: transform 180ms var(--rb-ease); }
 .elevation-panel__trigger > svg { width: 16px; transition: transform 180ms var(--rb-ease); }
 .is-rotated { transform: rotate(180deg); }
 .plan-selector__menu { position: absolute; top: calc(100% + 8px); left: 0; width: 100%; padding: 14px; background: var(--rb-color-surface); border: 1px solid var(--rb-color-border); border-radius: 18px; box-shadow: var(--rb-shadow-widget); transform-origin: top left; animation: planSelectorMenuIn 180ms var(--rb-ease) both; }
-.plan-selector__menu-head { min-height: 32px; padding: 0 2px 10px 6px; display: flex; align-items: center; justify-content: space-between; color: var(--rb-color-muted); font-size: 12px; }
+.plan-selector__menu-head { min-height: 42px; padding: 0 2px 10px 6px; display: flex; align-items: center; justify-content: space-between; color: var(--rb-color-muted); font-size: 12px; }
 .plan-selector__menu-title { display: flex; align-items: center; gap: 7px; color: var(--rb-color-text-strong); font-weight: 600; }
 .plan-selector__management { position: relative; display: block; }
 .plan-selector__management-trigger { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--rb-color-muted); }
@@ -427,11 +428,14 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .metric-grid__item { width: 100%; min-height: 68px; min-width: 0; padding: 8px 0; border: 0; border-radius: 10px; background: transparent; display: flex; align-items: center; gap: 8px; color: inherit; text-align: left; }
 .metric-grid__toggle:hover { background: var(--rb-color-surface-subtle); }
 .metric-grid__toggle:focus-visible { position: relative; z-index: 1; outline-offset: -2px; }
-.metric-grid svg { width: 17px; color: var(--rb-color-muted); }
+.metric-grid svg { width: 17px; flex: none; color: var(--rb-color-muted); }
 .metric-grid span { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.metric-grid__item > span { flex: 1; }
 .metric-grid small { color: var(--rb-color-muted); font-size: 10px; }
 .metric-grid strong { color: var(--rb-color-text-strong); font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
 .metric-grid .metric-unit { font-size: 12px; font-weight: 500; font-style: normal; letter-spacing: 0; }
+.metric-grid .metric-number { display: inline-block; min-width: 2ch; }
+.metric-grid .metric-number--distance { min-width: 4ch; }
 .route-metrics footer { padding: 0 16px 12px; border: 0; color: var(--rb-color-muted); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .elevation-panel { position: absolute; z-index: 7; height: 48px; overflow: hidden; }
@@ -551,7 +555,7 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
 /* PC 的全程策略归入路线顺序，H5 沿用原有策略与反馈。 */
 @media (min-width: 761px) {
   .address-list__header--desktop { gap: 8px; flex-wrap: wrap; }
-  .address-list__strategy-error { order: 1; flex-basis: 100%; color: var(--rb-color-danger); font-size: 11px; }
+  .address-list__strategy-error { order: 1; flex-basis: 100%; height: 32px; overflow-y: auto; color: var(--rb-color-danger); font-size: 11px; line-height: 16px; }
   .address-list__header--desktop > div { flex-shrink: 0; }
   .address-list__header--desktop .strategy-selector__select-trigger,
   .address-list__strategy-loading { flex: 1; min-width: 0; width: auto; }
@@ -612,10 +616,12 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
   .workspace-route-panels .route-metrics[data-glass][data-glass] { --glass-enabled: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border: 0; border-radius: 0; }
   .workspace-route-panels .address-list__header { padding: 12px 16px; min-height: 68px; border-bottom: 1px solid rgba(60,60,67,.09); }
   .workspace-route-panels .address-list__body { padding: 12px 10px; }
+  /* 定位等待期间预留首个控制点，避免异步起点把追加入口向下推移。 */
+  .workspace-route-panels .address-list.is-empty .address-list__body::before { content: ""; display: block; height: 64px; }
   .workspace-route-panels .address-row { min-height: 64px; }
   .workspace-route-panels .address-row::after { display: none; }
   .workspace-route-panels .address-list__hint { font-size: 10px; line-height: 16px; padding: 8px 16px; border: 0; }
-  .workspace-route-panels .route-metrics { margin-top: 0; }
+  .workspace-route-panels .route-metrics { margin-top: 0; height: 144px; min-height: 144px; }
   .workspace-route-panels .route-metrics[data-glass][data-glass] { border-top: 1px solid rgba(60,60,67,.12); background: rgba(255,255,255,.5); }
   .workspace-route-panels .route-metrics .widget-title { min-height: 0; padding: 12px 16px 0; border: 0; }
   .workspace-route-panels .route-metrics .widget-title > div { flex-direction: row; align-items: baseline; gap: 8px; }
@@ -641,7 +647,7 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .elevation-panel__heading { flex: 1; min-width: 0; padding-right: 48px; }
 .elevation-panel__trigger strong { font-size: 16px; line-height: 20px; }
 .elevation-panel__heading small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; line-height: 18px; color: var(--rb-color-text); }
-.elevation-panel__status { flex-shrink: 0; font-size: 11px; color: var(--rb-color-muted); }
+.elevation-panel__status { flex: 0 0 4em; font-size: 11px; color: var(--rb-color-muted); }
 .elevation-panel__content { height: calc(100% - 48px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; font-size: 13px; line-height: 20px; color: var(--rb-color-text); font-variant-numeric: tabular-nums; background: transparent; }
 .elevation-panel:not(.is-open) .elevation-panel__content { visibility: hidden; }
 .elevation-panel button, .elevation-panel input, .elevation-panel [data-slot="select-trigger"], .elevation-panel summary { min-height: 44px; }

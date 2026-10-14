@@ -62,9 +62,9 @@ export function RouteStrategySelector({ compact = false, strategy, routeStatus, 
   if (compact) return (
     <>
       {strategyControl}
-      {feedback.className === "is-error" ? (
-        <span className="address-list__strategy-error" role="status">{feedback.label}</span>
-      ) : null}
+      <span className="address-list__strategy-error" role="status">
+        {feedback.className === "is-error" ? feedback.label : ""}
+      </span>
       {retrySave}
     </>
   );

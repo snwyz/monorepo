@@ -18,12 +18,23 @@ export function WebVitalsReporter() {
     let previous = 0;
     let sessionValue = 0;
     let maximum = 0;
+    const diagnoseLayout = new URLSearchParams(window.location.search).get("layout-debug") === "1";
     // 本地持续记录 session-window 最大值，便于无需离开页面的布局验收。
     const report = (regions: string[] = []) => console.debug("[Roadbook performance]", JSON.stringify({ name: "CLS-observed", value: maximum, regions }));
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number; sources?: { node?: Node }[] };
+        const shift = entry as PerformanceEntry & { hadRecentInput: boolean; value: number; sources?: { node?: Node; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[] };
         if (shift.hadRecentInput) continue;
+        if (diagnoseLayout) {
+          // 仅显式开启的本机诊断：记录样式标识和屏幕矩形，不记录文本、地址、地理坐标或资源 URL。
+          const rectangle = ({ x, y, width, height }: DOMRectReadOnly) => ({ x, y, width, height });
+          console.debug("[Roadbook layout]", JSON.stringify({ at: shift.startTime, value: shift.value,
+            sources: (shift.sources ?? []).map(({ node, previousRect, currentRect }) => {
+              const element = node instanceof Element ? node : node?.parentElement;
+              return { tag: element?.tagName, classes: element?.getAttribute("class"), parentClasses: element?.parentElement?.getAttribute("class"), previous: rectangle(previousRect), current: rectangle(currentRect) };
+            }),
+          }));
+        }
         if (shift.startTime - previous > 1000 || shift.startTime - sessionStart > 5000) {
           sessionStart = shift.startTime;
           sessionValue = 0;

@@ -83,7 +83,7 @@
   .workspace-task-sheet .plan-selector__trigger, .workspace-task-sheet .plan-selector__heading { display: none; }
   .workspace-task-sheet .plan-selector__menu { display: contents; position: static; width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: none; }
   .workspace-task-sheet .plan-selector__list { grid-column: 1 / -1; max-height: none; overflow: visible; }
-  .workspace-task-sheet .plan-selector__menu-head { grid-column: 1; grid-row: 1; min-width: 0; padding: 0; }
+  .workspace-task-sheet .plan-selector__menu-head { grid-column: 1; grid-row: 1; min-width: 0; min-height: 44px; padding: 0; }
   .workspace-task-sheet .plan-selector__rename-panel { grid-column: 1 / -1; margin-bottom: 0; }
   .workspace-task-sheet .plan-selector__resume { grid-column: 1 / -1; grid-row: 2; min-height: 44px; border: 0; padding: 0 12px; border-radius: 12px; background: var(--glass-control-fill); color: var(--rb-color-text-strong); text-align: left; display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
   .workspace-task-sheet .plan-selector__resume svg { width: 16px; height: 16px; transform: rotate(90deg); }

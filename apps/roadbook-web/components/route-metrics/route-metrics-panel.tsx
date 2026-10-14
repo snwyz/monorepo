@@ -19,14 +19,14 @@ interface RouteMetricsPanelProps {
 }
 
 function formatDistance(meters: number) {
-  return <>{meters >= 1000 ? (meters / 1000).toFixed(meters >= 100_000 ? 0 : 1) : Math.round(meters)} <em className="metric-unit">{meters >= 1000 ? "km" : "m"}</em></>;
+  return <><span className="metric-number metric-number--distance">{meters >= 1000 ? (meters / 1000).toFixed(meters >= 100_000 ? 0 : 1) : Math.round(meters)}</span> <em className="metric-unit">{meters >= 1000 ? "km" : "m"}</em></>;
 }
 
 function formatDuration(minutes: number) {
   const rounded = Math.round(minutes);
   const hours = Math.floor(rounded / 60);
   const rest = rounded % 60;
-  return <>{hours > 0 && <>{hours} <em className="metric-unit">小时</em>{" "}</>}{rest} <em className="metric-unit">{hours ? "分" : "分钟"}</em></>;
+  return <>{hours > 0 && <>{hours} <em className="metric-unit">小时</em>{" "}</>}<span className="metric-number">{rest}</span> <em className="metric-unit">{hours ? "分" : "分钟"}</em></>;
 }
 
 export function RouteMetricsPanel({
