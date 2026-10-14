@@ -6,14 +6,15 @@
     "dev:backend": "pnpm --filter backend dev",
     "dev:roadbook-mini-app": "pnpm --filter roadbook-mini-app dev:weapp",
     "dev:roadbook-web": "pnpm --filter roadbook-web dev",
-    "db:migrate": "pnpm --filter @roadbook/db migrate:dev",
     "db:studio": "pnpm --filter @roadbook/db studio",
-    "db:seed": "pnpm --filter @roadbook/db seed",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "format": "prettier --write \"**/*.{ts,tsx,js,json,yaml,yml}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,json,yaml,yml}\"",
+    "infra:start": "bash apps/backend/dev-infrastructure/control.sh start",
+    "infra:check": "bash apps/backend/dev-infrastructure/control.sh check",
+    "dev:backend:local": "pnpm --filter backend dev:local"
   },
   "devDependencies": {
     "prettier": "3.9.5",

@@ -29,7 +29,8 @@ describe.each(["amap", "tencent"] as const)("%s 的混合方式算路", (provide
     expect(result.durationMinutes).toBe(6);
     expect(result.trafficLightCount).toBeNull();
     const urls = fetch.mock.calls.map(([url]) => new URL(url, "http://localhost"));
-    expect(urls[0].pathname).toContain("driving");
+    expect(urls.map((url) => url.pathname)).toEqual(Array(3).fill(provider === "amap" ? "/api/amap/route" : "/api/tencent-map/route"));
+    expect(urls[0].searchParams.get("mode")).toBe("driving");
     expect(urls[1].searchParams.get("mode")).toBe("cycling");
     expect(urls[2].searchParams.get("mode")).toBe("walking");
     expect(urls[1].searchParams.has("strategy")).toBe(false);

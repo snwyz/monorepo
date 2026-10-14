@@ -41,6 +41,8 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 
 | 场景                           | 路径                                                                              |
 | ------------------------------ | --------------------------------------------------------------------------------- |
+| 接入 Google 与邮箱真实登录 | `apps/roadbook-web/docs/需求文档/Google与邮箱验证码登录接入.md`；`apps/backend/docs/Google与邮箱登录数据库设计卡.md`；认证完整归 backend；新空库/权限、真实存储并发和 HTTP 测试通过；新边界下的真实供应商与生产验收待完成 |
+| 本地准备 Web 数据库与限流服务 | `apps/backend/dev-infrastructure/README.md`；仅本机 Docker PostgreSQL/Redis，生产仍采用 Vercel 加托管服务；当前空库初始化结果见验证文档 |
 | 讨论或实施整个 Web 的职责边界与状态架构重构 | `apps/roadbook-web/docs/迭代文档/2026-10-07-Web职责边界与状态架构重构方案.md`（核心试点已实施；外围迁移与独立性能验收尚未完成；不代表安装授权） |
 | 了解当前腾讯地图和路线规划实现 | `apps/roadbook-web/docs/迭代文档/2026-09-18-腾讯地图Web适配与路线规划体验迭代.md` |
 | 实现笔记链接导入、解析器或模型切换 | `packages/route-import/README.md`；`packages/route-agent/README.md`；`apps/roadbook-web/docs/迭代文档/2026-10-12-笔记链接路线导入验证.md`；`apps/roadbook-web/docs/验证文档.md` |
@@ -48,9 +50,9 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 | 设计、实现或验证路线海拔与持续坡段 | `apps/roadbook-web/docs/需求文档/路线海拔与持续坡段分析需求_V1.0.md`；`apps/roadbook-web/docs/迭代文档/2026-10-07-路线起伏与持续坡段分析迭代准备.md` |
 | 评估未来完整多日路线能力       | `apps/roadbook-web/docs/refel/多日自驾环线路线规划工具-产品需求文档.md`           |
 | 查阅旧版 UI 决策               | `apps/roadbook-web/docs/refel/UI.design.md`                                       |
-| 查阅早期工程脚手架背景         | `apps/roadbook-web/README.md`                                                     |
+| 查看当前 Web 启动与职责         | `apps/roadbook-web/README.md`                                                     |
 
-`docs/refel/` 和 `README.md` 中存在历史内容。它们可用于理解背景，但不能覆盖当前正式 UI 规范、组件规范、最新迭代记录和实际代码。
+`docs/refel/` 中存在历史内容。它们可用于理解背景，但不能覆盖当前正式 UI 规范、组件规范、最新迭代记录和实际代码。
 
 ### 2.3 规范优先级
 
@@ -67,6 +69,8 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 
 ### 3.1 MVP 负责
 
+- Google 与邮箱验证码登录、首次验证自动建号、可撤销多设备会话；代码与真实验收边界见登录专项文档。
+
 - 本机多路线方案的创建、列表、重命名、删除和主动加载。
 - 地点搜索、地图双击选点和控制点编辑。
 - 按用户指定顺序生成单程驾车路线，主动开启往返后补算末点至起点。
@@ -81,7 +85,7 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 
 ### 3.2 MVP 不负责
 
-- 登录、注册、账户体系、云端同步和跨设备恢复。
+- 路线云端同步和跨设备恢复。Google 与邮箱登录属于 2026-10-14 用户明确新增的独立身份范围，不自动同步本机路线。
 - 自动恢复上次活动方案。
 - 景点、酒店或基于用户画像的智能推荐；首版只提供人工维护的热门自驾路线专题。
 - 出行日期、计划天数、逐日路线、每日结束点和日均驾驶目标。
@@ -178,7 +182,7 @@ App Router 页面
 
 - `/api/tencent-map/suggestion`
 - `/api/tencent-map/reverse-geocode`
-- `/api/tencent-map/driving`
+- `/api/tencent-map/route`（通过 `mode` 指定驾车、骑行或步行）
 - `/api/tencent-map/ip-location`
 - `/api/tencent-map/coordinate-translate`
 - `/api/weather/forecast`：按坐标查询并归一化腾讯未来 7 天天气，成功结果缓存 `30` 分钟
@@ -191,7 +195,7 @@ App Router 页面
 
 - `/api/amap/suggestion`
 - `/api/amap/reverse-geocode`
-- `/api/amap/driving`
+- `/api/amap/route`（通过 `mode` 指定驾车、骑行或步行）
 - `/api/amap/ip-location`
 - `/api/amap/coordinate-translate`
 - `/_AMapService/*`：高德 JavaScript API 同源安全代理
@@ -396,3 +400,20 @@ rtk git diff --check
 - 专题几何使用 HTTP 重验证与 ETag；客户端共享在途请求，失败后可重试，不强制永久命中固定 URL。
 - `WebVitalsReporter` 仅在本地主机输出无位置与路线内容的性能记录；LCP 不能替代首次地图可用时间。项目 CLS=0 是目标，当前地图图层偏移与真机触摸/键盘验收仍未闭环，不得把用户认可交互方向写成全部性能验收通过。
 - 本次交付记录：[H5 底部任务面板重构](docs/迭代文档/2026-09-26-H5底部任务面板重构.md)。
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+## 身份后端新基线（2026-10-14）
+
+- Web 不持有认证数据库、Redis、HMAC/加密或邮件密钥；`app/api/auth` 仅执行受限转发，认证规则全部由 backend 执行。
+- Web 账号投影与输入提示不构成鉴权。多个 Cookie 和 Retry-After 必须保持透传；不得恢复客户端认证或模拟成功。
+- 旧接口、小程序后端、Demo 数据及迁移链已废除；本机 Docker 仅保留当前 `roadbook-local`。
+- 本轮记录：[身份后端与数据新基线](docs/迭代文档/2026-10-14-Google与邮箱验证码后端接入.md)。

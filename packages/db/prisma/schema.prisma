@@ -1,137 +1,95 @@
-// AI [2026-07-13]: 定义路书业务数据的 PostgreSQL 持久化模型
+// 当前身份领域的新基线；约束以 baseline.sql 为准。
 generator client {
   provider = "prisma-client-js"
 }
-
 datasource db {
   provider = "postgresql"
+  schemas = ["identity"]
 }
 
-enum Difficulty {
-  easy
-  medium
-  hard
-  extreme
+model IdentityUser {
+  id          String   @id(map: "pk_identity_user") @db.Uuid
+  displayName String   @map("display_name") @db.VarChar(100)
+  status      String   @default("active") @db.VarChar(24)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  externalIdentities IdentityExternalIdentity[]
+  emailCredential IdentityEmailCredential?
+  sessions IdentityAuthSession[]
+
+  @@map("identity_user")
+  @@schema("identity")
 }
 
-enum RouteStatus {
-  draft
-  published
+model IdentityExternalIdentity {
+  id        String   @id(map: "pk_identity_external_identity") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  provider  String   @db.VarChar(64)
+  issuer    String   @db.VarChar(255)
+  subject   String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user IdentityUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_identity_external_identity_user")
+
+  @@unique([provider, issuer, subject], map: "uq_identity_external_identity_subject")
+  @@index([userId], map: "ix_identity_external_identity_user")
+  @@map("identity_external_identity")
+  @@schema("identity")
 }
 
-enum PoiType {
-  rv_camp
-  ev_charge
+model IdentityEmailCredential {
+  id                  String   @id(map: "pk_identity_email_credential") @db.Uuid
+  userId              String   @unique(map: "uq_identity_email_credential_user") @map("user_id") @db.Uuid
+  emailLookupHmac     String   @unique(map: "uq_identity_email_credential_email") @map("email_lookup_hmac") @db.VarChar(64)
+  emailCiphertext     String   @map("email_ciphertext") @db.VarChar(768)
+  verifiedAt          DateTime @default(now()) @map("verified_at") @db.Timestamptz
+  lastAuthenticatedAt DateTime @default(now()) @map("last_authenticated_at") @db.Timestamptz
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user IdentityUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_identity_email_credential_user")
+
+  @@map("identity_email_credential")
+  @@schema("identity")
 }
 
-enum ArticleStatus {
-  draft
-  published
+model IdentityAuthSession {
+  id             String   @id(map: "pk_identity_auth_session") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  tokenHash      String   @unique(map: "uq_identity_auth_session_token") @map("token_hash") @db.VarChar(64)
+  loginProofHash String   @unique(map: "uq_identity_auth_session_proof") @map("login_proof_hash") @db.VarChar(64)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  user IdentityUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_identity_auth_session_user")
+
+  @@index([userId, expiresAt], map: "ix_identity_auth_session_user_expires")
+  @@index([expiresAt], map: "ix_identity_auth_session_expires")
+  @@map("identity_auth_session")
+  @@schema("identity")
 }
 
-model User {
-  id         String   @id @default(uuid())
-  openid     String   @unique
-  nickname   String   @default("路书用户")
-  avatar_url String?
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
+model IdentityEmailChallenge {
+  id              String   @id(map: "pk_identity_email_challenge") @db.Uuid
+  emailLookupHmac String   @map("email_lookup_hmac") @db.VarChar(64)
+  emailCiphertext String   @map("email_ciphertext") @db.VarChar(768)
+  browserHash     String   @map("browser_hash") @db.VarChar(64)
+  codeDigest      String   @map("code_digest") @db.VarChar(64)
+  status          String   @default("pending") @db.VarChar(24)
+  attemptCount    Int      @default(0) @map("attempt_count")
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz
+  consumedAt      DateTime? @map("consumed_at") @db.Timestamptz
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  routes      Route[]
-  articles    Article[]
-  collections RouteCollection[]
+  @@index([emailLookupHmac, createdAt(sort: Desc)], map: "ix_identity_email_challenge_email_created")
+  @@index([expiresAt], map: "ix_identity_email_challenge_expires")
+  @@map("identity_email_challenge")
+  @@schema("identity")
 }
 
-model Route {
-  id               String      @id @default(uuid())
-  title            String
-  description      String      @default("")
-  difficulty       Difficulty
-  distance_km      Decimal     @db.Decimal(8, 2)
-  duration_hours   Decimal?    @db.Decimal(6, 2)
-  elevation_gain_m Int?
-  start_lat        Decimal     @db.Decimal(9, 6)
-  start_lng        Decimal     @db.Decimal(9, 6)
-  end_lat          Decimal     @db.Decimal(9, 6)
-  end_lng          Decimal     @db.Decimal(9, 6)
-  bounds_min_lat   Decimal     @db.Decimal(9, 6)
-  bounds_max_lat   Decimal     @db.Decimal(9, 6)
-  bounds_min_lng   Decimal     @db.Decimal(9, 6)
-  bounds_max_lng   Decimal     @db.Decimal(9, 6)
-  waypoints        Json        @default("[]")
-  polyline         Json        @default("[]")
-  cover_image_url  String?
-  region           String?
-  tags             Json        @default("[]")
-  status           RouteStatus @default(draft)
-  author_id        String
-  created_at       DateTime    @default(now())
-  updated_at       DateTime    @updatedAt
-  published_at     DateTime?
+model IdentityEmailBudget {
+  // 日期是本聚合的业务主键，每个环境每天唯一，无用户归属。
+  budgetDay     DateTime @id(map: "pk_identity_email_budget") @map("budget_day") @db.Date
+  reservedCount Int      @map("reserved_count")
 
-  author      User              @relation(fields: [author_id], references: [id])
-  collections RouteCollection[]
-
-  @@index([status, bounds_min_lat, bounds_max_lat, bounds_min_lng, bounds_max_lng])
-  @@index([author_id])
-}
-
-model POI {
-  id          String    @id @default(uuid())
-  name        String
-  type        PoiType
-  lat         Decimal   @db.Decimal(9, 6)
-  lng         Decimal   @db.Decimal(9, 6)
-  description String?
-  images      Json      @default("[]")
-  source      String?
-  created_at  DateTime  @default(now())
-  updated_at  DateTime  @updatedAt
-
-  @@index([type, lat, lng])
-}
-
-// 腾讯位置服务返回的行政区划中心点；坐标系固定为 gcj02。
-model AdministrativeDivision {
-  code              String   @id
-  province_code     String
-  name              String
-  full_name         String
-  level             Int
-  parent_code       String?
-  lat               Decimal  @db.Decimal(9, 6)
-  lng               Decimal  @db.Decimal(9, 6)
-  coordinate_system String   @default("gcj02")
-  source            String   @default("tencent-map")
-  synced_at         DateTime @updatedAt
-
-  @@index([province_code, level])
-  @@index([parent_code, level])
-}
-
-model Article {
-  id              String        @id @default(uuid())
-  title           String
-  content         String
-  cover_image_url String?
-  author_id       String
-  status          ArticleStatus @default(draft)
-  created_at      DateTime      @default(now())
-  updated_at      DateTime      @updatedAt
-  published_at    DateTime?
-
-  author User @relation(fields: [author_id], references: [id])
-
-  @@index([status, published_at])
-}
-
-model RouteCollection {
-  user_id    String
-  route_id   String
-  created_at DateTime @default(now())
-
-  user  User  @relation(fields: [user_id], references: [id])
-  route Route @relation(fields: [route_id], references: [id])
-
-  @@id([user_id, route_id])
+  @@map("identity_email_budget")
+  @@schema("identity")
 }

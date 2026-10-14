@@ -4,9 +4,9 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export function createPrismaAdapter(connectionUrl = process.env.DATABASE_URL) {
+export function createPrismaAdapter(connectionUrl = process.env.AUTH_DATABASE_URL) {
   if (!connectionUrl) {
-    throw new Error("DATABASE_URL is required");
+    throw new Error("AUTH_DATABASE_URL is required");
   }
   return new PrismaPg({ connectionString: connectionUrl });
 }
@@ -15,8 +15,7 @@ export function getPrisma(): PrismaClient {
   if (!globalForPrisma.prisma) {
     globalForPrisma.prisma = new PrismaClient({
       adapter: createPrismaAdapter(),
-      log:
-        process.env.NODE_ENV === "development" ? ["query", "error"] : ["error"],
+      log: [],
     });
   }
   return globalForPrisma.prisma;

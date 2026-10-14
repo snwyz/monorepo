@@ -1,0 +1,64 @@
+import { AuthError, CODE_TTL_MS, RESEND_MS, SESSION_TTL_MS, normalizeEmail, requireChallengeId, requireCode } from "../domain/model";
+import type { AuthenticationService, EmailGateway, GoogleIdentityVerifier, IdentityCryptography, IdentityRepository, LoginRateLimiter, RateRule } from "../domain/ports";
+
+interface Dependencies {
+  repository: IdentityRepository;
+  limiter: LoginRateLimiter;
+  mail: EmailGateway;
+  google: GoogleIdentityVerifier;
+  crypto: IdentityCryptography;
+  dailyEmailLimit: number;
+  now?: () => number;
+}
+export function createAuthenticationService({ repository, limiter, mail, google, crypto, dailyEmailLimit, now = Date.now }: Dependencies): AuthenticationService {
+  const rule = (key: string, limit: number, windowMs: number): RateRule => ({ key, limit, windowMs });
+  const ipKey = (ip: string) => crypto.digest("rate-ip", ip);
+  const session = (source: string) => {
+    const token = crypto.randomToken();
+    return { token, proof: { tokenHash: crypto.digest("session", token), proofHash: crypto.digest("login-proof", source), expiresAt: new Date(now() + SESSION_TTL_MS) } };
+  };
+  return {
+    async sendEmail(value, browser, ip) {
+      const email = normalizeEmail(value);
+      const emailHash = crypto.digest("email", email);
+      await limiter.consume([
+        rule(`send:cooldown:${emailHash}`, 1, RESEND_MS),
+        rule(`send:email-hour:${emailHash}`, 5, 3_600_000),
+        rule(`send:email-day:${emailHash}`, 10, 86_400_000),
+        rule(`send:ip-ten-min:${ipKey(ip)}`, 10, 600_000),
+        rule(`send:ip-day:${ipKey(ip)}`, 30, 86_400_000),
+        rule("send:global-minute", 10, 60_000),
+        rule("send:global-day", dailyEmailLimit, 86_400_000),
+      ]);
+      const id = crypto.randomId();
+      const code = crypto.randomCode();
+      const requestedAt = now();
+      const expiresAt = requestedAt + CODE_TTL_MS;
+      await repository.reserveEmailChallenge({ id, emailHash, emailCiphertext: crypto.encrypt(email), browserHash: crypto.digest("browser", browser), codeDigest: crypto.digest("email-code", `${id}:${code}`), expiresAt: new Date(expiresAt) }, dailyEmailLimit);
+      // 超时可能已经发送：不自动重试、不返还额度，已预留的挑战可以接收迟到邮件。
+      let status: "sent" | "unknown" | "failed" = "unknown";
+      try { status = await mail.sendCode(email, code); } catch { /* 保留未知结果 */ }
+      await repository.finishEmailDelivery(id, status);
+      if (status === "failed") throw new AuthError("unavailable", 60);
+      return { challengeId: id, expiresAt, resendAt: requestedAt + RESEND_MS, deliveryStatus: status };
+    },
+    async verifyEmail(value, inputCode, browser, ip) {
+      const id = requireChallengeId(value);
+      const code = requireCode(inputCode);
+      await limiter.consume([rule(`verify:ip:${ipKey(ip)}`, 30, 600_000), rule(`verify:challenge:${id}`, 10, 600_000), rule("verify:global", 300, 60_000)]);
+      const { token, proof } = session(`email:${id}`);
+      const account = await repository.consumeEmailChallenge(id, crypto.digest("browser", browser), crypto.digest("email-code", `${id}:${code}`), proof);
+      return { token, account, expiresAt: proof.expiresAt };
+    },
+    async verifyGoogle(credential, nonce, ip) {
+      if (typeof credential !== "string" || credential.length > 8192 || credential.split(".").length !== 3) throw new AuthError("google-failed");
+      await limiter.consume([rule(`google:ip:${ipKey(ip)}`, 20, 600_000), rule("google:global", 100, 60_000)]);
+      const identity = await google.verify(credential, nonce);
+      const { token, proof } = session(`google:${nonce}`);
+      const account = await repository.loginGoogle(identity.subject, identity.displayName, proof);
+      return { token, account, expiresAt: proof.expiresAt };
+    },
+    getAccount: token => repository.findSession(crypto.digest("session", token)),
+    logout: token => repository.revokeSession(crypto.digest("session", token)),
+  };
+}

@@ -1,20 +1,6 @@
-// AI [2026-07-13]: 配置 Prisma CLI 的 schema、迁移与数据库连接地址
-import { config } from "dotenv";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { defineConfig, env } from "prisma/config";
-
-config({
-  path: resolve(dirname(fileURLToPath(import.meta.url)), "../../.env"),
-});
-
+// 只描述当前模型；空库初始化统一执行 baseline.sql，不读取环境文件。
+import { defineConfig } from "prisma/config";
 export default defineConfig({
   schema: "prisma/schema.prisma",
-  migrations: {
-    path: "prisma/migrations",
-    seed: "tsx prisma/seed.ts",
-  },
-  datasource: {
-    url: env("DATABASE_URL"),
-  },
+  datasource: { url: process.env.AUTH_DATABASE_URL ?? "postgresql://unconfigured:unconfigured@127.0.0.1:1/unconfigured" },
 });

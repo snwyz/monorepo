@@ -1,0 +1,39 @@
+.emailPanel { min-width: 0; }
+.content { min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.entry { display: flex; flex-direction: column; gap: 20px; }
+.separator { display: flex; align-items: center; gap: 13px; font-size: 11px; color: #647067; }
+.separator > span { flex: 1; height: 1px; background: #38483d13; }
+.emailForm { display: flex; flex-direction: column; }
+.emailForm label, .codeLabel { display: block; margin-bottom: 9px; font-size: 12px; color: #465348; }
+.emailForm input, .codeInput { width: 100%; min-width: 0; height: 48px; border: 1px solid #64736530; border-radius: 12px; padding: 0 14px; background: #ffffffb8; color: #29322e; font-size: 16px; box-shadow: inset 0 1px 2px #243b2c03; transition: border-color 120ms ease, box-shadow 120ms ease; }
+.emailForm input::placeholder, .codeInput::placeholder { color: #939b95; opacity: 1; }
+.emailForm input:focus-visible, .codeInput:focus-visible { outline: 2px solid #5b796c; outline-offset: 2px; border-color: transparent; }
+.emailPanel button:focus-visible { outline: 2px solid #5b796c; outline-offset: 3px; }
+.emailForm input[aria-invalid="true"], .codeInput[aria-invalid="true"] { border-color: #a55947; }
+.emailPanel button:disabled, .emailPanel input:disabled { cursor: default; }
+.emailPanel button:disabled { opacity: .48; transform: none; }
+.feedback { display: flex; align-items: center; min-height: 38px; color: #647067; font-size: 11px; line-height: 1.5; }
+.feedback[data-error="true"] { color: #9a4839; }
+.codeForm { display: flex; flex-direction: column; }
+.recipient { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; min-width: 0; }
+.recipient > span { flex-shrink: 0; width: 42px; height: 42px; display: grid; place-items: center; background: #e9eee7; border: 1px solid #ffffffcf; border-radius: 13px; color: #6e826d; }
+.recipient svg { width: 20px; height: 20px; stroke-width: 1.5; }
+.recipient p { min-width: 0; margin: 0; color: #647067; font-size: 11px; line-height: 1.8; }
+.recipient strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #354337; font-size: 13px; font-weight: 500; }
+.codeInput { height: 56px; text-align: center; font-size: 25px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .5em; padding-left: calc(14px + .5em); }
+.codeInput::placeholder { color: #c0c8c1; }
+.codeActions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.codeActions > button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: transparent; color: #586b5b; font-size: 11px; font-variant-numeric: tabular-nums; }
+.codeActions > button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.codeActions svg { width: 13px; height: 13px; }
+.result { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+.result > p { color: #647067; font-size: 12px; margin: 0 0 14px; }
+.googleConnecting { position: relative; display: grid; place-items: center; height: 130px; width: 130px; margin-bottom: 24px; }
+.googleConnecting > img { width: 34px; height: auto; }
+.googleConnecting > svg { position: absolute; inset: 0; width: 100%; height: 100%; color: #e1e9df; stroke-width: .7px; }
+.emailPanel[data-presentation="drawer"] .entry { gap: 17px; }
+.emailPanel[data-presentation="drawer"] .recipient { gap: 9px; margin-bottom: 18px; }
+.emailPanel[data-presentation="drawer"] .recipient strong { font-size: 12px; }
+@media (max-width: 640px) { .emailPanel.emailPanel { padding-left: 20px; padding-right: 20px; } }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { .emailForm input, .codeInput { background: #fff; border-color: #647067; } .feedback, .separator, .codeActions > button, .recipient p { color: #414b43; } }
+@media (forced-colors: active) { .emailForm input, .codeInput { border: 1px solid ButtonText; color: FieldText; background: Field; } .feedback[data-error="true"] { color: CanvasText; } }

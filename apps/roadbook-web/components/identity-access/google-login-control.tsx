@@ -1,0 +1,29 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { loadGoogleIdentity } from "@/infrastructure/identity-access/google-browser-client";
+import type { BrowserLoginContext } from "@/infrastructure/identity-access/auth-browser-client";
+import styles from "./account-entry.module.css";
+
+export function GoogleLoginControl({ context, onCredential, unavailable = false }: { context: BrowserLoginContext | null; onCredential: (credential: string) => void; unavailable?: boolean }) {
+  const container = useRef<HTMLDivElement>(null);
+  const callback = useRef(onCredential);
+  const [status, setStatus] = useState("正在准备 Google 登录…");
+  useEffect(() => { callback.current = onCredential; }, [onCredential]);
+  useEffect(() => {
+    if (!context?.googleClientId || !container.current) return;
+    const host = container.current;
+    let disposed = false;
+    let cancel: (() => void) | undefined;
+    void loadGoogleIdentity().then(identity => {
+      if (disposed) return;
+      identity.initialize({ client_id: context.googleClientId!, nonce: context.nonce, auto_select: false, cancel_on_tap_outside: true, use_fedcm_for_prompt: true, callback: result => { if (!disposed) callback.current(result.credential); } });
+      identity.renderButton(host, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "zh_CN", width: Math.floor(Math.min(host.clientWidth || 300, 350)) });
+      setStatus("");
+      // One Tap 不可用时，官方按钮仍然提供弹窗登录。
+      identity.prompt();
+      cancel = () => identity.cancel();
+    }).catch(() => { if (!disposed) setStatus("Google 暂时无法连接，请使用邮箱登录。"); });
+    return () => { disposed = true; cancel?.(); host.replaceChildren(); };
+  }, [context?.googleClientId, context?.nonce]);
+  return <div className={styles.googleControl}><div ref={container} />{(!context?.googleClientId || status) && <p role="status">{unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用，可使用邮箱登录" : status}</p>}</div>;
+}

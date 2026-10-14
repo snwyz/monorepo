@@ -1,5 +1,7 @@
 "use client";
 
+import { AccountEntry } from "@/components/identity-access/account-entry";
+
 import {
   lazy,
   Suspense,
@@ -427,6 +429,7 @@ export function RoutePlanningWorkspace() {
     <main
       className={`planning-workspace${isWeatherForecastOpen ? " is-weather-forecast-open" : ""}`}
     >
+      <AccountEntry />
       <RouteMap
         elevationHandle={elevationMapRef}
         providerControl={

@@ -11,3 +11,12 @@
 - 按用户约定先只读预检、汇报影响与成本、确认后执行并独立验证；不擅自 push、部署、安装工具、删除数据或改写 Git 历史。
 
 本文件仅提供入口，不替代正式规范，也不代表相关功能已经实施或获得额外执行授权。
+
+## 当前身份与数据基线（2026-10-14）
+
+- 登录权威实现位于 `apps/backend/src/modules/identity-access`；Web 仅呈现、请求与同源转发。
+- 本地基础设施统一为根 Compose 的 `roadbook-local`；运行入口见 `apps/backend/dev-infrastructure/README.md`。
+- 旧小程序后端与 Demo 模型已废除；数据库只从 `packages/db/prisma/baseline.sql` 初始化空库，没有旧数据迁移或 seed。
+- 登录模拟页、二维码演示依赖、旧环境模板和旧迁移实施文档已删除；正式登录只消费后端结果。地图算路统一使用带 `mode` 的 `/api/amap/route` 与 `/api/tencent-map/route`。
+- 小程序目录及其专用共享类型沿用用户“不处理小程序”的边界，不属于当前 Web/backend 运行基线。
+- 四个指定旧 Roadbook 卷已按用户授权删除；新卷与其他项目禁止无授权清理。

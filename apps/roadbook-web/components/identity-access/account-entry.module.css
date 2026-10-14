@@ -1,0 +1,23 @@
+.entry { position: fixed; z-index: 30; top: 80px; left: 16px; }
+.trigger { display: flex; align-items: center; gap: 7px; width: 96px; height: 40px; padding: 0 12px; border: 1px solid transparent; border-radius: 999px; color: var(--rb-color-text-strong); background: #ffffffd9; font-size: 12px; }
+.trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trigger svg { width: 17px; height: 17px; flex-shrink: 0; }
+.trigger:focus-visible { outline: 2px solid #5b796c; outline-offset: 3px; }
+.accountMenu { position: absolute; top: 48px; right: 0; min-width: 160px; padding: 16px; border-radius: 18px; display: grid; gap: 12px; background: #f9fbf8; font-size: 13px; }
+.accountMenu button { border: 0; border-radius: 9px; min-height: 40px; background: #eef1ec; }
+.error { width: 200px; padding: 10px; border-radius: 12px; background: #fff; color: #9a4839; font-size: 12px; }
+.dialog { padding: 0; border: 0; background: transparent; overflow: visible; max-width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; color: var(--rb-color-text-strong); }
+.dialog::backdrop { background: #26342933; }
+.dialog > section { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.googleControl { min-height: 44px; display: grid; align-items: center; }
+.googleControl > div { min-width: 0; min-height: 0; }
+.googleControl p { margin: 0; color: #647067; text-align: center; font-size: 11px; }
+.privacy { font-size: 10px; line-height: 1.6; color: #647065; margin-top: 6px; }
+.privacy summary { cursor: pointer; }
+.privacy p { margin: 8px 0 0; text-align: left; }
+@media(max-width: 760px) {
+  .entry { left: auto; right: 16px; top: calc(env(safe-area-inset-top) + 16px); }
+  .trigger { width: 80px; }
+  .dialog { width: 100%; max-width: 100%; max-height: 92dvh; margin: auto 0 0; }
+  .dialog > section { max-height: 92dvh; }
+}

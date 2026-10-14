@@ -1,0 +1,31 @@
+import { generateKeyPairSync, createSign } from "node:crypto";
+import { OAuth2Client } from "google-auth-library";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createGoogleIdentityVerifier } from "./google-identity-verifier";
+
+// 本地生成的测试签名、公钥，替代 Google 公钥请求；不连接 Google 账号。
+const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+function token(overrides: Record<string, unknown> = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", kid: "test-key" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: "test-client", sub: "stable-subject", name: "旅行者", iat: now - 1, exp: now + 3600, nonce: "browser-nonce", ...overrides })).toString("base64url");
+  const content = `${header}.${payload}`;
+  return `${content}.${createSign("RSA-SHA256").update(content).sign(pair.privateKey).toString("base64url")}`;
+}
+beforeEach(() => {
+  vi.spyOn(OAuth2Client.prototype, "getFederatedSignonCertsAsync").mockResolvedValue({ certs: { "test-key": pair.publicKey.export({ type: "spki", format: "pem" }).toString() }, format: "PEM" } as Awaited<ReturnType<OAuth2Client["getFederatedSignonCertsAsync"]>>);
+});
+afterEach(() => vi.restoreAllMocks());
+describe("Google 官方验签与浏览器 nonce", () => {
+  it("正确签名只返回稳定 subject 和显示名", async () => {
+    await expect(createGoogleIdentityVerifier("test-client").verify(token(), "browser-nonce")).resolves.toEqual({ subject: "stable-subject", displayName: "旅行者" });
+  });
+  it.each([{ aud: "other-client" }, { iss: "https://evil.example" }, { exp: Math.floor(Date.now() / 1000) - 1 }, { nonce: "other-browser" }, { nonce: undefined }])("拒绝错误受众、发行方、过期和 nonce：%s", async overrides => {
+    await expect(createGoogleIdentityVerifier("test-client").verify(token(overrides), "browser-nonce")).rejects.toMatchObject({ code: "google-failed" });
+  });
+  it("拒绝被篡改的签名", async () => {
+    const parts = token().split(".");
+    parts[2] = "A".repeat(parts[2].length);
+    await expect(createGoogleIdentityVerifier("test-client").verify(parts.join("."), "browser-nonce")).rejects.toMatchObject({ code: "google-failed" });
+  });
+});

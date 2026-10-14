@@ -5,10 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "migrate:dev": "prisma migrate dev --schema prisma/schema.prisma",
-    "migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "studio": "prisma studio --schema prisma/schema.prisma",
-    "seed": "tsx prisma/seed.ts",
     "generate": "prisma generate --schema prisma/schema.prisma",
     "build": "pnpm generate && tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit"
@@ -16,7 +13,6 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.8.0",
     "@prisma/client": "7.8.0",
-    "dotenv": "17.4.2",
     "pg": "8.22.0"
   },
   "devDependencies": {

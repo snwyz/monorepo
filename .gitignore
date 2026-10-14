@@ -8,7 +8,7 @@ dist/
 .pnpm-store
 .turbo/
 .DS_Store
-prisma/migrations/*.sql.bak
+*.sql.bak
 data/
 coverage/
 playwright-report/

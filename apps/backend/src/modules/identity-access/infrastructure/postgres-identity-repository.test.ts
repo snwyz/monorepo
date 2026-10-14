@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Pool } from "pg";
+import { createPostgresIdentityRepository } from "./postgres-identity-repository";
+
+function fixture(challenge: Record<string, unknown>) {
+  const statements: { sql: string; args?: unknown[] }[] = [];
+  const query = vi.fn(async (sql: string, args?: unknown[]) => {
+    statements.push({ sql, args });
+    if (sql.includes("SELECT email_lookup_hmac")) return { rows: [challenge], rowCount: 1 };
+    if (sql.includes("SELECT user_id FROM identity.identity_email_credential")) return { rows: [{ user_id: "existing-user" }], rowCount: 1 };
+    if (sql.includes("SELECT id, display_name, status")) return { rows: [{ id: "existing-user", display_name: "旅行者", status: "active" }], rowCount: 1 };
+    return { rows: [], rowCount: 1 };
+  });
+  const connection = { query, release: vi.fn() };
+  return { repository: createPostgresIdentityRepository({ connect: vi.fn().mockResolvedValue(connection), query } as unknown as Pool), statements, query, connection };
+}
+const validChallenge = { email_lookup_hmac: "email", email_ciphertext: "encrypted", browser_hash: "browser", code_digest: "correct", status: "sent", attempt_count: 0, expired: false };
+const proof = { tokenHash: "token-hash", proofHash: "proof", expiresAt: new Date(Date.now() + 100000) };
+describe("PostgreSQL 事务边界", () => {
+  it("错误次数必须提交，第五次锁定；返回错误不回滚计数", async () => {
+    const f = fixture({ ...validChallenge, attempt_count: 4 });
+    await expect(f.repository.consumeEmailChallenge("id", "browser", "wrong", proof)).rejects.toMatchObject({ code: "attempt-limit" });
+    expect(f.statements.find(item => item.sql.includes("SET attempt_count"))?.args).toEqual(["id", 5, 5]);
+    expect(f.statements.map(item => item.sql)).toContain("COMMIT");
+    expect(f.statements.map(item => item.sql)).not.toContain("ROLLBACK");
+    expect(f.statements.some(item => item.sql.includes("INSERT INTO identity.identity_auth_session"))).toBe(false);
+  });
+  it.each([{ status: "consumed" }, { status: "superseded" }, { expired: true }, { browser_hash: "another-browser" }])("已消费、旧码、过期或别的浏览器不能签发会话：%s", async update => {
+    const f = fixture({ ...validChallenge, ...update });
+    await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof)).rejects.toThrow();
+    expect(f.statements.some(item => item.sql.includes("INSERT INTO"))).toBe(false);
+  });
+  it("已有邮箱复用用户，创建会话与消费验证码在一次提交中", async () => {
+    const f = fixture(validChallenge);
+    await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof)).resolves.toMatchObject({ id: "existing-user" });
+    const sql = f.statements.map(item => item.sql);
+    expect(sql.filter(item => item === "COMMIT")).toHaveLength(1);
+    expect(sql.some(item => item.includes("INSERT INTO identity.identity_user"))).toBe(false);
+    expect(sql.some(item => item.includes("status = 'consumed'"))).toBe(true);
+    expect(sql[sql.length - 1]).toBe("COMMIT");
+  });
+  it("会话落库失败必须回滚验证码消费和建号", async () => {
+    const f = fixture(validChallenge);
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => { if (sql.includes("INSERT INTO identity.identity_auth_session")) throw new Error("db unavailable"); return original(sql, args); });
+    await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof)).rejects.toThrow();
+    expect(f.statements.map(item => item.sql)).toContain("ROLLBACK");
+    expect(f.statements.map(item => item.sql)).not.toContain("COMMIT");
+    expect(f.connection.release).toHaveBeenCalled();
+  });
+});

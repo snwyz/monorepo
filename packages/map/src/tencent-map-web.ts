@@ -1328,12 +1328,13 @@ export class TencentMapWebAdapter implements WebMapAdapter {
         const params = new URLSearchParams({
           from: `${from.latitude},${from.longitude}`,
           to: `${to.latitude},${to.longitude}`,
-          ...(travelMode === "driving" ? { policy: policyByStrategy[strategy as Exclude<DrivingStrategy, "highway">] } : { mode: travelMode }),
+          mode: travelMode,
+          ...(travelMode === "driving" ? { policy: policyByStrategy[strategy as Exclude<DrivingStrategy, "highway">] } : {}),
         });
         const response = await this.scheduleDrivingRequest(() =>
           requestTencentMapProxy<TencentWebServiceResponse & {
             result?: { routes?: TencentDrivingRoute[] };
-          }>(`/api/tencent-map/${travelMode === "driving" ? "driving" : "route"}?${params.toString()}`, signal),
+          }>(`/api/tencent-map/route?${params.toString()}`, signal),
           signal,
         );
         if (signal?.aborted) throw new Error("路线计算已取消");

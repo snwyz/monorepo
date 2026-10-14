@@ -1189,9 +1189,10 @@ export class AmapWebAdapter implements WebMapAdapter {
         const params = new URLSearchParams({
           from: `${from.latitude},${from.longitude}`,
           to: `${to.latitude},${to.longitude}`,
+          mode: travelMode,
           ...(travelMode === "driving"
             ? { strategy: strategyCode[strategy] }
-            : { mode: travelMode }),
+            : {}),
         });
         const response = await this.scheduleDrivingRequest(
           () =>
@@ -1200,7 +1201,7 @@ export class AmapWebAdapter implements WebMapAdapter {
                 route?: { paths?: AmapDrivingPath[] };
               }
             >(
-              `/api/amap/${travelMode === "driving" ? "driving" : "route"}?${params.toString()}`,
+              `/api/amap/route?${params.toString()}`,
               signal,
             ),
           signal,

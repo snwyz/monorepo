@@ -224,7 +224,8 @@ function simplify(points, tolerance = 0.0015) {
 async function calculateSegment(from, to, code) {
   const cacheKey = `${code}|${from.name}|${to.name}`;
   if (generationCache.segments[cacheKey]) return generationCache.segments[cacheKey];
-  const result = await getJson("/api/amap/driving", {
+  const result = await getJson("/api/amap/route", {
+    mode: "driving",
     from: `${from.latitude},${from.longitude}`,
     to: `${to.latitude},${to.longitude}`,
     strategy: "13",
