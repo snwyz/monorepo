@@ -14,3 +14,6 @@ coverage/
 playwright-report/
 test-results/
 blob-report/
+
+# 本机服务器 SSH 私钥
+/rb.pem

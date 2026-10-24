@@ -1,10 +1,10 @@
 # Roadbook 后端与数据设计入口
 
-更新：2026-10-14。当前版本是全新基线，认证完整运行于 `apps/backend`。旧小程序后端、旧模型、Demo seed 和历史迁移链已废除。
+更新：2026-10-24。当前版本是全新基线，认证完整运行于 `apps/backend`。旧小程序后端、旧模型、Demo seed 和历史迁移链已废除。
 
 - Web 保留界面、输入提示、Google 浏览器控件与同源转发。
 - 后端按 `identity-access/domain`、`application`、`infrastructure`、`http` 分层，持有身份规则、供应商凭据与权威会话。
-- 根 Compose 只运行 PostgreSQL/Redis，后端使用独立进程。Web 生产方向仍为 Vercel，后端部署需独立配置，尚未部署。
+- 根 Compose 只供本机 PostgreSQL/Redis，后端使用独立进程。首期生产方向为 Vercel Hobby Web 加上海独立 backend、PostgreSQL、Redis；Hobby 用途资格、生产配置与上线验收仍待完成，尚未部署。
 - 数据库只有当前已启用的六张身份表。路线云同步、会员、UGC、短信与 AI 表仍为后续设计，按功能启用。
 
 ## 阅读顺序
@@ -16,6 +16,8 @@
 5. [一致性与故障处理设计](一致性与故障处理设计.md)
 6. [本地启动与空库初始化](../dev-infrastructure/README.md)
 7. [验证文档](验证文档.md)
+
+部署实施入口：[Vercel 与上海服务器部署及切换方案](Vercel与上海服务器部署及切换方案.md)。包含服务与配置归属、生产运行方式、用量预警、迁移回退、备份恢复和待实施清单；不构成生产执行授权。
 
 后续设计：[路线导入与派生](路线导入与派生操作设计.md)、[路线检索与排序](路线检索召回排序与缓存设计.md)、[手机号与 UGC 治理](手机号登录与UGC治理设计.md)、[AI 数据基础](AI数据基础与接入设计.md)。
 

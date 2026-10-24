@@ -42,7 +42,8 @@ Roadbook Web 是一个以全屏地图为工作区、以地图控制点为路线�
 | 场景                           | 路径                                                                              |
 | ------------------------------ | --------------------------------------------------------------------------------- |
 | 接入 Google 与邮箱真实登录 | `apps/roadbook-web/docs/需求文档/Google与邮箱验证码登录接入.md`；`apps/backend/docs/Google与邮箱登录数据库设计卡.md`；认证完整归 backend；新空库/权限、真实存储并发和 HTTP 测试通过；新边界下的真实供应商与生产验收待完成 |
-| 本地准备 Web 数据库与限流服务 | `apps/backend/dev-infrastructure/README.md`；仅本机 Docker PostgreSQL/Redis，生产仍采用 Vercel 加托管服务；当前空库初始化结果见验证文档 |
+| 本地准备 Web 数据库与限流服务 | `apps/backend/dev-infrastructure/README.md`；仅本机 Docker PostgreSQL/Redis；当前空库初始化结果见验证文档 |
+| Web 与上海服务器部署、容量及切换 | `apps/backend/docs/Vercel与上海服务器部署及切换方案.md`；首期 Vercel Hobby Web 加上海 backend、PostgreSQL、Redis；用途资格、生产配置、备份和切换适配待验收，实施另行授权 |
 | 讨论或实施整个 Web 的职责边界与状态架构重构 | `apps/roadbook-web/docs/迭代文档/2026-10-07-Web职责边界与状态架构重构方案.md`（核心试点已实施；外围迁移与独立性能验收尚未完成；不代表安装授权） |
 | 了解当前腾讯地图和路线规划实现 | `apps/roadbook-web/docs/迭代文档/2026-09-18-腾讯地图Web适配与路线规划体验迭代.md` |
 | 实现笔记链接导入、解析器或模型切换 | `packages/route-import/README.md`；`packages/route-agent/README.md`；`apps/roadbook-web/docs/迭代文档/2026-10-12-笔记链接路线导入验证.md`；`apps/roadbook-web/docs/验证文档.md` |

@@ -53,4 +53,4 @@ rtk proxy pnpm --config.verify-deps-before-run=false --filter backend build
 
 存储测试只允许固定本机目标。保存点测试全部回滚；跨连接与 HTTP 测试创建独立临时库，完成后删除该临时库，不在开发业务库留下合成账号。邮件供应商在测试中替换为合成实现，Google 验签使用本地生成签名；这些证据不代表新部署环境的真实供应商验收。
 
-生产 Web 保持 Vercel；后端部署目标、托管数据服务、边缘防护和生产联调单独确定，不在本轮自动部署。
+生产首期方向为 Vercel Hobby Web 加上海独立 backend、PostgreSQL、Redis，详见 [部署及切换方案](../docs/Vercel与上海服务器部署及切换方案.md)。本目录仍只服务本机开发；生产使用单独配置，Hobby 用途资格、边缘防护与生产联调须独立验收，不在本轮自动部署。
