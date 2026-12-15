@@ -1,0 +1,28 @@
+# 临时 IP HTTPS 网关：与业务容器分开发布，不替换宝塔配置。
+name: roadbook-preview-gateway
+services:
+  gateway:
+    image: ${PREVIEW_NGINX_IMAGE:?必须提供已核验的 Nginx 镜像摘要}
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /opt/roadbook/preview/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /var/lib/roadbook/preview/acme:/var/www/acme:ro
+      - /etc/roadbook/preview/letsencrypt:/etc/letsencrypt:ro
+    networks: [ingress, backend]
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=16m", "/var/cache/nginx:size=16m"]
+    mem_limit: 128m
+    pids_limit: 64
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE", "SETUID", "SETGID", "CHOWN"]
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+networks:
+  ingress:
+  backend:
+    external: true
+    name: roadbook-preview_default

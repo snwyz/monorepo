@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { getTencentWeatherForecast } from "@/infrastructure/weather-forecast/tencent-weather-forecast-service";
@@ -14,7 +15,7 @@ function readCoordinate(value: string | null, min: number, max: number) {
     : null;
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const latitude = readCoordinate(
     request.nextUrl.searchParams.get("latitude"),
     -90,
@@ -47,3 +48,5 @@ export async function GET(request: NextRequest) {
     });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

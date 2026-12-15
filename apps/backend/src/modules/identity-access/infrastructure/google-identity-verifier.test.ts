@@ -17,7 +17,17 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 describe("Google 官方验签与浏览器 nonce", () => {
-  it("正确签名只返回稳定 subject 和显示名", async () => {
+  it("仅在 Google 验证邮箱后返回脱敏地址", async () => {
+    const verifier = createGoogleIdentityVerifier("test-client");
+    const identity = { subject: "stable-subject", displayName: "旅行者" };
+    const email = "sample@example.com";
+    await expect(verifier.verify(token({ email, email_verified: true }), "browser-nonce"))
+      .resolves.toEqual({ ...identity, maskedEmail: "sa•••@example.com" });
+    for (const payload of [{ email }, { email, email_verified: false }, { email: "invalid", email_verified: true }]) {
+      await expect(verifier.verify(token(payload), "browser-nonce")).resolves.toEqual(identity);
+    }
+  });
+  it("缺少邮箱时只返回稳定 subject 和显示名", async () => {
     await expect(createGoogleIdentityVerifier("test-client").verify(token(), "browser-nonce")).resolves.toEqual({ subject: "stable-subject", displayName: "旅行者" });
   });
   it.each([{ aud: "other-client" }, { iss: "https://evil.example" }, { exp: Math.floor(Date.now() / 1000) - 1 }, { nonce: "other-browser" }, { nonce: undefined }])("拒绝错误受众、发行方、过期和 nonce：%s", async overrides => {

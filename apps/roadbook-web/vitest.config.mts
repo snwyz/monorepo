@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
+  envDir: false, // 测试只使用显式合成配置，不自动加载环境文件。
   plugins: [react()],
   resolve: {
     alias: {
@@ -25,6 +26,7 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "e2e/**", ".next*/**"],
     projects: [
       {
+        envDir: false,
         test: {
           name: "unit",
           environment: "node",
@@ -32,6 +34,7 @@ export default defineConfig({
         },
       },
       {
+        envDir: false,
         test: {
           name: "react",
           environment: "jsdom",

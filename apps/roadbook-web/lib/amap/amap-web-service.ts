@@ -1,3 +1,4 @@
+import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import { createHash } from "node:crypto";
 
 interface AmapWebServiceResult {
@@ -73,7 +74,7 @@ export async function requestAmapWebService(
     if (typeof value === "string") searchParams.set(name, value);
   }
   const request = async (mode: AmapAuthenticationMode) => {
-    const response = await fetch(createAmapAuthenticatedUrl(
+        const response = await requestProtectedSupplier("amap", () => fetch(createAmapAuthenticatedUrl(
       "https://restapi.amap.com",
       path,
       searchParams,
@@ -81,7 +82,7 @@ export async function requestAmapWebService(
     ), {
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
-    });
+    }));
     return { data: await response.json(), ok: response.ok };
   };
   const result = await request(preferredAuthenticationMode);

@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { findRouteChargingStations } from "@/domain/route-charging/find-route-charging-stations";
@@ -17,7 +18,7 @@ function isCoordinate(value: unknown): value is ChargingCoordinate {
     && typeof point.longitude === "number" && Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;
 }
 
-export async function POST(request: NextRequest) {
+async function handlePOST(request: NextRequest) {
   const reader = request.body?.getReader();
   if (!reader) return NextResponse.json({ message: "请提供路段轨迹" }, { status: 400, headers });
   let body: unknown;
@@ -57,3 +58,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "特斯拉超充站暂不可用，请稍后重试" }, { status: 502, headers });
   }
 }
+
+export const POST = withSupplierQuota(handlePOST);

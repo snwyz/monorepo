@@ -8,6 +8,7 @@ import {
   Suspense,
   useCallback,
   useImperativeHandle,
+  type ReactNode,
   type Ref,
   useEffect,
   useMemo,
@@ -44,6 +45,7 @@ export interface GlobalSearchHandle {
 
 interface GlobalSearchProps {
   ref?: Ref<GlobalSearchHandle>;
+  toolbarAction: ReactNode;
   insertionLabel?: string;
   onClose?: () => void;
   onOpenChange?: (open: boolean) => void;
@@ -74,6 +76,7 @@ function updatePreviewUrl(routeId: string | null) {
 
 export function GlobalSearch({
   ref,
+  toolbarAction,
   insertionLabel,
   onClose,
   onOpenChange,
@@ -208,6 +211,7 @@ export function GlobalSearch({
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (state === "closed") openDiscovering();
@@ -376,17 +380,20 @@ export function GlobalSearch({
             </button>
           </div>
         ) : (
-          <button
-            ref={triggerRef}
-            type="button"
-            data-glass="surface" className="global-search__trigger"
-            aria-label="打开全局搜索"
-            onClick={openDiscovering}
-          >
-            <SearchIcon />
-            <span>搜索地点或路线</span>
-            <kbd>⌘ K</kbd>
-          </button>
+          <div className="global-search__toolbar" data-glass="surface">
+            <button
+              ref={triggerRef}
+              type="button"
+              className="global-search__trigger"
+              aria-label="打开全局搜索"
+              onClick={openDiscovering}
+            >
+              <SearchIcon />
+              <span>搜索地点或路线</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            {toolbarAction}
+          </div>
         )}
 
         {state === "discovering" ? (

@@ -42,7 +42,15 @@
 .plan-selector { border: 1px solid transparent; border-radius: 12px; }
 .plan-selector__header[data-glass] { border: 1px solid rgba(68,82,98,.12); }
 
-/* 创建入口以均匀银灰细边与内侧反光形成金属边界，不增加模糊层。 */
+/* 桌面搜索与路线面板共享暖白底，内部按钮不重复模糊。 */
+@media (min-width: 761px) {
+  .global-search__toolbar[data-glass], .workspace-route-panels[data-glass] {
+    --glass-tint: linear-gradient(145deg, rgba(255,255,254,.87), rgba(247,249,252,.78));
+    --glass-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 5px 18px rgba(30,43,63,.10), 0 1px 3px rgba(30,43,63,.05);
+  }
+}
+
+/* 移动端保留原有银灰细边，桌面使用炭黑主操作。 */
 [data-glass][data-glass] .plan-selector__create {
   --plan-create-border: rgba(136,151,164,.42);
   border: 1px solid var(--plan-create-border);
@@ -112,6 +120,18 @@
   }
 }
 
+@media (min-width: 761px) {
+  .workspace-route-panels[data-glass] .plan-selector__create {
+    --glass-control-fill: #242932;
+    --glass-control-hover: #151a22;
+    --plan-create-border: transparent;
+    color: #fff;
+    box-shadow: none;
+    font-size: 14px;
+    width: 106px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-glass] { --highlight-opacity: 0 !important; }
 }
@@ -121,6 +141,11 @@
     --glass-control-hover: ButtonFace;
     --glass-control-white: Canvas;
     --glass-control-border: CanvasText;
+  }
+  .workspace-route-panels[data-glass] .plan-selector__create {
+    --glass-control-fill: ButtonText;
+    --glass-control-hover: ButtonText;
+    color: ButtonFace;
   }
   [data-glass][data-glass] .plan-selector__create,
   [data-glass][data-glass] .plan-selector__create:hover:not(:disabled) {
@@ -223,14 +248,14 @@
 /* 仅描绘边缘的均匀银灰细边，不覆盖文字或增加背景滤镜。 */
 :is([data-glass="inset"], .plan-row, .search-route-result, .search-place-result, .featured-route-card,
     .address-row, .featured-route-place, .workspace-discovery button,
-    .global-search__trigger, .global-search__bar) {
+    .global-search__toolbar, .global-search__bar) {
   position: relative;
 }
 .address-row { border-radius: 12px; }
 @supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
   :is([data-glass="inset"], .plan-row, .search-route-result, .search-place-result, .featured-route-card,
       .address-row, .featured-route-place, .workspace-discovery button,
-      .global-search__trigger, .global-search__bar)::after {
+      .global-search__toolbar, .global-search__bar)::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -247,7 +272,7 @@
 @media (forced-colors: active), (prefers-contrast: more) {
   :is([data-glass="inset"], .plan-row, .search-route-result, .search-place-result, .featured-route-card,
       .address-row, .featured-route-place, .workspace-discovery button,
-      .global-search__trigger, .global-search__bar)::after { display: none; }
+      .global-search__toolbar, .global-search__bar)::after { display: none; }
 }
 
 [data-slot="select-item"] + [data-slot="select-item"] { margin-top: 8px; }

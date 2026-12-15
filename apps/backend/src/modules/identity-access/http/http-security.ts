@@ -49,3 +49,17 @@ export async function readAuthBody(request: Request): Promise<Record<string, unk
 export function cookieHeader(name: string, value: string, maxAge: number, secure: boolean): string {
   return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
 }
+
+// Cookie 只承载本次 Google 登录的脱敏展示信息，不能单独建立或延长会话。
+export function issueGoogleEmailHint(maskedEmail: string, token: string, crypto: IdentityCryptography): string {
+  const text = Buffer.from(maskedEmail).toString("base64url");
+  return `${text}.${crypto.digest("google-email-hint", `${token}\0${text}`)}`;
+}
+
+export function readGoogleEmailHint(value: string, token: string, crypto: IdentityCryptography): string | undefined {
+  const match = /^([A-Za-z0-9_-]{1,360})\.([a-f0-9]{64})$/.exec(value);
+  if (!match) return;
+  const [, text, tag] = match;
+  if (!constantTimeEqual(crypto.digest("google-email-hint", `${token}\0${text}`), tag)) return;
+  return Buffer.from(text, "base64url").toString("utf8");
+}

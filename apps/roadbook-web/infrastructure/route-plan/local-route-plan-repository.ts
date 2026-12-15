@@ -91,6 +91,34 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
     window.localStorage.setItem(CATALOG_KEY, JSON.stringify([summary, ...catalog]));
   }
 
+  readArchivePlans(): RoutePlan[] {
+    const raw = window.localStorage.getItem(CATALOG_KEY);
+    if (!raw) return [];
+    const catalog: unknown = JSON.parse(raw);
+    if (!Array.isArray(catalog) || !catalog.every(isSummary) || new Set(catalog.map(item => item.id)).size !== catalog.length) throw new Error("本机路线目录损坏，请先保留当前浏览器数据");
+    return catalog.map(item => { const plan = this.load(item.id); if (!plan) throw new Error("部分本机路线无法读取，备份已停止"); return plan; });
+  }
+
+  importPlanCopies(plans: RoutePlan[]): void {
+    // 先验证既有目录，避免损坏目录被 list() 的空列表降级覆盖。
+    this.readArchivePlans();
+    const catalog = this.list();
+    if (new Set(plans.map(plan => plan.id)).size !== plans.length || plans.some(plan => window.localStorage.getItem(`${SNAPSHOT_PREFIX}${plan.id}`) !== null || catalog.some(item => item.id === plan.id))) throw new Error("导入副本标识冲突，请重试");
+    const written: string[] = [];
+    try {
+      for (const plan of plans) {
+        const key = `${SNAPSHOT_PREFIX}${plan.id}`;
+        window.localStorage.setItem(key, JSON.stringify(plan)); written.push(key);
+      }
+      const summaries: RoutePlanSummary[] = plans.map(plan => ({ id: plan.id, name: plan.name, schemaVersion: 1, controlPointCount: plan.controlPoints.length, updatedAt: plan.updatedAt, loadable: true, startPointName: plan.controlPoints[0]?.name, lastControlPointName: plan.controlPoints.length > 1 ? plan.controlPoints[plan.controlPoints.length - 1]?.name : undefined }));
+      // 索引最后一次写入；失败只清理本次新副本，不覆盖原有方案。
+      window.localStorage.setItem(CATALOG_KEY, JSON.stringify([...summaries, ...catalog]));
+    } catch (error) {
+      for (const key of written) { try { window.localStorage.removeItem(key); } catch { /* 目录未提交，未完成副本不会出现在列表。 */ } }
+      throw error;
+    }
+  }
+
   delete(id: string) {
     window.localStorage.removeItem(`${SNAPSHOT_PREFIX}${id}`);
     const catalog = this.list().filter((item) => item.id !== id);

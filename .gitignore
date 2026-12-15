@@ -17,3 +17,6 @@ blob-report/
 
 # 本机服务器 SSH 私钥
 /rb.pem
+
+# 已授权的隔离构建与验证产物
+/.validation/

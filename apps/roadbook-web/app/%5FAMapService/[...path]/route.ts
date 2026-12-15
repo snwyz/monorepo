@@ -1,3 +1,5 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
+import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import {
@@ -21,7 +23,7 @@ interface RouteContext {
   params: Promise<{ path: string[] }>;
 }
 
-export async function GET(request: NextRequest, context: RouteContext) {
+async function handleGET(request: NextRequest, context: RouteContext) {
   const { path: segments } = await context.params;
   const path = segments.join("/");
   if (!allowedPaths.has(path)) {
@@ -30,7 +32,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
   try {
     const host = path === "v4/map/styles" ? "webapi.amap.com" : "restapi.amap.com";
     const credentials = getAmapJsCredentials();
-    const requestUpstream = (mode: "jscode" | "signature") => fetch(
+    const requestUpstream = async (mode: "jscode" | "signature") => {
+      return requestProtectedSupplier("amap", () => fetch(
       createAmapAuthenticatedUrl(
         `https://${host}`,
         `/${path}`,
@@ -39,7 +42,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         credentials,
       ),
       { cache: "no-store", signal: AbortSignal.timeout(10_000) },
-    );
+    )); };
     let response = await requestUpstream("jscode");
     let body = await response.arrayBuffer();
     const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
@@ -67,3 +70,5 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

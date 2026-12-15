@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requestAmapWebService } from "@/lib/amap/amap-web-service";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 
 const coordinatePattern = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const keywords = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const location = request.nextUrl.searchParams.get("location") ?? "";
   if (keywords.length < 2 || keywords.length > 80) {
@@ -31,3 +32,5 @@ export async function GET(request: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

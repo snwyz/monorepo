@@ -1,0 +1,18 @@
+# 历史宿主机模式参考：当前 compose.preview.yml 不发布13001，不能直接使用本片段。
+# 当前 IP 入口使用 compose.preview-gateway.yml 与 nginx.preview-ip.conf.example。
+# 合并到宝塔预览专用 HTTPS server；TLS 与域名由既有站点管理。
+# limit_req_zone 在 http 块声明：仅作入口兜底，不替代业务限流。
+# limit_req_zone $binary_remote_addr zone=roadbook_preview_entry:10m rate=50r/s;
+location ~ "^/api/(auth/(context|session|email/code|email/verify|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+    limit_req zone=roadbook_preview_entry burst=100 nodelay;
+    client_max_body_size 12k;
+    client_body_timeout 5s;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 16s;
+    proxy_pass http://127.0.0.1:13001;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    # 不把此处看到的 Vercel 出站地址覆写成最终用户 IP。
+}
+# 就绪检查仅经 SSH 回环访问，不对公网暴露。
+location / { return 404; }

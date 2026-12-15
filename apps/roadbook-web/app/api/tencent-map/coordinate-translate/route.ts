@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requestTencentMapWebService } from "@/lib/tencent-map/tencent-map-web-service";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 
 const coordinatePattern = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const location = request.nextUrl.searchParams.get("location") ?? "";
   if (!coordinatePattern.test(location)) {
     return NextResponse.json(
@@ -27,3 +28,5 @@ export async function GET(request: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

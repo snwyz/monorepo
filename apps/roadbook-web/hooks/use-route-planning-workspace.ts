@@ -370,6 +370,7 @@ export function useRoutePlanningWorkspace() {
     selectedControlPointId, selectedRouteLegId, pendingControlPointId,
     mapFocusRequest, fitRoutePlanRequest, startPointStatus, startPointMessage,
     canUndo: history.length > 0, createPlan, loadPlan, renamePlan, deletePlan, clearPlans,
+    exportRoutes: runtime.exportRoutes, importRoutes: runtime.importRoutes,
     addPlaceCandidate, addCoordinate, insertRouteLegControlPoint, insertPlaceCandidate,
     searchPlaces, removeControlPoint, reorderControlPoint, setStrategy, undo,
     selectControlPoint, selectRouteLeg, clearRouteLegSelection, setRouteLegTravelMode,

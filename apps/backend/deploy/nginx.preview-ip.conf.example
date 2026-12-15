@@ -1,0 +1,39 @@
+# 取得有效 IP 证书后使用；初始化阶段只启用 80 端口证书验证路径。
+user nginx;
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 256; }
+http {
+    access_log off;
+    server_tokens off;
+    client_body_temp_path /tmp/client_temp;
+    proxy_temp_path /tmp/proxy_temp;
+    limit_req_zone $binary_remote_addr zone=roadbook_preview_entry:1m rate=50r/s;
+    server {
+        listen 80;
+        server_name 111.229.179.205;
+        location /.well-known/acme-challenge/ { root /var/www/acme; }
+        location / { return 404; }
+    }
+    server {
+        listen 443 ssl;
+        server_name 111.229.179.205;
+        ssl_certificate /etc/letsencrypt/live/roadbook-preview-ip/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/roadbook-preview-ip/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_cache shared:TLS:1m;
+        ssl_session_timeout 10m;
+        location ~ "^/api/(auth/(context|session|email/code|email/verify|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+            limit_req zone=roadbook_preview_entry burst=100 nodelay;
+            client_max_body_size 12k;
+            client_body_timeout 5s;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 16s;
+            proxy_pass http://backend:3001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+        }
+        location / { return 404; }
+    }
+}

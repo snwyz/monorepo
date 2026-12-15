@@ -8,7 +8,7 @@ import { getAuthenticationRuntime } from "../infrastructure/create-authenticatio
 export class IdentityAccessController {
   private readonly handle = createAuthHttpHandler(getAuthenticationRuntime);
 
-  @All(["context", "session", "email/code", "email/verify", "google", "logout"])
+  @All(["context", "session", "email/code", "email/verify", "password/login", "password/register", "password/verify-reset", "password/reset", "google", "logout"])
   async authenticate(@Req() incoming: ExpressRequest, @Res() outgoing: ExpressResponse) {
     const headers = new Headers();
     for (const [name, value] of Object.entries(incoming.headers)) {

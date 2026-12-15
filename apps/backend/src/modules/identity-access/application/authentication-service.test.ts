@@ -5,7 +5,7 @@ import { AuthError, normalizeEmail } from "../domain/model";
 import type { IdentityRepository } from "../domain/ports";
 
 function fixture() {
-  const repository: IdentityRepository = { reserveEmailChallenge: vi.fn(), finishEmailDelivery: vi.fn(), consumeEmailChallenge: vi.fn().mockResolvedValue({ id: "user", displayName: "旅行者" }), loginGoogle: vi.fn().mockResolvedValue({ id: "google-user", displayName: "Google 用户" }), findSession: vi.fn(), revokeSession: vi.fn() };
+  const repository: IdentityRepository = { findPasswordHash: vi.fn(), loginPassword: vi.fn(), authorizeReset: vi.fn(), resetPassword: vi.fn(), reserveEmailChallenge: vi.fn(), finishEmailDelivery: vi.fn(), consumeEmailChallenge: vi.fn().mockResolvedValue({ id: "user", displayName: "旅行者" }), loginGoogle: vi.fn().mockResolvedValue({ id: "google-user", displayName: "Google 用户" }), findSession: vi.fn(), revokeSession: vi.fn() };
   const crypto = createIdentityCryptography("1".repeat(64), "2".repeat(64));
   const limiter = { consume: vi.fn().mockResolvedValue(undefined) };
   const mail = { sendCode: vi.fn().mockResolvedValue("sent") };
@@ -59,8 +59,36 @@ describe("身份登录用例", () => {
     expect(JSON.stringify(call)).not.toContain(result.token);
   });
   it("Google 仅使用已验证的 subject，不按邮箱合并账号", async () => {
-    const f = fixture(); await f.service.verifyGoogle("header.payload.signature", "nonce", "ip");
+    const f = fixture();
+    f.google.verify.mockResolvedValue({ subject: "subject", displayName: "Google 用户", maskedEmail: "qa•••@example.com" });
+    const session = await f.service.verifyGoogle("header.payload.signature", "nonce", "ip");
+    expect(session.account.maskedEmail).toBe("qa•••@example.com");
     expect(f.google.verify).toHaveBeenCalledWith("header.payload.signature", "nonce");
     expect(f.repository.loginGoogle).toHaveBeenCalledWith("subject", "Google 用户", expect.any(Object));
+  });
+});
+
+describe("密码登录约束", () => {
+  it("新用户和错误密码对外提示一致，不签发会话", async () => {
+    const { service, repository, crypto } = fixture();
+    const password = "synthetic-passphrase";
+    const digest = await crypto.hashPassword(password);
+    expect(digest).not.toContain(password);
+    expect(await crypto.hashPassword(password)).not.toBe(digest);
+    vi.mocked(repository.findPasswordHash).mockResolvedValueOnce(null).mockResolvedValueOnce(digest);
+    for (const input of [password, "invalid-password"]) {
+      await expect(service.loginPassword("test@example.com", input, "ip")).rejects.toMatchObject({ code: "password-required" });
+    }
+    expect(repository.loginPassword).not.toHaveBeenCalled();
+  });
+  it("重置和注册校验密码，拒绝空白、过短、超长与不一致输入", async () => {
+    const { service, repository } = fixture();
+    const id = "00000000-0000-4000-8000-000000000000";
+    for (const input of [" ".repeat(12), "12345678901", "a".repeat(129)]) {
+      await expect(service.registerPassword(id, "123456", input, input, "browser", "ip")).rejects.toMatchObject({ code: "invalid-password" });
+    }
+    await expect(service.resetPassword(id, "x".repeat(43), "synthetic-password", "another", "browser", "ip")).rejects.toMatchObject({ code: "password-mismatch" });
+    expect(repository.consumeEmailChallenge).not.toHaveBeenCalled();
+    expect(repository.resetPassword).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,20 @@ export function createRoutePlanningRuntime() {
   };
   return {
     session, persistence, map, calculation,
+    async exportRoutes() {
+      const { exportLocalRoutes } = await import("@/application/route-plan/route-plan-archive");
+      const plan = session.state.getState().activePlan;
+      if (plan && !persistence.flush(plan.id)) throw new Error("当前路线尚未保存，请先重试保存");
+      return exportLocalRoutes(repository);
+    },
+    async importRoutes(source: string) {
+      const { importLocalRoutes } = await import("@/application/route-plan/route-plan-archive");
+      const plan = session.state.getState().activePlan;
+      if (plan && !persistence.flush(plan.id)) throw new Error("当前路线尚未保存，请先重试保存");
+      const count = importLocalRoutes(repository, source, () => crypto.randomUUID());
+      session.refreshCatalog();
+      return count;
+    },
     start() {
       // Effect 重挂载创建新流程，避免复用已经停止的 actor。
       actor = createRouteCalculationActor();

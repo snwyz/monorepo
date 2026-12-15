@@ -1,3 +1,4 @@
+import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import { createHash } from "node:crypto";
 
 interface TencentMapWebServiceResult {
@@ -27,10 +28,10 @@ export async function requestTencentMapWebService(
     url.searchParams.set("sig", signature);
   }
 
-  const response = await fetch(url, {
+    const response = await requestProtectedSupplier("tencent", () => fetch(url, {
     cache: "no-store",
     headers: { "x-legacy-url-decode": "no" },
     signal: AbortSignal.timeout(10_000),
-  });
+  }));
   return { data: await response.json(), ok: response.ok };
 }

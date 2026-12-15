@@ -1,10 +1,11 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requestTencentMapWebService } from "@/lib/tencent-map/tencent-map-web-service";
 
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const keyword = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const location = request.nextUrl.searchParams.get("location") ?? undefined;
   if (keyword.length < 2 || keyword.length > 80) {
@@ -25,3 +26,5 @@ export async function GET(request: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

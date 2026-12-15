@@ -1,20 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
+import { createIdentityCryptography } from "./cryptography";
 import type { Pool } from "pg";
 import { createPostgresIdentityRepository } from "./postgres-identity-repository";
 
-function fixture(challenge: Record<string, unknown>) {
+const crypto = createIdentityCryptography("1".repeat(64), "2".repeat(64));
+const email = "yang@example.com";
+const credential = { email_ciphertext: crypto.encrypt(email), email_lookup_hmac: crypto.digest("email", email) };
+
+function fixture(challenge: Record<string, unknown>, emailFields: Partial<typeof credential> = credential) {
   const statements: { sql: string; args?: unknown[] }[] = [];
   const query = vi.fn(async (sql: string, args?: unknown[]) => {
     statements.push({ sql, args });
     if (sql.includes("SELECT email_lookup_hmac")) return { rows: [challenge], rowCount: 1 };
     if (sql.includes("SELECT user_id FROM identity.identity_email_credential")) return { rows: [{ user_id: "existing-user" }], rowCount: 1 };
-    if (sql.includes("SELECT id, display_name, status")) return { rows: [{ id: "existing-user", display_name: "旅行者", status: "active" }], rowCount: 1 };
+    if (sql.includes("SELECT u.id, u.display_name")) return { rows: [{ id: "existing-user", display_name: "旅行者", status: "active", ...emailFields }], rowCount: 1 };
     return { rows: [], rowCount: 1 };
   });
   const connection = { query, release: vi.fn() };
-  return { repository: createPostgresIdentityRepository({ connect: vi.fn().mockResolvedValue(connection), query } as unknown as Pool), statements, query, connection };
+  return { repository: createPostgresIdentityRepository({ connect: vi.fn().mockResolvedValue(connection), query } as unknown as Pool, crypto.readMaskedEmail), statements, query, connection };
 }
-const validChallenge = { email_lookup_hmac: "email", email_ciphertext: "encrypted", browser_hash: "browser", code_digest: "correct", status: "sent", attempt_count: 0, expired: false };
+const validChallenge = { purpose: "login", email_lookup_hmac: "email", email_ciphertext: "encrypted", browser_hash: "browser", code_digest: "correct", status: "sent", attempt_count: 0, expired: false };
 const proof = { tokenHash: "token-hash", proofHash: "proof", expiresAt: new Date(Date.now() + 100000) };
 describe("PostgreSQL 事务边界", () => {
   it("错误次数必须提交，第五次锁定；返回错误不回滚计数", async () => {
@@ -32,12 +37,14 @@ describe("PostgreSQL 事务边界", () => {
   });
   it("已有邮箱复用用户，创建会话与消费验证码在一次提交中", async () => {
     const f = fixture(validChallenge);
-    await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof)).resolves.toMatchObject({ id: "existing-user" });
+    const account = await f.repository.consumeEmailChallenge("id", "browser", "correct", proof);
+    expect(account).toEqual({ id: "existing-user", displayName: "旅行者", maskedEmail: "ya•••@example.com" });
     const sql = f.statements.map(item => item.sql);
     expect(sql.filter(item => item === "COMMIT")).toHaveLength(1);
     expect(sql.some(item => item.includes("INSERT INTO identity.identity_user"))).toBe(false);
     expect(sql.some(item => item.includes("status = 'consumed'"))).toBe(true);
     expect(sql[sql.length - 1]).toBe("COMMIT");
+    expect(await f.repository.findSession(proof.tokenHash)).toEqual(account);
   });
   it("会话落库失败必须回滚验证码消费和建号", async () => {
     const f = fixture(validChallenge);
@@ -47,5 +54,45 @@ describe("PostgreSQL 事务边界", () => {
     expect(f.statements.map(item => item.sql)).toContain("ROLLBACK");
     expect(f.statements.map(item => item.sql)).not.toContain("COMMIT");
     expect(f.connection.release).toHaveBeenCalled();
+  });
+});
+
+it("验证注册挑战不能覆盖已有邮箱凭据", async () => {
+  const f = fixture({ ...validChallenge, purpose: "register" });
+  await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof, "new-hash")).rejects.toMatchObject({ code: "account-exists" });
+  expect(f.statements.some(({ sql }) => sql.includes("UPDATE identity.identity_email_credential"))).toBe(false);
+});
+it("重置许可不能跨浏览器签发或重复兑换", async () => {
+  for (const overrides of [{ browser_hash: "other" }, { reset_token_hash: "used" }, { purpose: "login" }]) {
+    const f = fixture({ ...validChallenge, purpose: "reset", ...overrides });
+    await expect(f.repository.authorizeReset("id", "browser", "correct", "ticket")).rejects.toThrow();
+    expect(f.statements.some(({ sql }) => sql.includes("SET reset_token_hash"))).toBe(false);
+  }
+});
+
+describe("账号邮箱投影", () => {
+  it.each([["a", "•••"], ["ab", "a•••"], ["abc", "ab•••"], ["abc+tag", "ab•••"]])(
+    "只展示安全长度的前缀 %s", (local, prefix) => {
+      const value = local + "@example.com";
+      expect(crypto.readMaskedEmail(crypto.encrypt(value), crypto.digest("email", value))).toBe(prefix + "@example.com");
+    },
+  );
+
+  it("密码登录和会话刷新使用同一份账号投影", async () => {
+    const f = fixture(validChallenge);
+    const account = await f.repository.loginPassword(credential.email_lookup_hmac, "hash", proof);
+    expect(account.maskedEmail).toBe("ya•••@example.com");
+    expect(await f.repository.findSession(proof.tokenHash)).toEqual(account);
+  });
+
+  it("凭据缺失、认证标签损坏或摘要不符时只返回昵称与 ID", async () => {
+    for (const fields of [
+      {},
+      { ...credential, email_ciphertext: credential.email_ciphertext.split(".").slice(0, 3).join(".") + ".invalid" },
+      { ...credential, email_lookup_hmac: crypto.digest("email", "other@example.com") },
+    ]) {
+      const f = fixture(validChallenge, fields);
+      expect(await f.repository.findSession(proof.tokenHash)).toEqual({ id: "existing-user", displayName: "旅行者" });
+    }
   });
 });

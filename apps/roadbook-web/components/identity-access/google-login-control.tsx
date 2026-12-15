@@ -22,8 +22,8 @@ export function GoogleLoginControl({ context, onCredential, unavailable = false 
       // One Tap 不可用时，官方按钮仍然提供弹窗登录。
       identity.prompt();
       cancel = () => identity.cancel();
-    }).catch(() => { if (!disposed) setStatus("Google 暂时无法连接，请使用邮箱登录。"); });
+    }).catch(() => { if (!disposed) setStatus("Google 暂时无法连接。"); });
     return () => { disposed = true; cancel?.(); host.replaceChildren(); };
   }, [context?.googleClientId, context?.nonce]);
-  return <div className={styles.googleControl}><div ref={container} />{(!context?.googleClientId || status) && <p role="status">{unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用，可使用邮箱登录" : status}</p>}</div>;
+  return <div className={styles.googleControl}><div ref={container} />{(!context?.googleClientId || status) && <p role="status">{unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用" : status}</p>}</div>;
 }

@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requestAmapWebService } from "@/lib/amap/amap-web-service";
@@ -6,7 +7,7 @@ export const runtime = "nodejs";
 
 const coordinatePattern = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/;
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const location = request.nextUrl.searchParams.get("location") ?? "";
   if (!coordinatePattern.test(location)) {
     return NextResponse.json({ status: "0", info: "坐标格式无效" }, { status: 400 });
@@ -25,3 +26,5 @@ export async function GET(request: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

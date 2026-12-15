@@ -1,3 +1,4 @@
+import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import type { MapCoordinate } from "@roadbook/map/web";
 import { ELEVATION_SOURCE, type ElevationBatch } from "../../domain/elevation-analysis/model";
 import { gcj02ToWgs84 } from "./coordinate-transform";
@@ -47,11 +48,11 @@ export async function queryOpenTopoElevation(mapCoordinates: MapCoordinate[], si
       signal.throwIfAborted();
       lastRequest = Date.now(); calls++;
       const queryPoints = missing.map((key) => { const [latitude, longitude] = key.split(",").map(Number); return { latitude, longitude }; });
-      const response = await fetch("https://api.opentopodata.org/v1/srtm30m", {
+            const response = await requestProtectedSupplier("elevation", () => fetch("https://api.opentopodata.org/v1/srtm30m", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locations: missing.join("|"), interpolation: "bilinear", nodata_value: "null" }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache: "no-store",
-      });
+      }));
       if (!response.ok) throw new ElevationServiceError(response.status === 429 ? "高程服务限流，请稍后重试" : "高程服务暂不可用", response.status === 429 ? 429 : 502);
       const batch = parseElevationBatch(await response.json(), queryPoints);
       missing.forEach((key, index) => cache.set(key, { elevation: batch.elevations[index], expires: Date.now() + TTL }));

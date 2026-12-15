@@ -1,0 +1,11 @@
+[Unit]
+Description=每日两次检查 Roadbook 预览 IP 证书续期
+
+[Timer]
+OnCalendar=*-*-* 00,12:00:00
+RandomizedDelaySec=30m
+Persistent=true
+Unit=roadbook-preview-certbot.service
+
+[Install]
+WantedBy=timers.target

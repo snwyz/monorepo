@@ -36,3 +36,34 @@ describe("登录响应与 Cookie", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 });
+
+it("Google 脱敏邮箱仅随有效的原会话返回，切号、撤销、篡改或退出后不可复用", async () => {
+  const f = fixture();
+  const token = "g".repeat(43);
+  const user = { id: "test", displayName: "旅行者" };
+  const account = { ...user, maskedEmail: "te•••@example.com" };
+  f.service.verifyGoogle.mockResolvedValue({ token, account, expiresAt: new Date(Date.now() + 300000) });
+  const response = await f.handle(f.request(), "google");
+  expect(await response.json()).toEqual({ account });
+  const hint = response.headers.getSetCookie().find(cookie => cookie.startsWith("__Host-rb_google_hint="))!;
+  expect(hint).toContain("HttpOnly; SameSite=Lax");
+  expect(hint).toContain("Secure");
+  const pair = hint.split(";")[0];
+  const session = async (sessionToken: string, value = pair) => {
+    const request = new Request("https://qqmap.app/api/auth/session", {
+      headers: { cookie: `__Host-rb_session=${sessionToken}; ${value}` },
+    });
+    return (await f.handle(request, "session")).json();
+  };
+  f.service.getAccount.mockResolvedValue(user);
+  expect(await session(token)).toEqual({ account });
+  expect(await session("h".repeat(43))).toEqual({ account: user });
+  expect(await session(token, pair.replace("=", "=x"))).toEqual({ account: user });
+  expect(await session(token, "")).toEqual({ account: user });
+  f.service.getAccount.mockResolvedValue(null);
+  expect(await session(token)).toEqual({ account: null });
+  for (const action of ["logout", "email/verify"]) {
+    const result = await f.handle(f.request(), action);
+    expect(result.headers.getSetCookie()).toContainEqual(expect.stringMatching(/^__Host-rb_google_hint=;.*Max-Age=0/));
+  }
+});

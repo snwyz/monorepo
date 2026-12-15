@@ -21,7 +21,7 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("本机身份�
     query: (sql: string, args?: unknown[]) => query(({ BEGIN: "SAVEPOINT identity_probe", COMMIT: "RELEASE SAVEPOINT identity_probe", ROLLBACK: "ROLLBACK TO SAVEPOINT identity_probe" } as Record<string, string>)[sql] ?? sql, args),
     release: () => undefined,
   };
-  const repository = createPostgresIdentityRepository({ connect: async () => connection, query } as unknown as Pool);
+  const repository = createPostgresIdentityRepository({ connect: async () => connection, query } as unknown as Pool, () => undefined);
   let initialUsers: number;
 
   beforeAll(async () => {

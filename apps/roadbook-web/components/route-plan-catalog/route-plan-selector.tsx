@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, type CSSProperties, useId, useState } from "react";
+import { lazy, Suspense, type CSSProperties, useId, useRef, useState } from "react";
 
 import { RoadbookMark } from "@/components/branding/roadbook-mark";
 import { RoutePlanThumbnail } from "./route-plan-thumbnail";
@@ -28,6 +28,8 @@ const RoutePlanClearConfirmation = lazy(() =>
   ),
 );
 
+const RoutePlanArchiveDialog = lazy(() => import("./route-plan-archive-dialog").then(module => ({ default: module.RoutePlanArchiveDialog })));
+
 interface RoutePlanSelectorProps {
   catalog: RoutePlanSummary[];
   catalogReady: boolean;
@@ -41,6 +43,8 @@ interface RoutePlanSelectorProps {
   onRename: (name: string) => void;
   onDelete: (id: string) => void;
   onClearAll: () => void;
+  onExport: () => Promise<string>;
+  onImport: (source: string) => Promise<number>;
 }
 
 interface RoutePlanRowProps {
@@ -171,9 +175,12 @@ export function RoutePlanSelector({
   onLoad,
   onRename,
   onDelete,
-  onClearAll,
+  onClearAll, onExport, onImport,
 }: RoutePlanSelectorProps) {
   const catalogId = useId();
+  const managementTrigger = useRef<HTMLButtonElement>(null);
+  const restoreTrigger = useRef<HTMLButtonElement>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [deleteConfirmationLoaded, setDeleteConfirmationLoaded] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; label: string } | null>(null);
   const [clearConfirmationLoaded, setClearConfirmationLoaded] = useState(false);
@@ -186,6 +193,7 @@ export function RoutePlanSelector({
   const activePlanLabel = activePlan
     ? formatPlanDisplayName(activePlanSummary ?? activePlan)
     : "选择路线";
+  const isEmptyCatalog = catalog.length === 0 && !resumeLabel;
   const canToggleCatalog = !open || Boolean(resumeLabel);
   const isRenamingActivePlan = Boolean(
     activePlan && renameDraft?.planId === activePlan.id,
@@ -223,6 +231,11 @@ export function RoutePlanSelector({
     setClearRequested(true);
   };
 
+  const restoreArchiveFocus = () => {
+    const restore = restoreTrigger.current;
+    (restore?.getClientRects().length ? restore : managementTrigger.current)?.focus();
+  };
+
   const requestRename = () => {
     if (!activePlan) return;
     setManagementMenuOpen(false);
@@ -245,7 +258,7 @@ export function RoutePlanSelector({
   };
 
   return (
-    <section className="plan-selector" data-catalog-open={open} aria-label="路线方案">
+    <section className="plan-selector" data-catalog-open={open} data-empty={isEmptyCatalog} aria-label="路线方案">
       <div data-glass="desktop" className="plan-selector__header">
         {canToggleCatalog ? (
           <button
@@ -291,7 +304,7 @@ export function RoutePlanSelector({
               <span>已存路线</span>
               <span className="plan-selector__count">{catalog.length}</span>
             </span>
-            {catalog.length > 0 ? (
+            {catalogReady ? (
               <span
                 className="plan-selector__management"
                 onBlur={(event) => {
@@ -305,6 +318,7 @@ export function RoutePlanSelector({
                 }}
               >
                 <button
+                  ref={managementTrigger}
                   className="plan-selector__management-trigger"
                   type="button"
                   aria-label="管理已存路线"
@@ -316,13 +330,14 @@ export function RoutePlanSelector({
                 </button>
                 {managementMenuOpen ? (
                   <span data-glass="overlay" className="plan-selector__management-menu" role="menu">
+                    <button type="button" role="menuitem" className="plan-selector__archive-action" onClick={() => { setManagementMenuOpen(false); setArchiveOpen(true); }}>备份与恢复</button>
                     {activePlan ? (
                       <button type="button" role="menuitem" onClick={requestRename}>
                         <EditIcon />
                         重命名当前路线
                       </button>
                     ) : null}
-                    <button type="button" role="menuitem" onClick={requestClearAll}>
+                    <button type="button" role="menuitem" disabled={catalog.length === 0} onClick={requestClearAll}>
                       <TrashIcon />
                       清除全部路线
                     </button>
@@ -365,7 +380,22 @@ export function RoutePlanSelector({
             </form>
           ) : null}
           <div className="plan-selector__list">
-            {!catalogReady ? <p className="empty-list" role="status">正在读取本机路线…</p> : catalog.length === 0 ? <p className="empty-list">还没有路线方案，点击上方新建规划开始。</p> : null}
+            {!catalogReady ? (
+              <p key="loading" className="empty-list plan-selector__loading" role="status">正在读取本机路线…</p>
+            ) : catalog.length === 0 ? (
+              <>
+                <p className="empty-list plan-selector__empty-hint">还没有路线方案，点击上方新建规划开始。</p>
+                {isEmptyCatalog && (
+                  <div className="plan-selector__start">
+                    <strong>从一个地点开始</strong>
+                    <button ref={restoreTrigger} type="button" onClick={() => setArchiveOpen(true)}>
+                      恢复备份
+                    </button>
+                    <p>搜索地点，或双击地图添加途经点。</p>
+                  </div>
+                )}
+              </>
+            ) : null}
             {planGroups.map((group) => (
               <section className="plan-date-group" key={group.key} aria-label={group.label}>
                 <h3>{group.label}</h3>
@@ -383,6 +413,16 @@ export function RoutePlanSelector({
             ))}
           </div>
         </div>
+      )}
+      {archiveOpen && (
+        <Suspense fallback={null}>
+          <RoutePlanArchiveDialog
+            onRestoreFocus={restoreArchiveFocus}
+            onClose={() => setArchiveOpen(false)}
+            onExport={onExport}
+            onImport={onImport}
+          />
+        </Suspense>
       )}
       {deleteConfirmationLoaded ? (
         <Suspense fallback={null}>

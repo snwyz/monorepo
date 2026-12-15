@@ -58,7 +58,7 @@
     background: transparent;
   }
   .workspace-task-sheet .global-search__header { height: 52px; }
-  .workspace-task-sheet .global-search__trigger, .workspace-task-sheet .global-search__bar {
+  .workspace-task-sheet .global-search__toolbar, .workspace-task-sheet .global-search__bar {
     height: 52px; border: 0; border-radius: 18px; box-shadow: none; background: var(--glass-control-fill);
   }
   .workspace-task-sheet .global-search__trigger > span { font-size: 17px; font-weight: 550; }

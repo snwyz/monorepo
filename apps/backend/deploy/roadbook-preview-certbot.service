@@ -1,0 +1,11 @@
+[Unit]
+Description=续期 Roadbook 预览 IP HTTPS 证书
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/roadbook/preview/gateway/renew-preview-ip-certificate.sh
+TimeoutStartSec=300
+UMask=0077

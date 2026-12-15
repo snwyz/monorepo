@@ -1,10 +1,11 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 import { requestAmapWebService } from "@/lib/amap/amap-web-service";
 import { parseRouteCoordinate, parseRouteTravelMode } from "@/lib/map-routing/route-request";
 
 export const runtime = "nodejs";
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const from = parseRouteCoordinate(params.get("from"));
   const to = parseRouteCoordinate(params.get("to"));
@@ -25,3 +26,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ status: "0", info: "路线服务暂不可用，请稍后重试" }, { status: 502 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

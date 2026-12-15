@@ -1,117 +1,123 @@
 "use client";
 
-import Image from "next/image";
-import { ArrowLeft, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
+import { ChevronLeft, KeyRound, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
 import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from "react";
-import type { LoginPanelState } from "@/domain/identity-access/login-panel-state";
+import type { useEmailLogin } from "@/hooks/use-email-login";
+import { EmailField } from "./email-field";
+import { EmailCodeField, PasswordField } from "./credential-fields";
 import styles from "./login-panel.module.css";
-import emailStyles from "./email-login.module.css";
 
-interface EmailLoginPanelProps {
-  presentation: "dialog" | "drawer" | "responsive";
-  errorMessage?: string;
+type Login = ReturnType<typeof useEmailLogin>;
+interface Props {
+  login: Omit<Login, "context" | "googleLogin">;
   googleControl: ReactNode;
   footer: ReactNode;
-  emailDisabled?: boolean;
-  state: LoginPanelState;
-  onEmailChange: (value: string) => void;
-  onCodeChange: (value: string) => void;
-  onSendCode: () => void;
-  onVerifyCode: () => void;
-  onEditEmail: () => void;
   onClose: () => void;
 }
 
-const issueCopy = {
-  "invalid-email": "请输入完整的邮箱地址。",
-  "invalid-code": "验证码不正确，请检查后再试。",
-  expired: "验证码已过期，请重新获取。",
-  "send-failed": "暂时无法发送，请稍后重试。",
-  "attempt-limit": "尝试次数过多，请重新获取验证码。",
+const headings = {
+  code: ["登录", "继续你的旅程", "登录 / 注册"],
+  password: ["登录", "继续你的旅程", "登录 / 注册"],
+  register: ["创建账户", "请验证邮箱并确认密码", "注册并登录"],
+  recover: ["忘记密码", "我们会向你的邮箱发送验证码", "发送验证码"],
+  "verify-reset": ["验证邮箱", "", "下一步"],
+  "new-password": ["设置新密码", "请使用 12 至 128 个字符", "重置密码"],
+} as const;
+const recoveryScreens = {
+  recover: { icon: KeyRound, step: 1 },
+  "verify-reset": { icon: Mail, step: 2 },
+  "new-password": { icon: LockKeyhole, step: 3 },
 };
 
-export function EmailLoginPanel({ presentation, state, onEmailChange, onCodeChange, onSendCode, onVerifyCode, onEditEmail, onClose, errorMessage, googleControl, footer, emailDisabled = false }: EmailLoginPanelProps) {
+export function EmailLoginPanel({ login, googleControl, footer, onClose }: Props) {
   const id = useId();
-  const codeInput = useRef<HTMLInputElement>(null);
-  const emailInput = useRef<HTMLInputElement>(null);
-  const focusAfterSending = useRef(false);
-  const drag = useRef<{ startY: number; offset: number } | null>(null);
-  const codeScreen = state.phase === "code" || state.phase === "verifying" || (state.phase === "sending" && state.expiresAt > 0);
-  const busy = state.phase === "sending" || state.phase === "verifying" || state.phase === "google";
-  const secondsUntilResend = Math.max(0, Math.ceil((state.resendAt - state.now) / 1000));
-  const isCodeBlocked = state.issue === "expired" || state.issue === "attempt-limit";
-  const error = errorMessage || (state.issue ? issueCopy[state.issue] : "");
-  const title = state.phase === "google" ? "正在登录" : codeScreen ? "查看你的邮箱" : "登录";
+  const panel = useRef<HTMLElement>(null);
+  const drag = useRef<number | null>(null);
+  const { state, pending, disabled, seconds, error, notice, change, navigate, submit, sendCode } = login;
+  const { screen, email, code, password, confirmation, challenge } = state;
+  const entry = screen === "code" || screen === "password";
+  const recovery = !entry && screen !== "register" ? recoveryScreens[screen] : null;
+  const Icon = recovery?.icon;
+  const [title, subtitle, action] = headings[screen];
+  const canResume = screen === "recover" && challenge?.purpose === "reset" && challenge.email === email.trim().toLowerCase() && seconds > 0;
+  const verifying = screen === "verify-reset";
+  const resetting = screen === "new-password";
+  const busy = pending !== null;
+  const description = verifying ? `${challenge?.deliveryStatus === "sent" ? "验证码已发送至" : "请检查邮箱"} ${email}` : subtitle;
+  const previous = verifying ? "recover" : "password";
+  const primaryBusy = pending === "submit" || pending === "google" || (pending === "send" && screen === "recover");
+  const lastScreen = useRef(screen);
+  const lastChallenge = useRef(challenge?.challengeId);
 
   useEffect(() => {
-    if (state.phase === "code" && focusAfterSending.current) {
-      codeInput.current?.focus();
-      focusAfterSending.current = false;
-    }
-  }, [state.phase]);
+    if (busy) return;
+    const sent = challenge && lastChallenge.current !== challenge.challengeId;
+    const moved = screen !== lastScreen.current;
+    lastChallenge.current = challenge?.challengeId;
+    lastScreen.current = screen;
+    if (!moved && !sent) return;
+    const name = sent || verifying ? "email-code" : resetting || screen === "password" ? "password" : "email";
+    const field = panel.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+    if (moved) panel.current?.scrollTo?.(0, 0);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView?.({ block: "nearest" });
+  }, [busy, challenge, screen, verifying, resetting]);
 
-  const sendCode = () => {
-    focusAfterSending.current = true;
-    onSendCode();
-  };
-  const startDrag = (event: PointerEvent<HTMLElement>) => {
-    if ((presentation !== "drawer" && !(presentation === "responsive" && window.matchMedia("(max-width: 760px)").matches)) || event.button !== 0 || (event.target instanceof Element && event.target.closest("button, a, input, label, form"))) return;
-    drag.current = { startY: event.clientY, offset: 0 };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.dataset.dragging = "true";
-  };
-  const finishDrag = (event: PointerEvent<HTMLElement>, cancelled: boolean) => {
-    const close = !cancelled && (drag.current?.offset ?? 0) > 90;
+  function endDrag(event: PointerEvent<HTMLDivElement>, cancelled = false) {
+    const start = drag.current;
     drag.current = null;
-    delete event.currentTarget.dataset.dragging;
-    event.currentTarget.style.removeProperty("--drawer-offset");
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    if (close) onClose();
-  };
+    panel.current?.style.removeProperty("--drawer-offset");
+    if (!cancelled && start !== null && event.clientY - start > 90) onClose();
+  }
 
-  return (
-    <section className={`${styles.loginPanel} ${emailStyles.emailPanel}`} data-glass="overlay" data-login-variant="email" data-presentation={presentation} data-login-state={state.phase} role={presentation === "responsive" ? undefined : "dialog"} aria-labelledby={`${id}-title`} aria-describedby={`${id}-description`}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}
-      onPointerDown={startDrag}
-      onPointerMove={(event) => { if (!drag.current) return; drag.current.offset = Math.max(0, event.clientY - drag.current.startY); event.currentTarget.style.setProperty("--drawer-offset", `${drag.current.offset}px`); }}
-      onPointerUp={(event) => finishDrag(event, false)} onPointerCancel={(event) => finishDrag(event, true)}>
-      <span className={styles.sheetHandle} aria-hidden="true" />
-      <div className={styles.panelTopline}><button type="button" className={styles.closeButton} aria-label="关闭登录" onClick={onClose}><X /></button></div>
-      <div className={styles.panelHeading}>
-        <h2 id={`${id}-title`}>{title}</h2>
-        <p id={`${id}-description`}>{state.phase === "google" ? "正在连接你的 Google 账号。" : codeScreen ? "输入邮件中的 6 位验证码。" : "用熟悉的方式，继续你的旅程。"}</p>
-      </div>
-
-      <div className={emailStyles.content} aria-busy={busy}>
-        {state.phase === "google" ? <div className={emailStyles.result}>
-          <span className={emailStyles.googleConnecting}><Image src="/identity/google-g.png" alt="" width={200} height={204} unoptimized /><LoaderCircle className={styles.spinner} /></span>
-          <p role="status">即将返回你的旅程</p>
-        </div> : codeScreen ? <form className={emailStyles.codeForm} noValidate onSubmit={(event) => { event.preventDefault(); onVerifyCode(); }}>
-          <div className={emailStyles.recipient}><span aria-hidden="true"><Mail /></span><p>登录邮箱<strong title={state.email}>{state.email}</strong></p></div>
-          <label className={emailStyles.codeLabel} htmlFor={`${id}-code`}>邮箱验证码</label>
-          <input ref={codeInput} className={emailStyles.codeInput} id={`${id}-code`} name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={state.code} placeholder="000000" disabled={busy || isCodeBlocked} aria-invalid={Boolean(state.issue)} aria-describedby={`${id}-feedback`} onChange={(event) => onCodeChange(event.target.value)} />
-          <div className={emailStyles.feedback} id={`${id}-feedback`} data-error={Boolean(error)}>{error ? <span role="alert">{error}</span> : <span>验证码 5 分钟内有效</span>}</div>
-          <button className={styles.primaryButton} type="submit" disabled={busy || state.code.length !== 6 || isCodeBlocked}>{state.phase === "verifying" ? <><LoaderCircle className={styles.spinner} />正在验证</> : "登录"}</button>
-          <div className={emailStyles.codeActions}>
-            <button type="button" disabled={busy} onClick={() => { onEditEmail(); requestAnimationFrame(() => emailInput.current?.focus()); }}><ArrowLeft />更换邮箱</button>
-            <button type="button" disabled={busy || secondsUntilResend > 0} onClick={sendCode}>{state.phase === "sending" ? "正在发送…" : secondsUntilResend > 0 ? `${secondsUntilResend} 秒后重发` : "重新发送"}</button>
-          </div>
-        </form> : <div className={emailStyles.entry}>
-          {googleControl}
-          <div className={emailStyles.separator}><span />或使用邮箱<span /></div>
-          <form className={emailStyles.emailForm} noValidate onSubmit={(event) => { event.preventDefault(); sendCode(); }}>
-            <label htmlFor={`${id}-email`}>邮箱地址</label>
-            <input ref={emailInput} id={`${id}-email`} name="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} value={state.email} placeholder="you@example.com" disabled={busy} aria-invalid={state.issue === "invalid-email"} aria-describedby={`${id}-feedback`} onChange={(event) => onEmailChange(event.target.value)} />
-            <div className={emailStyles.feedback} id={`${id}-feedback`} data-error={Boolean(error)}>{error ? <span role="alert">{error}</span> : <span>无需密码，使用验证码登录</span>}</div>
-            <button type="submit" className={styles.primaryButton} disabled={busy || emailDisabled}>{state.phase === "sending" ? <><LoaderCircle className={styles.spinner} />正在发送</> : "获取验证码"}</button>
-          </form>
+  return <section ref={panel} className={styles.loginPanel} data-glass="overlay" data-login-state={screen}
+    aria-labelledby={id} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
+    <div className={styles.handle} aria-hidden onPointerDown={event => {
+      if (event.button !== 0) return;
+      drag.current = event.clientY;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }} onPointerMove={event => {
+      if (drag.current !== null) panel.current?.style.setProperty("--drawer-offset", `${Math.max(0, event.clientY - drag.current)}px`);
+    }} onPointerUp={event => endDrag(event)} onPointerCancel={event => endDrag(event, true)} />
+    <button type="button" className={styles.close} aria-label="关闭登录" onClick={onClose}><X aria-hidden /></button>
+    <header className={styles.heading}>
+      {recovery && <span className={styles.step}>{recovery.step} / 3</span>}
+      {Icon && <span className={styles.icon}><Icon aria-hidden /></span>}
+      <h2 id={id}>{title}</h2>
+      <p>{description}</p>
+    </header>
+    {entry && <div className={styles.google} inert={busy}>{googleControl}</div>}
+    <form method="post" noValidate onSubmit={event => { event.preventDefault(); submit(); }} aria-busy={busy}>
+      <fieldset disabled={busy} className={styles.fields}>
+        {entry && <div role="radiogroup" aria-label="邮箱登录方式" className={styles.switcher}>
+          {(["code", "password"] as const).map(mode => <label key={mode}>
+            <input type="radio" name="login-method" checked={screen === mode} onChange={() => navigate(mode)} />
+            <span>{mode === "code" ? "验证码登录" : "密码登录"}</span>
+          </label>)}
         </div>}
-      </div>
-
-      <div className={styles.panelFooter}>
-        <span className={styles.securityNote}><LockKeyhole />首次登录将自动创建账号</span>
-        {footer}
-      </div>
-    </section>
-  );
+        {!verifying && !resetting && <EmailField value={email} onChange={value => change("email", value)} />}
+        {(screen === "code" || screen === "register" || verifying) &&
+          <EmailCodeField value={code} onChange={value => change("code", value)} seconds={seconds} disabled={disabled} sending={pending === "send"}
+            onSend={sendCode} recovery={verifying} />}
+        {(screen === "password" || screen === "register" || resetting) &&
+          <PasswordField key={screen} label={resetting ? "新密码" : "密码"} value={password}
+            onChange={value => change("password", value)} onForgot={screen === "password" ? () => navigate("recover") : undefined} />}
+        {(screen === "register" || resetting) && <PasswordField confirm label={resetting ? "确认新密码" : "确认密码"}
+          value={confirmation} onChange={value => change("confirmation", value)} />}
+      </fieldset>
+      <div className={styles.feedback} role={error ? "alert" : "status"}>{error || notice}</div>
+      <button className={styles.primary} type="submit" disabled={busy || disabled}>
+        {primaryBusy && <LoaderCircle className={styles.spinner} aria-hidden />}{primaryBusy ? "处理中…" : canResume ? "继续验证" : action}
+      </button>
+    </form>
+    <div className={styles.hint}>
+      {entry ? screen === "code" ? "首次验证后自动创建账户" : "首次注册需验证邮箱"
+        : resetting ? "重置成功后请重新登录" :
+        <><button type="button" disabled={busy} onClick={() => navigate(previous)}>
+          <ChevronLeft aria-hidden />{verifying ? "更换邮箱" : "返回登录"}
+        </button>
+        {screen === "register" && <button type="button" disabled={busy} onClick={() => navigate("recover")}>忘记密码？</button>}</>}
+    </div>
+    {entry && footer}
+  </section>;
 }

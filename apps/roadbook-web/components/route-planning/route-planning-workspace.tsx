@@ -1,6 +1,6 @@
 "use client";
 
-import { AccountEntry } from "@/components/identity-access/account-entry";
+import { AccountAccessProvider, AccountEntry } from "@/components/identity-access/account-entry";
 
 import {
   lazy,
@@ -61,6 +61,10 @@ const featuredRouteRepository = new StaticFeaturedDrivingRouteRepository();
 const RouteChargingPanel = lazy(() => import("@/components/route-charging/route-charging-panel").then((module) => ({ default: module.RouteChargingPanel })));
 
 export function RoutePlanningWorkspace() {
+  return <AccountAccessProvider><PlanningWorkspaceContent /></AccountAccessProvider>;
+}
+
+function PlanningWorkspaceContent() {
   const workspace = useRoutePlanningWorkspace();
   useEffect(() => {
     if (workspace.draftStatus === "failed") {
@@ -429,7 +433,7 @@ export function RoutePlanningWorkspace() {
     <main
       className={`planning-workspace${isWeatherForecastOpen ? " is-weather-forecast-open" : ""}`}
     >
-      <AccountEntry />
+      <AccountEntry placement="mobile" />
       <RouteMap
         elevationHandle={elevationMapRef}
         providerControl={
@@ -489,6 +493,7 @@ export function RoutePlanningWorkspace() {
           <WorkspaceSheetPage active={searchOpen || business === "discovery"}>
           <GlobalSearch
             ref={searchRef}
+            toolbarAction={<AccountEntry placement="toolbar" />}
             onOpenChange={setSearchOpen}
             onPreviewChange={setSearchPreviewOpen}
             insertionLabel={insertionTarget?.label}
@@ -559,6 +564,8 @@ export function RoutePlanningWorkspace() {
             onRename={workspace.renamePlan}
             onDelete={workspace.deletePlan}
             onClearAll={workspace.clearPlans}
+            onExport={workspace.exportRoutes}
+            onImport={workspace.importRoutes}
           />
           </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && planningDetail && Boolean(weatherTarget)} desktopActive={desktopPanelPage === "place"}>

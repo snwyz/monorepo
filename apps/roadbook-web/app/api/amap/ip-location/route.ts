@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { requestAmapWebService } from "@/lib/amap/amap-web-service";
@@ -17,7 +18,7 @@ function getPublicIpv4(request: NextRequest) {
   return isPrivate ? undefined : value;
 }
 
-export async function GET(request: NextRequest) {
+async function handleGET(request: NextRequest) {
   try {
     const result = await requestAmapWebService("/v3/ip", {
       ip: getPublicIpv4(request),
@@ -30,3 +31,5 @@ export async function GET(request: NextRequest) {
     }, { status: 500 });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

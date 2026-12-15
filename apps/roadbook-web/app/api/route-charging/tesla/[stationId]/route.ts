@@ -1,3 +1,4 @@
+import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import type { ChargingStationDetailsResult } from "@/domain/route-charging/model";
@@ -6,7 +7,7 @@ import { getTeslaStationDetails, getTeslaSuperchargers } from "@/infrastructure/
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store" };
 
-export async function GET(_request: NextRequest, context: { params: Promise<{ stationId: string }> }) {
+async function handleGET(_request: NextRequest, context: { params: Promise<{ stationId: string }> }) {
   const { stationId } = await context.params;
   if (!/^[a-zA-Z0-9_-]{1,128}$/.test(stationId)) {
     return NextResponse.json({ message: "超充站标识无效" }, { status: 400, headers });
@@ -29,3 +30,5 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ st
     return NextResponse.json({ message: "超充站详情暂不可用，请稍后重试" }, { status: 502, headers });
   }
 }
+
+export const GET = withSupplierQuota(handleGET);

@@ -1,0 +1,56 @@
+# 独立生产模板；必须由操作者显式提供安全配置，不自动初始化数据库。
+name: roadbook-production
+services:
+  backend:
+    image: ${BACKEND_IMAGE:?必须指定不可变镜像摘要}
+    env_file: ${BACKEND_ENV_FILE:?必须提供受限运行配置绝对路径}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3001"
+    ports: ["127.0.0.1:3001:3001"]
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    tmpfs: ["/tmp:size=16m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3001/api/health/ready',{headers:{'x-roadbook-health-key':process.env.HEALTH_GATEWAY_KEY},signal:AbortSignal.timeout(4000)}),fetch('http://127.0.0.1:3001/api/supplier-usage/ready',{headers:{'x-roadbook-quota-key':process.env.SUPPLIER_GATEWAY_KEY},signal:AbortSignal.timeout(4000)})]).then(rs=>process.exit(rs.every(r=>r.ok)?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  postgres:
+    image: ${POSTGRES_IMAGE:?必须指定 PostgreSQL 17 镜像摘要}
+    env_file: ${POSTGRES_ENV_FILE:?必须提供独立数据库管理配置绝对路径}
+    volumes: ["postgres-data:/var/lib/postgresql/data"]
+    command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=128MB"]
+    restart: unless-stopped
+    mem_limit: 1g
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *logging
+  redis:
+    image: ${REDIS_IMAGE:?必须指定 Redis 7.4 镜像摘要}
+    env_file: ${REDIS_ENV_FILE:?必须提供独立 Redis 配置绝对路径}
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec --maxmemory 128mb --maxmemory-policy noeviction']
+    volumes: ["redis-data:/data"]
+    restart: unless-stopped
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *logging
+volumes:
+  postgres-data:
+  redis-data:

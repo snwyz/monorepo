@@ -37,4 +37,32 @@ describe("Web 认证转发", () => {
     const limited = await createAuthBackendProxy(local, transport)(new Request("http://localhost/api/auth/session"), "session");
     expect(limited.status).toBe(429); expect(limited.headers.get("retry-after")).toBe("60");
   });
+  it("转发失败仅记录固定分类，不记录异常中的凭据或请求信息", async () => {
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const error = new Error("https://secret-user:secret-password@backend.example.com", { cause: { code: "UND_ERR_CONNECT_TIMEOUT", cookie: "private-cookie" } });
+      const transport = vi.fn().mockRejectedValueOnce(error);
+      const response = await createAuthBackendProxy({ NODE_ENV: "development" }, transport)(new Request("http://localhost/api/auth/session"), "session");
+      expect(response.status).toBe(503);
+      expect(warning.mock.calls).toEqual([["auth_backend_unavailable", { stage: "transport", code: "UND_ERR_CONNECT_TIMEOUT" }]]);
+      warning.mockClear();
+      transport.mockRejectedValueOnce(new Error("private-token", { cause: { code: "private-token" } }));
+      await createAuthBackendProxy({ NODE_ENV: "development" }, transport)(new Request("http://localhost/api/auth/session"), "session");
+      expect(warning.mock.calls).toEqual([["auth_backend_unavailable", { stage: "transport", code: "UNKNOWN" }]]);
+    } finally { warning.mockRestore(); }
+  });
+});
+
+it.each(["password/login", "password/register", "password/verify-reset", "password/reset"])("只转发已声明的密码 POST %s，保留 CSRF 和不可缓存策略", async action => {
+  const transport = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+  const proxy = createAuthBackendProxy(env, transport);
+  const headers = { "x-vercel-forwarded-for": "127.0.0.1", "x-auth-csrf": "test-csrf", "content-type": "application/json" };
+  const result = await proxy(new Request("https://qqmap.app/", { method: "POST", headers, body: "{}" }), action);
+  expect(result.status).toBe(200);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  const [url, options] = transport.mock.calls[0];
+  expect(url.pathname).toBe(`/api/auth/${action}`);
+  expect(options.headers.get("x-auth-csrf")).toBe("test-csrf");
+  expect((await proxy(new Request("https://qqmap.app/"), action)).status).toBe(404);
+  expect(transport).toHaveBeenCalledTimes(1);
 });
