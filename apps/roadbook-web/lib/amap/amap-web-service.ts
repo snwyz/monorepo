@@ -1,4 +1,3 @@
-import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import { createHash } from "node:crypto";
 
 interface AmapWebServiceResult {
@@ -62,9 +61,22 @@ export function hasInvalidAmapSignature(payload: unknown) {
   return result.info === "INVALID_USER_SIGNATURE" || String(result.infocode) === "10007";
 }
 
+type ServiceParams = Record<string, string | undefined>;
+type ServicePath =
+  | "/v3/geocode/regeo"
+  | "/v3/assistant/coordinate/convert"
+  | "/v3/ip"
+  | "/v3/config/district"
+  | "/v3/place/text"
+
+  | "/v3/assistant/inputtips"
+  | "/v3/direction/driving"
+  | "/v3/direction/walking"
+  | "/v4/direction/bicycling";
+
 export async function requestAmapWebService(
-  path: string,
-  params: Record<string, string | undefined>,
+  path: ServicePath,
+  params: ServiceParams,
 ): Promise<AmapWebServiceResult> {
   const searchParams = new URLSearchParams();
   for (const [name, value] of Object.entries({
@@ -74,19 +86,17 @@ export async function requestAmapWebService(
     if (typeof value === "string") searchParams.set(name, value);
   }
   const request = async (mode: AmapAuthenticationMode) => {
-        const response = await requestProtectedSupplier("amap", () => fetch(createAmapAuthenticatedUrl(
-      "https://restapi.amap.com",
-      path,
-      searchParams,
-      mode,
-    ), {
+    const url = createAmapAuthenticatedUrl("https://restapi.amap.com", path, searchParams, mode);
+    const response = await fetch(url, {
+      redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
-    }));
+    });
     return { data: await response.json(), ok: response.ok };
   };
-  const result = await request(preferredAuthenticationMode);
-  if (preferredAuthenticationMode === "jscode" && hasInvalidAmapSignature(result.data)) {
+  const mode = preferredAuthenticationMode;
+  const result = await request(mode);
+  if (mode === "jscode" && hasInvalidAmapSignature(result.data)) {
     const signedResult = await request("signature");
     if (!hasInvalidAmapSignature(signedResult.data)) preferredAuthenticationMode = "signature";
     return signedResult;

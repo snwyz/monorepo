@@ -10,8 +10,9 @@ import styles from "./account-entry.module.css";
 const AccountLoginDialog = lazy(() => import("./account-login-dialog").then(module => ({ default: module.AccountLoginDialog })));
 
 type EntryRef = RefObject<HTMLButtonElement | null>;
+type LoginContinuation = { notice: string; resume: (owner: string) => void };
 type AccountAccess = Pick<ReturnType<typeof useAccountSession>, "account" | "error"> & {
-  showLogin: (source: EntryRef) => void;
+  showLogin: (source: EntryRef, onCancel?: () => void, next?: LoginContinuation) => void;
   signOut: (source: EntryRef) => void;
 };
 const AccountContext = createContext<AccountAccess | null>(null);
@@ -20,9 +21,15 @@ const AccountContext = createContext<AccountAccess | null>(null);
 export function AccountAccessProvider({ children }: { children: ReactNode }) {
   const { account, logout, error, acceptAccount } = useAccountSession();
   const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState("");
   const source = useRef<EntryRef | null>(null);
-  const showLogin = (entry: EntryRef) => {
+  const continuation = useRef<LoginContinuation | undefined>(undefined);
+  const cancelLogin = useRef<(() => void) | undefined>(undefined);
+  const showLogin = (entry: EntryRef, onCancel?: () => void, next?: LoginContinuation) => {
+    continuation.current = next;
+    cancelLogin.current = onCancel;
     source.current = entry;
+    setNotice(next?.notice ?? "");
     setOpen(true);
   };
   const signOut = (entry: EntryRef) => {
@@ -43,17 +50,27 @@ export function AccountAccessProvider({ children }: { children: ReactNode }) {
       {children}
       {open && (
         <Suspense fallback={<p role="status" className={styles.loading}>正在打开登录…</p>}>
-          <AccountLoginDialog
-            onClose={() => setOpen(false)}
+          <AccountLoginDialog notice={notice}
+            onClose={() => { continuation.current = undefined; cancelLogin.current?.(); cancelLogin.current = undefined; setOpen(false); }}
             onAuthenticated={value => {
+              cancelLogin.current = undefined;
+              const next = continuation.current;
+              continuation.current = undefined;
               acceptAccount(value);
               setOpen(false);
+              next?.resume(value.id);
             }}
           />
         </Suspense>
       )}
     </AccountContext.Provider>
   );
+}
+
+export function useAccountAccess() {
+  const access = useContext(AccountContext);
+  if (!access) throw new Error("云端路线需要账号会话");
+  return access;
 }
 
 export function AccountEntry({ placement }: { placement: "toolbar" | "mobile" }) {

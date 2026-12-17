@@ -1,4 +1,3 @@
-import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import type { MapCoordinate } from "@roadbook/map/web";
 import { ELEVATION_SOURCE, type ElevationBatch } from "../../domain/elevation-analysis/model";
 import { gcj02ToWgs84 } from "./coordinate-transform";
@@ -11,6 +10,7 @@ const cache = new Map<string, { elevation: number | null; expires: number }>();
 let queue: Promise<void> = Promise.resolve();
 let queued = 0;
 let lastRequest = 0;
+let retryAt = 0;
 let day = ""; let calls = 0;
 
 export function parseElevationBatch(payload: unknown, coordinates: MapCoordinate[]): ElevationBatch {
@@ -26,7 +26,7 @@ export function parseElevationBatch(payload: unknown, coordinates: MapCoordinate
   return { elevations, sourceVersion: ELEVATION_SOURCE.version };
 }
 
-// 公共服务试验接入：单进程串行限流、队列和预算有界；多实例须先使用共享限流器。
+// 每个 Vercel 热实例独立串行取数，收到上游限流后暂停新外呼，缓存命中仍可用。
 export async function queryOpenTopoElevation(mapCoordinates: MapCoordinate[], signal: AbortSignal): Promise<ElevationBatch> {
   if (queued >= 12) throw new ElevationServiceError("高程查询繁忙，请稍后重试", 429);
   queued++;
@@ -39,7 +39,10 @@ export async function queryOpenTopoElevation(mapCoordinates: MapCoordinate[], si
     const coordinates = mapCoordinates.map(gcj02ToWgs84).map((point) => ({ latitude: Number(point.latitude.toFixed(6)), longitude: Number(point.longitude.toFixed(6)) }));
     const keys = coordinates.map((point) => `${point.latitude},${point.longitude}`);
     const missing = [...new Set(keys.filter((key) => !cache.has(key) || cache.get(key)!.expires <= Date.now()))];
+    // 先保存本批命中的值，避免插入新点触发淘汰后丢失已命中的点。
+    const values = new Map(keys.map(key => [key, cache.get(key)?.elevation]));
     if (missing.length) {
+      if (Date.now() < retryAt) throw new ElevationServiceError("高程服务限流，请稍后重试", 429);
       const today = new Date().toISOString().slice(0, 10);
       if (day !== today) { day = today; calls = 0; }
       if (calls >= 950) throw new ElevationServiceError("今日试验高程查询额度已用完", 429);
@@ -48,17 +51,27 @@ export async function queryOpenTopoElevation(mapCoordinates: MapCoordinate[], si
       signal.throwIfAborted();
       lastRequest = Date.now(); calls++;
       const queryPoints = missing.map((key) => { const [latitude, longitude] = key.split(",").map(Number); return { latitude, longitude }; });
-            const response = await requestProtectedSupplier("elevation", () => fetch("https://api.opentopodata.org/v1/srtm30m", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      const response = await fetch("https://api.opentopodata.org/v1/srtm30m", {
+        method: "POST", redirect: "error", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ locations: missing.join("|"), interpolation: "bilinear", nodata_value: "null" }),
         signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache: "no-store",
-      }));
-      if (!response.ok) throw new ElevationServiceError(response.status === 429 ? "高程服务限流，请稍后重试" : "高程服务暂不可用", response.status === 429 ? 429 : 502);
+      });
+      if (response.status === 429) {
+        const delay = response.headers.get("retry-after") ?? "";
+        const until = /^\d+$/.test(delay) ? Date.now() + Number(delay) * 1000 : Date.parse(delay);
+        retryAt = Number.isFinite(until) && until > Date.now() ? until : Date.now() + 60_000;
+        throw new ElevationServiceError("高程服务限流，请稍后重试", 429);
+      }
+      if (!response.ok) throw new ElevationServiceError("高程服务暂不可用");
       const batch = parseElevationBatch(await response.json(), queryPoints);
-      missing.forEach((key, index) => cache.set(key, { elevation: batch.elevations[index], expires: Date.now() + TTL }));
+      missing.forEach((key, index) => {
+        values.set(key, batch.elevations[index]);
+        cache.delete(key);
+        cache.set(key, { elevation: batch.elevations[index], expires: Date.now() + TTL });
+      });
       while (cache.size > 30000) cache.delete(cache.keys().next().value!);
     }
-    return { elevations: keys.map((key) => cache.get(key)!.elevation), sourceVersion: ELEVATION_SOURCE.version };
+    return { elevations: keys.map((key) => values.get(key) ?? null), sourceVersion: ELEVATION_SOURCE.version };
   } catch (error) {
     if (error instanceof ElevationServiceError) throw error;
     throw new ElevationServiceError(signal.aborted ? "高程查询已取消" : "高程服务连接失败或超时，请稍后重试");

@@ -79,8 +79,8 @@ function setup() {
     },
   };
   const adapter = {
-    calculateDrivingRoute(points, strategy, scope, signal) {
-      return new Promise((resolve, reject) => requests.push({ points, strategy, scope, signal, resolve, reject }));
+    calculateRoute(points, strategy, scope, travelModes, signal) {
+      return new Promise((resolve, reject) => requests.push({ points, strategy, scope, travelModes, signal, resolve, reject }));
     },
   };
   const cache = new Map();

@@ -1,0 +1,13 @@
+[Unit]
+Description=Roadbook 生产数据库加密备份
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/roadbook/production/backup.sh
+TimeoutStartSec=30min
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,11 +1,10 @@
-import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 import { ElevationServiceError, queryOpenTopoElevation } from "@/infrastructure/elevation-analysis/open-topo-service";
 
 export const runtime = "nodejs";
-async function handlePOST(request: NextRequest) {
+export async function POST(request: NextRequest) {
   const headers = { "Cache-Control": "no-store" };
-  if (process.env.NODE_ENV === "production" && process.env.ELEVATION_PUBLIC_API_ENABLED !== "1") return NextResponse.json({ message: "高程试验服务尚未启用，请先完成数据来源与共享限流配置" }, { status: 503, headers });
+  if (process.env.NODE_ENV === "production" && process.env.ELEVATION_PUBLIC_API_ENABLED !== "1") return NextResponse.json({ message: "高程服务暂未启用" }, { status: 503, headers });
   // 坐标放在 POST 正文，响应禁止公共缓存，不接收来源URL或身份/方案信息。
   if (request.headers.get("origin") && request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ message: "请求来源无效" }, { status: 403, headers });
   if (Number(request.headers.get("content-length")) > 20000) return NextResponse.json({ message: "高程查询过大" }, { status: 413, headers });
@@ -23,5 +22,3 @@ async function handlePOST(request: NextRequest) {
     return NextResponse.json({ message: error instanceof ElevationServiceError ? error.message : "高程服务暂不可用" }, { status: error instanceof ElevationServiceError ? error.status : 502, headers });
   }
 }
-
-export const POST = withSupplierQuota(handlePOST);

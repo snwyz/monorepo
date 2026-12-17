@@ -1,0 +1,7 @@
+import "server-only";
+import { createRouteBackendProxy } from "@/infrastructure/identity-access/auth-backend-proxy";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+const handle = createRouteBackendProxy();
+export const DELETE = handle;

@@ -1,10 +1,10 @@
-// 当前身份领域的新基线；约束以 baseline.sql 为准。
+// 身份基线与按需启用的路线模型。约束及部分索引见对应 SQL。
 generator client {
   provider = "prisma-client-js"
 }
 datasource db {
   provider = "postgresql"
-  schemas = ["identity"]
+  schemas = ["identity", "planning", "platform"]
 }
 
 model IdentityUser {
@@ -17,6 +17,8 @@ model IdentityUser {
   externalIdentities IdentityExternalIdentity[]
   emailCredential IdentityEmailCredential?
   sessions IdentityAuthSession[]
+  routePlans PlanningRoutePlan[]
+  operationReceipts PlatformIdempotencyRecord[]
 
   @@map("identity_user")
   @@schema("identity")
@@ -95,4 +97,101 @@ model IdentityEmailBudget {
 
   @@map("identity_email_budget")
   @@schema("identity")
+}
+
+model PlanningRoutePlan {
+  id String @id(map: "pk_planning_route_plan") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  name String @db.VarChar(200)
+  strategy String @db.VarChar(32)
+  version BigInt @default(1)
+  forkedFromPlanId String? @map("forked_from_plan_id") @db.Uuid
+  forkedFromRevisionId String? @map("forked_from_revision_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+  owner IdentityUser @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_planning_route_plan_owner")
+  source PlanningRouteRevision? @relation("ForkSource", fields: [forkedFromPlanId, forkedFromRevisionId], references: [planId, id], onDelete: SetNull, onUpdate: Restrict, map: "fk_planning_route_plan_source")
+  current PlanningRouteRevision @relation("CurrentRevision", fields: [id, version], references: [planId, version], onDelete: NoAction, onUpdate: NoAction, map: "fk_planning_route_plan_current")
+  revisions PlanningRouteRevision[] @relation("History")
+
+  @@unique([id, ownerId], map: "uq_planning_route_plan_owner")
+  @@index([forkedFromPlanId, forkedFromRevisionId], map: "ix_planning_route_plan_source")
+  @@index([ownerId], map: "ix_planning_route_plan_owner")
+  @@map("planning_route_plan")
+  @@schema("planning")
+}
+
+model PlanningRouteRevision {
+  id String @id(map: "pk_planning_route_revision") @db.Uuid
+  planId String @map("plan_id") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  version BigInt
+  schemaVersion Int @default(1) @map("schema_version")
+  snapshot Json @db.JsonB
+  changeSource String @map("change_source") @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  plan PlanningRoutePlan @relation("History", fields: [planId, ownerId], references: [id, ownerId], onDelete: Restrict, onUpdate: Restrict, map: "fk_planning_route_revision_plan")
+  forks PlanningRoutePlan[] @relation("ForkSource")
+  currentFor PlanningRoutePlan[] @relation("CurrentRevision")
+  points PlanningControlPoint[]
+  shares PlanningRouteShare[]
+
+  @@unique([planId, version], map: "uq_planning_route_revision_version")
+  @@unique([planId, id], map: "uq_planning_route_revision_source")
+  @@unique([planId, id, ownerId], map: "uq_planning_route_revision_owner")
+  @@map("planning_route_revision")
+  @@schema("planning")
+}
+
+model PlanningControlPoint {
+  planId String @map("plan_id") @db.Uuid
+  version BigInt
+  pointId String @map("point_id") @db.VarChar(128)
+  position Int
+  name String @db.VarChar(200)
+  address String @db.VarChar(1000)
+  latitude Decimal @db.Decimal(9, 6)
+  longitude Decimal @db.Decimal(9, 6)
+  coordinateSystem String @default("gcj02") @map("coordinate_system") @db.VarChar(16)
+  travelModeToNext String @map("travel_mode_to_next") @db.VarChar(16)
+  revision PlanningRouteRevision @relation(fields: [planId, version], references: [planId, version], onDelete: Cascade, onUpdate: Restrict, map: "fk_planning_control_point_revision")
+
+  @@id([planId, version, pointId], map: "pk_planning_control_point")
+  @@unique([planId, version, position], map: "uq_planning_control_point_position")
+  @@map("planning_control_point")
+  @@schema("planning")
+}
+
+model PlanningRouteShare {
+  id String @id(map: "pk_planning_route_share") @db.Uuid
+  planId String @map("plan_id") @db.Uuid
+  ownerId String @map("owner_id") @db.Uuid
+  revisionId String @map("revision_id") @db.Uuid
+  tokenHash String @unique(map: "uq_planning_route_share_token") @map("token_hash") @db.VarChar(64)
+  allowFork Boolean @default(true) @map("allow_fork")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  revision PlanningRouteRevision @relation(fields: [planId, revisionId, ownerId], references: [planId, id, ownerId], onDelete: Restrict, onUpdate: Restrict, map: "fk_planning_route_share_revision")
+
+  @@index([planId, revisionId, ownerId], map: "ix_planning_route_share_plan")
+  @@map("planning_route_share")
+  @@schema("planning")
+}
+
+model PlatformIdempotencyRecord {
+  actorId String @map("actor_id") @db.Uuid
+  operation String @db.VarChar(32)
+  idempotencyKey String @map("idempotency_key") @db.Uuid
+  requestHash String @map("request_hash") @db.VarChar(64)
+  resultRef Json @map("result_ref") @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  actor IdentityUser @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "fk_platform_idempotency_record_actor")
+
+  @@id([actorId, operation, idempotencyKey], map: "pk_platform_idempotency_record")
+  @@index([expiresAt], map: "ix_platform_idempotency_record_expiry")
+  @@map("platform_idempotency_record")
+  @@schema("platform")
 }

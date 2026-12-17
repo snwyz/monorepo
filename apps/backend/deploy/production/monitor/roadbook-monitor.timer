@@ -1,0 +1,10 @@
+[Unit]
+Description=RoadBook 每分钟检查生产状态
+
+[Timer]
+OnCalendar=*-*-* *:*:10
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

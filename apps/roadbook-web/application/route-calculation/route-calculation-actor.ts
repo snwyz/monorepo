@@ -38,7 +38,7 @@ const machine = setup({
       const points = task.returning
         ? [plan.controlPoints[plan.controlPoints.length - 1], plan.controlPoints[0]]
         : plan.controlPoints;
-      const route = await adapter.calculateRoute(points, plan.strategy, "one-way", plan.legTravelModes ?? {}, signal);
+      const route = await adapter.calculateRoute(points, plan.strategy, "one-way", plan.legTravelModes ?? {}, signal, undefined, { planId: plan.id });
       if (!task.returning) return route;
       if (!route.legs[0] || !task.oneWay) throw new Error("没有返回有效的返程路段");
       return appendReturnLeg(task.oneWay, route.legs[0]);

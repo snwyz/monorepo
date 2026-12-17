@@ -22,7 +22,7 @@ import type {
   WebMapViewportPadding,
 } from "./web-types";
 import { TencentMapWebError } from "./web-types";
-import { RouteLegCache } from "./route-leg-cache";
+import { RouteLegCache, sharedLegExpiry, type RouteCacheScope } from "./route-leg-cache";
 import { createControlPointLabelVisual } from "./control-point-label";
 import { createChargingStationMarkerVisual } from "./charging-station-marker";
 import {
@@ -136,8 +136,12 @@ function toWebServiceCoordinate(value: TencentWebServiceLocation): MapCoordinate
   return { latitude: value.lat, longitude: value.lng };
 }
 
-async function requestTencentMapProxy<T extends TencentWebServiceResponse>(url: string, signal?: AbortSignal) {
-  const response = await fetch(url, { cache: "no-store", signal });
+async function requestTencentMapProxy<T extends TencentWebServiceResponse>(url: string, signal?: AbortSignal, shareToken?: string, onExpiry?: (expiresAt: number) => void) {
+  const startedAt = Date.now();
+  const response = await fetch(url, { cache: "no-store", signal,
+    ...(shareToken ? { headers: { "X-Route-Share": shareToken }, redirect: "error" as const } : {}),
+  });
+  if (shareToken) onExpiry?.(sharedLegExpiry(response, startedAt));
   const payload = await response.json() as T;
   if (!response.ok || (payload.status !== undefined && payload.status !== 0)) {
     throw payload;
@@ -1288,12 +1292,16 @@ export class TencentMapWebAdapter implements WebMapAdapter {
     return this.calculateRoute(controlPoints, strategy, scope, {}, signal);
   }
 
+  clearRouteCache(planId?: string) { this.routeLegCache.clear(planId); }
+
   async calculateRoute(
     controlPoints: Array<MapCoordinate & { id: string }>,
     strategy: DrivingStrategy,
     scope: DrivingRouteScope,
     travelModes: RouteLegTravelModes,
     signal?: AbortSignal,
+    shareToken?: string,
+    cacheScope?: RouteCacheScope,
   ): Promise<DrivingRoute> {
     if (controlPoints.length < 2) {
       throw new TencentMapWebError("至少需要两个控制点", "INVALID_RESULT");
@@ -1322,8 +1330,10 @@ export class TencentMapWebAdapter implements WebMapAdapter {
         if (calculationVersion !== this.routeCalculationVersion) {
           throw new Error("路线计算已被更新");
         }
-        const cacheKey = this.routeLegCache.key(from, to, strategy, travelMode);
-        const cachedLeg = this.routeLegCache.get(cacheKey);
+        const cache = cacheScope?.cache ?? this.routeLegCache;
+        const cacheKey = cache.key(from, to, strategy, travelMode, "tencent-map", cacheScope?.planId);
+        let expiresAt: number | undefined;
+        const cachedLeg = cache.get(cacheKey);
         if (cachedLeg) { legs.push(cachedLeg); continue; }
         const params = new URLSearchParams({
           from: `${from.latitude},${from.longitude}`,
@@ -1334,7 +1344,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
         const response = await this.scheduleDrivingRequest(() =>
           requestTencentMapProxy<TencentWebServiceResponse & {
             result?: { routes?: TencentDrivingRoute[] };
-          }>(`/api/tencent-map/route?${params.toString()}`, signal),
+          }>(`/api/tencent-map/route?${params.toString()}`, signal, shareToken, expiry => { expiresAt = expiry; }),
           signal,
         );
         if (signal?.aborted) throw new Error("路线计算已取消");
@@ -1361,7 +1371,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
             connectsToPrevious: step.polyline_idx?.[0] === (steps[index - 1]?.polyline_idx?.[1] ?? -2) + 1,
           }))),
         });
-        this.routeLegCache.put(cacheKey, legs[legs.length - 1]);
+        cache.put(cacheKey, legs[legs.length - 1], cacheScope?.planId, expiresAt);
       }
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {

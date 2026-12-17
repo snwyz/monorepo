@@ -177,12 +177,15 @@ export interface WebMapAdapter {
     scope: DrivingRouteScope,
     signal?: AbortSignal,
   ): Promise<DrivingRoute>;
+  clearRouteCache?(planId?: string): void;
   calculateRoute(
     controlPoints: Array<MapCoordinate & { id: string }>,
     strategy: DrivingStrategy,
     scope: DrivingRouteScope,
     travelModes: RouteLegTravelModes,
     signal?: AbortSignal,
+    shareToken?: string,
+    cacheScope?: import("./route-leg-cache").RouteCacheScope,
   ): Promise<DrivingRoute>;
   calculateClosedDrivingRoute(
     controlPoints: Array<MapCoordinate & { id: string }>,

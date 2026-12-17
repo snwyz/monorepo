@@ -1,5 +1,4 @@
-import { withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
-import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
+import { visitorIpv4, withSupplierQuota } from "@/infrastructure/supplier-usage/supplier-quota";
 import { type NextRequest, NextResponse } from "next/server";
 
 import {
@@ -32,28 +31,29 @@ async function handleGET(request: NextRequest, context: RouteContext) {
   try {
     const host = path === "v4/map/styles" ? "webapi.amap.com" : "restapi.amap.com";
     const credentials = getAmapJsCredentials();
-    const requestUpstream = async (mode: "jscode" | "signature") => {
-      return requestProtectedSupplier("amap", () => fetch(
-      createAmapAuthenticatedUrl(
-        `https://${host}`,
-        `/${path}`,
-        request.nextUrl.searchParams,
-        mode,
-        credentials,
-      ),
-      { cache: "no-store", signal: AbortSignal.timeout(10_000) },
-    )); };
+    const params = new URLSearchParams(request.nextUrl.searchParams);
+    if (path === "v3/ip") {
+      const ip = visitorIpv4(request);
+      if (!ip) return NextResponse.json({ status: "0", info: "没有可用的访客 IPv4 地址" }, { status: 422 });
+      params.set("ip", ip);
+    }
+    const requestUpstream = (mode: "jscode" | "signature") => fetch(
+      createAmapAuthenticatedUrl(`https://${host}`, `/${path}`, params, mode, credentials),
+      { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000) },
+    );
     let response = await requestUpstream("jscode");
     let body = await response.arrayBuffer();
     const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
     if (contentType.includes("json")) {
+      let invalidSignature = false;
       try {
-        if (hasInvalidAmapSignature(JSON.parse(new TextDecoder().decode(body)))) {
-          response = await requestUpstream("signature");
-          body = await response.arrayBuffer();
-        }
+        invalidSignature = hasInvalidAmapSignature(JSON.parse(new TextDecoder().decode(body)));
       } catch {
         // JSONP 或非标准响应保持原样返回给高德 SDK。
+      }
+      if (invalidSignature) {
+        response = await requestUpstream("signature");
+        body = await response.arrayBuffer();
       }
     }
     return new Response(body, {
@@ -63,11 +63,8 @@ async function handleGET(request: NextRequest, context: RouteContext) {
         "content-type": response.headers.get("content-type") ?? contentType,
       },
     });
-  } catch (error) {
-    return NextResponse.json({
-      status: "0",
-      info: error instanceof Error ? error.message : "高德安全代理不可用",
-    }, { status: 500 });
+  } catch {
+    return NextResponse.json({ status: "0", info: "高德安全代理不可用" }, { status: 502 });
   }
 }
 

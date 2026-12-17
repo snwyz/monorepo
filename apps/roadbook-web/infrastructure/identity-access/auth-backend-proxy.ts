@@ -14,8 +14,30 @@ const unavailable = (stage: FailureStage, error?: unknown) => {
 const allowed = { GET: ["context", "session"], POST: ["email/code", "email/verify", "password/login", "password/register", "password/verify-reset", "password/reset", "google", "logout"] };
 
 export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, transport: typeof fetch = fetch) {
+  return createProxy(false, env, transport);
+}
+
+export function createRouteBackendProxy(env: NodeJS.ProcessEnv = process.env, transport: typeof fetch = fetch) {
+  const handle = createProxy(true, env, transport);
+  return (request: Request) => handle(request, new URL(request.url).pathname.slice(5));
+}
+
+// 只允许地图代理在服务端构造缓存正文。此端点不在浏览器转发白名单中。
+export function routeCacheGateway(original: Request, body: unknown) {
+  const headers = new Headers({ "content-type": "application/json" });
+  const ip = original.headers.get("x-vercel-forwarded-for");
+  if (ip) headers.set("x-vercel-forwarded-for", ip);
+  const internal = new Request(new URL("/api/internal/route-leg-cache", original.url), {
+    method: "POST", headers, body: JSON.stringify(body), signal: original.signal,
+  });
+  return createProxy(true, process.env, fetch, true)(internal, "internal/route-leg-cache");
+}
+
+function createProxy(routes: boolean, env: NodeJS.ProcessEnv, transport: typeof fetch, cacheOnly = false) {
   return async (request: Request, action: string): Promise<Response> => {
-    if (!(allowed[request.method as keyof typeof allowed] ?? []).includes(action)) {
+    const routeAllowed = /^(route-plans(\/[a-f0-9-]{36}(\/(shares|revisions|restore))?)?|route-shares\/[a-f0-9-]{36}|shared-routes(\/fork)?)$/.test(action)
+      && ["GET", "POST", "PUT", "DELETE"].includes(request.method);
+    if (cacheOnly ? action !== "internal/route-leg-cache" : routes ? !routeAllowed : !(allowed[request.method as keyof typeof allowed] ?? []).includes(action)) {
       return Response.json({ error: "not-found" }, { status: 404, headers: responseHeaders });
     }
     let failureStage: FailureStage = "configuration";
@@ -29,13 +51,14 @@ export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, tra
       const ip = env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for")?.trim() : local ? "127.0.0.1" : undefined;
       if (!ip || !isIP(ip)) return unavailable("trusted-client-ip");
       const headers = new Headers({ "x-roadbook-gateway-key": key, "x-roadbook-client-ip": ip });
-      for (const name of ["cookie", "origin", "content-type", "x-auth-csrf", "sec-fetch-site"]) {
+      const routeHeaders = routes ? ["idempotency-key", "x-route-share", "x-route-actor"] : [];
+      for (const name of [...routeHeaders, "cookie", "origin", "content-type", "x-auth-csrf", "sec-fetch-site"]) {
         const value = request.headers.get(name);
         if (value !== null) headers.set(name, value);
       }
       failureStage = "request";
       let body: Uint8Array | undefined;
-      if (request.method === "POST") {
+      if (request.method !== "GET") {
         const reader = request.body?.getReader();
         if (!reader) return Response.json({ error: "invalid-request" }, { status: 400, headers: responseHeaders });
         const chunks: Uint8Array[] = []; let length = 0;
@@ -44,9 +67,9 @@ export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, tra
             const { value, done } = await reader.read();
             if (done) break;
             length += value.byteLength;
-            if (length > 12_288) {
+            if (length > (routes ? 4_000_000 : 12_288)) {
               await reader.cancel();
-              return Response.json({ error: "invalid-request" }, { status: 413, headers: responseHeaders });
+              return Response.json({ error: "invalid-request", ...(routes ? { message: "路线超过 4 MB，请减少路段后保存" } : {}) }, { status: 413, headers: responseHeaders });
             }
             chunks.push(value);
           }
@@ -54,7 +77,10 @@ export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, tra
         } finally { reader.releaseLock(); }
       }
       failureStage = "transport";
-      const upstream = await transport(new URL(`/api/auth/${action}`, backend), {
+      const endpoint = new URL(routes ? `/api/${action}` : `/api/auth/${action}`, backend);
+      const before = new URL(request.url).searchParams.get("before");
+      if (routes && before) endpoint.searchParams.set("before", before);
+      const upstream = await transport(endpoint, {
         method: request.method, headers, body: body as BodyInit | undefined, cache: "no-store", redirect: "error",
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
       });
@@ -63,7 +89,7 @@ export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, tra
         const value = upstream.headers.get(name); if (value !== null) outgoing.set(name, value);
       }
       // Set-Cookie 逐条转发，不向脚本暴露令牌。
-      for (const cookie of upstream.headers.getSetCookie()) outgoing.append("Set-Cookie", cookie);
+      if (!routes) for (const cookie of upstream.headers.getSetCookie()) outgoing.append("Set-Cookie", cookie);
       return new Response(upstream.body, { status: upstream.status, headers: outgoing });
     } catch (error) { return unavailable(failureStage, error); }
   };

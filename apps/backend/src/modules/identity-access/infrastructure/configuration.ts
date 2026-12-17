@@ -21,6 +21,7 @@ export function readIdentityConfiguration(env: Record<string, string | undefined
     origin: origin.origin, secureCookies: origin.protocol === "https:", namespace, hmacKey, encryptionKey, dailyEmailLimit,
     databaseUrl: required("AUTH_DATABASE_URL"), redisUrl: required("AUTH_REDIS_URL"),
     googleClientId: env.GOOGLE_CLIENT_ID ?? "",
+    googleCertificateVerifyKey: env.GOOGLE_CERTIFICATE_VERIFY_KEY,
     mail: {
       enabled: mailEnabled,
       accountName: mailEnabled ? required("ALIYUN_DM_ACCOUNT_NAME") : "",

@@ -1,0 +1,6 @@
+-- 检查身份表归属、授权、约束、索引及总行数。
+SELECT current_database(), count(*),bool_and(tableowner='roadbook_prod_owner'),bool_and(has_table_privilege('roadbook_prod_runtime',format('%I.%I',schemaname,tablename),'SELECT') and has_table_privilege('roadbook_prod_runtime',format('%I.%I',schemaname,tablename),'INSERT') and has_table_privilege('roadbook_prod_runtime',format('%I.%I',schemaname,tablename),'UPDATE')), bool_or(has_table_privilege('roadbook_prod_runtime',format('%I.%I',schemaname,tablename),'DELETE,TRUNCATE')) FROM pg_tables WHERE schemaname='identity';
+SELECT has_database_privilege('roadbook_prod_runtime',current_database(),'CREATE,TEMP'),has_schema_privilege('roadbook_prod_runtime','identity','CREATE'),has_schema_privilege('roadbook_prod_runtime','public','CREATE');
+SELECT count(*),bool_and(convalidated) FROM pg_constraint WHERE connamespace='identity'::regnamespace;
+SELECT count(*) FROM pg_indexes WHERE schemaname='identity';
+SELECT (SELECT count(*) FROM identity.identity_user)+(SELECT count(*) FROM identity.identity_external_identity)+(SELECT count(*) FROM identity.identity_auth_session)+(SELECT count(*) FROM identity.identity_email_credential)+(SELECT count(*) FROM identity.identity_email_challenge)+(SELECT count(*) FROM identity.identity_email_budget);

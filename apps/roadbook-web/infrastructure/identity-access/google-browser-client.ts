@@ -16,7 +16,13 @@ export function loadGoogleIdentity(): Promise<GoogleIdentityApi> {
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.referrerPolicy = "strict-origin-when-cross-origin";
-    const fail = () => { clearTimeout(timer); script.remove(); load = undefined; reject(new Error("Google 登录暂时不可用")); };
+    const fail = () => {
+      clearTimeout(timer);
+      script.onerror = script.onload = null;
+      script.remove();
+      load = undefined;
+      reject(new Error("Google 登录暂时不可用"));
+    };
     const timer = setTimeout(fail, 8000);
     script.onerror = fail;
     script.onload = () => {

@@ -1,0 +1,76 @@
+# 取得有效 IP 证书后使用；初始化阶段只启用 80 端口证书验证路径。
+user nginx;
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 256; }
+http {
+    server_tokens off;
+    client_body_temp_path /tmp/client_temp;
+    proxy_temp_path /tmp/proxy_temp;
+    limit_req_zone $binary_remote_addr zone=roadbook_preview_entry:1m rate=50r/s;
+    # 前缀仅选择路由，完整密钥由各后端单独验证。两类请求不得混带凭据。
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    resolver_timeout 2s;
+    map "$http_x_roadbook_gateway_key:$http_x_roadbook_quota_key" $target {
+        default "";
+        "~^__PREVIEW_AUTH__[a-f0-9]{56}:$" roadbook-preview-backend-1;
+        "~^:__PREVIEW_QUOTA__[a-f0-9]{56}$" roadbook-preview-backend-1;
+        "~^__PRODUCTION_AUTH__[a-f0-9]{56}:$" roadbook-production-backend-1;
+        "~^:__PRODUCTION_QUOTA__[a-f0-9]{56}$" roadbook-production-backend-1;
+    }
+    # 生产认证日志仅输出固定分类、时间、状态码与耗时，不写入路径或身份信息。
+    map $target $rb_prod {
+        default 0;
+        roadbook-production-backend-1 1;
+    }
+    map $uri $rb_kind {
+        default other;
+        ~^/api/auth/(context|session)$ session;
+        ~^/api/auth/password/ password;
+        ~^/api/auth/email/ email;
+        /api/auth/google google;
+    }
+    log_format rb_minimal 'RB1 $msec $rb_kind $status $request_time';
+    access_log /dev/stdout rb_minimal if=$rb_prod;
+    server {
+        listen 80;
+        server_name 111.229.179.205;
+        location /.well-known/acme-challenge/ { root /var/www/acme; }
+        location / { return 404; }
+    }
+    server {
+        listen 443 ssl;
+        server_name 111.229.179.205;
+        ssl_certificate /etc/letsencrypt/live/roadbook-preview-ip/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/roadbook-preview-ip/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_cache shared:TLS:1m;
+        ssl_session_timeout 10m;
+        # 仅路线允许完整轨迹正文。保留认证和供应商入口原有的 12 KiB 限制。
+        location ~ "^/api/(internal/route-leg-cache|route-plans(/[a-f0-9-]{36}(/(shares|revisions|restore))?)?|route-shares/[a-f0-9-]{36}|shared-routes(/fork)?)$" {
+            limit_req zone=roadbook_preview_entry burst=100 nodelay;
+            client_max_body_size 4000000;
+            proxy_request_buffering off;
+            client_body_timeout 5s;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 16s;
+            if ($target = "") { return 403; }
+            proxy_pass http://$target:3001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+        }
+        location ~ "^/api/(auth/(context|session|email/code|email/verify|password/(login|register|verify-reset|reset)|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+            limit_req zone=roadbook_preview_entry burst=100 nodelay;
+            client_max_body_size 12k;
+            client_body_timeout 5s;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 16s;
+            if ($target = "") { return 403; }
+            proxy_pass http://$target:3001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+        }
+        location / { return 404; }
+    }
+}

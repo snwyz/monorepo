@@ -39,9 +39,9 @@ async function handleGET(request: NextRequest) {
         "Cache-Control": `public, max-age=300, s-maxage=${RESPONSE_CACHE_SECONDS}, stale-while-revalidate=3600`,
       },
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({
-      message: error instanceof Error ? error.message : "天气预报暂不可用",
+      message: "天气预报暂不可用",
     }, {
       headers: { "Cache-Control": "no-store" },
       status: 502,

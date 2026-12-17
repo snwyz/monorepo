@@ -1,3 +1,4 @@
+export { RouteLegCache } from "./route-leg-cache";
 export { AmapWebAdapter } from "./amap-web";
 export { TencentMapWebAdapter } from "./tencent-map-web";
 export { chargingStationPinPath, chargingStationBoltPath } from "./charging-station-marker";

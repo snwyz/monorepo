@@ -1,6 +1,7 @@
 import { generateKeyPairSync, createSign } from "node:crypto";
 import { OAuth2Client } from "google-auth-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as provider from "./google-certificate-provider";
 import { createGoogleIdentityVerifier } from "./google-identity-verifier";
 
 // 本地生成的测试签名、公钥，替代 Google 公钥请求；不连接 Google 账号。
@@ -38,4 +39,15 @@ describe("Google 官方验签与浏览器 nonce", () => {
     parts[2] = "A".repeat(parts[2].length);
     await expect(createGoogleIdentityVerifier("test-client").verify(parts.join("."), "browser-nonce")).rejects.toMatchObject({ code: "google-failed" });
   });
+});
+
+it("中继模式使用官方库检查签名、受众、发行方、有效期及 nonce，不直连供应商", async () => {
+  const certs = { "test-key": pair.publicKey.export({ type: "spki", format: "pem" }).toString() };
+  vi.spyOn(provider, "createGoogleCertificateProvider").mockReturnValue(async () => certs);
+  const verifier = createGoogleIdentityVerifier("test-client", "relay");
+  await expect(verifier.verify(token(), "browser-nonce")).resolves.toMatchObject({ subject: "stable-subject" });
+  for (const invalid of [token({ aud: "other-client" }), token({ iss: "other" }), token({ nonce: "other" }), token({ exp: 1 }), token().replace(/\.[^.]+$/, ".aaaa")]) {
+    await expect(verifier.verify(invalid, "browser-nonce")).rejects.toMatchObject({ code: "google-failed" });
+  }
+  expect(OAuth2Client.prototype.getFederatedSignonCertsAsync).not.toHaveBeenCalled();
 });

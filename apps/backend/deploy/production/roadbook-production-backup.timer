@@ -1,0 +1,10 @@
+[Unit]
+Description=Roadbook 每日生产数据库备份
+
+[Timer]
+OnCalendar=*-*-* 03:15:00 Asia/Shanghai
+Persistent=true
+Unit=roadbook-production-backup.service
+
+[Install]
+WantedBy=timers.target

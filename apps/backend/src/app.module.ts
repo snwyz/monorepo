@@ -1,3 +1,4 @@
+import { RouteController } from "./modules/route-planning/http/route-controller";
 import type { Request, Response } from "express";
 import { authorize } from "./modules/supplier-usage/quota";
 import { getAuthenticationRuntime } from "./modules/identity-access/infrastructure/create-authentication-runtime";
@@ -15,5 +16,5 @@ class HealthController {
     catch { response.status(503).json({ status: "unavailable" }); }
   }
 }
-@Module({ imports: [IdentityAccessModule, SupplierUsageModule], controllers: [HealthController] })
+@Module({ imports: [IdentityAccessModule, SupplierUsageModule], controllers: [HealthController, RouteController] })
 export class AppModule {}

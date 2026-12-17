@@ -347,9 +347,10 @@ export function useRoutePlanningWorkspace() {
 
   const deletePlan = useCallback((id: string) => {
     runtime.session.delete(id);
+    runtime.map.state.getState().adapter?.clearRouteCache?.(id);
     if (!runtime.session.state.getState().activePlan) resetSelection();
   }, [resetSelection, runtime]);
-  const clearPlans = useCallback(() => { runtime.session.clear(); resetSelection(); }, [resetSelection, runtime]);
+  const clearPlans = useCallback(() => { runtime.session.clear(); runtime.map.state.getState().adapter?.clearRouteCache?.(); resetSelection(); }, [resetSelection, runtime]);
   const undo = useCallback(() => runtime.session.undo(), [runtime]);
   const toggleReturnRoute = useCallback(() => {
     setSelectedRouteLegId(null); runtime.calculation.send({ type: "TOGGLE_RETURN" });

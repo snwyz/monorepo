@@ -53,7 +53,10 @@ export function createRoutePlanningRuntime() {
       const unsubscribePlan = session.state.subscribe((next, previous) => {
         if (next.activePlan !== previous.activePlan || next.activation !== previous.activation) syncInput();
       });
-      const unsubscribeMap = map.state.subscribe(syncInput);
+      const unsubscribeMap = map.state.subscribe((next, prev) => {
+        if (next.adapter !== prev.adapter) prev.adapter?.clearRouteCache?.();
+        syncInput();
+      });
       const unsubscribeSave = persistence.state.subscribe((receipt) => {
         if (receipt.status === "saved") session.refreshCatalog();
       });
@@ -69,7 +72,7 @@ export function createRoutePlanningRuntime() {
         window.removeEventListener("pagehide", flushActive);
         persistence.dispose();
         unsubscribePlan(); unsubscribeMap(); unsubscribeSave();
-        observer.unsubscribe(); actor.stop(); map.dispose();
+        observer.unsubscribe(); actor.stop(); map.state.getState().adapter?.clearRouteCache?.(); map.dispose();
       };
     },
     dispose: () => cleanup(),

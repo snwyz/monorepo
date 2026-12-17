@@ -29,7 +29,7 @@ async function createRuntime(config: IdentityConfiguration): Promise<Authenticat
   await redis.connect().catch(async error => { redis.disconnect(); await pool.end(); throw error; });
   const crypto = createIdentityCryptography(config.hmacKey, config.encryptionKey);
   const limiter = createRedisLoginRateLimiter(redis, config.namespace);
-  return { config, crypto, limiter, ready: async () => { await Promise.all([pool.query("SELECT id FROM identity.identity_user LIMIT 0"), redis.ping()]); }, close: async () => { redis.disconnect(); await pool.end(); }, service: createAuthenticationService({ repository: createPostgresIdentityRepository(pool, crypto.readMaskedEmail), limiter, crypto, google: createGoogleIdentityVerifier(config.googleClientId), mail: createAliyunEmailGateway(config.mail), dailyEmailLimit: config.dailyEmailLimit }) };
+  return { config, crypto, limiter, ready: async () => { await Promise.all([pool.query("SELECT id FROM identity.identity_user LIMIT 0"), redis.ping()]); }, close: async () => { redis.disconnect(); await pool.end(); }, service: createAuthenticationService({ repository: createPostgresIdentityRepository(pool, crypto.readMaskedEmail), limiter, crypto, google: createGoogleIdentityVerifier(config.googleClientId, config.googleCertificateVerifyKey), mail: createAliyunEmailGateway(config.mail), dailyEmailLimit: config.dailyEmailLimit }) };
 }
 
 export async function closeAuthenticationRuntime(): Promise<void> {

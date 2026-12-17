@@ -11,6 +11,7 @@ type Login = ReturnType<typeof useEmailLogin>;
 interface Props {
   login: Omit<Login, "context" | "googleLogin">;
   googleControl: ReactNode;
+  notice?: string;
   footer: ReactNode;
   onClose: () => void;
 }
@@ -29,7 +30,7 @@ const recoveryScreens = {
   "new-password": { icon: LockKeyhole, step: 3 },
 };
 
-export function EmailLoginPanel({ login, googleControl, footer, onClose }: Props) {
+export function EmailLoginPanel({ login, googleControl, footer, onClose, notice: intentNotice }: Props) {
   const id = useId();
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<number | null>(null);
@@ -84,7 +85,7 @@ export function EmailLoginPanel({ login, googleControl, footer, onClose }: Props
       {recovery && <span className={styles.step}>{recovery.step} / 3</span>}
       {Icon && <span className={styles.icon}><Icon aria-hidden /></span>}
       <h2 id={id}>{title}</h2>
-      <p>{description}</p>
+      <p>{entry && intentNotice ? intentNotice : description}</p>
     </header>
     {entry && <div className={styles.google} inert={busy}>{googleControl}</div>}
     <form method="post" noValidate onSubmit={event => { event.preventDefault(); submit(); }} aria-busy={busy}>

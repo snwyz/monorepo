@@ -299,9 +299,10 @@ export function RoutePlanSelector({
       {(
         <div id={catalogId} data-glass="desktop" className={`plan-selector__menu${open ? " is-open" : ""}`}>
           {resumeLabel ? <button type="button" className="plan-selector__resume" onClick={closeSelector}><ChevronDownIcon />{resumeLabel}</button> : null}
+          <a href="/?cloud=1" className="plan-selector__resume">云端路线 · 新建、分享与历史版本 <ChevronDownIcon /></a>
           <div className="plan-selector__menu-head">
             <span className="plan-selector__menu-title">
-              <span>已存路线</span>
+              <span>本机路线</span>
               <span className="plan-selector__count">{catalog.length}</span>
             </span>
             {catalogReady ? (

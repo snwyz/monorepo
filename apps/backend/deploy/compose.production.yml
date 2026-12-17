@@ -8,15 +8,20 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: "3001"
-    ports: ["127.0.0.1:3001:3001"]
+      ROUTE_CACHE_MIB: "192"
+    # 入口网络仅连接网关和生产应用，数据库与缓存仅在内部网络。
+    networks: [default, ingress, egress]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 1g
     read_only: true
     tmpfs: ["/tmp:size=16m"]
     security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
     healthcheck:
-      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3001/api/health/ready',{headers:{'x-roadbook-health-key':process.env.HEALTH_GATEWAY_KEY},signal:AbortSignal.timeout(4000)}),fetch('http://127.0.0.1:3001/api/supplier-usage/ready',{headers:{'x-roadbook-quota-key':process.env.SUPPLIER_GATEWAY_KEY},signal:AbortSignal.timeout(4000)})]).then(rs=>process.exit(rs.every(r=>r.ok)?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3001/api/health/ready',{headers:{'x-roadbook-health-key':process.env.HEALTH_GATEWAY_KEY},signal:AbortSignal.timeout(4000)}),process.env.SUPPLIER_QUOTA_POLICIES==='{}'?null:fetch('http://127.0.0.1:3001/api/supplier-usage/ready',{headers:{'x-roadbook-quota-key':process.env.SUPPLIER_GATEWAY_KEY},signal:AbortSignal.timeout(4000)})]).then(rs=>process.exit(rs[0].ok && (rs[1]===null || rs[1].ok)?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -30,7 +35,7 @@ services:
     volumes: ["postgres-data:/var/lib/postgresql/data"]
     command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=128MB"]
     restart: unless-stopped
-    mem_limit: 1g
+    mem_limit: 1536m
     shm_size: 128mb
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
@@ -41,10 +46,10 @@ services:
   redis:
     image: ${REDIS_IMAGE:?必须指定 Redis 7.4 镜像摘要}
     env_file: ${REDIS_ENV_FILE:?必须提供独立 Redis 配置绝对路径}
-    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec --maxmemory 128mb --maxmemory-policy noeviction']
+    command: ["sh", "-c", 'exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy noeviction']
     volumes: ["redis-data:/data"]
     restart: unless-stopped
-    mem_limit: 256m
+    mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG']
       interval: 10s
@@ -54,3 +59,9 @@ services:
 volumes:
   postgres-data:
   redis-data:
+networks:
+  default:
+    internal: true
+  ingress:
+    internal: true
+  egress: {}

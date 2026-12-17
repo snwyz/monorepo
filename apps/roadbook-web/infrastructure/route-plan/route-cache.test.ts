@@ -1,0 +1,32 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { RouteLegCache, type DrivingRouteLeg } from "@roadbook/map/web";
+const leg = { id:"路段", path:[] } as unknown as DrivingRouteLeg;
+afterEach(() => vi.useRealTimers());
+it("命中更新 LRU 顺序但不续期，按方案释放", () => {
+  vi.useFakeTimers();
+  const c = new RouteLegCache(2048,2);
+  c.put("a",leg,"plan");
+  c.put("b",leg,"plan");
+  vi.advanceTimersByTime(1799999);
+  expect(c.get("a")).toBe(leg);
+  c.put("c",leg,"other");
+  expect(c.get("b")).toBeNull();
+  vi.advanceTimersByTime(1);
+  expect(c.get("a")).toBeNull();
+  expect(c.get("c")).toBe(leg);
+  c.clear("other");
+  expect(c.get("c")).toBeNull();
+  expect(vi.getTimerCount()).toBe(0);
+});
+it("以 UTF8 载荷计量，拒绝超大条目，主动清理全部旧内容",()=>{
+  vi.useFakeTimers();
+  const c = new RouteLegCache(new TextEncoder().encode("x"+JSON.stringify(leg)).length);
+  c.put("x",leg);
+  c.put("y",leg);
+  expect(c.get("x")).toBeNull();
+  c.put("zz",leg);
+  expect(c.get("zz")).toBeNull();
+  expect(c.get("y")).toBe(leg);
+  c.clear();
+  expect(c.get("y")).toBeNull();
+});

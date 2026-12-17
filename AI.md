@@ -1,5 +1,13 @@
 # Roadbook AI 上下文入口
 
+## 2026-12-17 云端路线已发布
+
+- 生产数据库、后端和 Redis 容器上限合计 3 GiB。上海预发已改为[按需启动](apps/backend/deploy/预览环境执行单.md)，验证结束自动销毁三个服务及预发业务卷。保留共享网关及网络。
+
+- [云端路线](https://qqmap.app/?cloud=1) 支持主动保存、编辑、软删除、历史恢复、固定版本分享和独立副本。本机规划页可主动保存到云端或分享，游客登录后仅续办本次请求。保留本机草稿，不批量导入或后台同步。保留身份六表，预览和生产均新增规划四表和平台幂等表，见[设计卡](apps/backend/docs/私人路线MVP数据库设计卡.md)。
+- 保存有序控制点和规划设置。浏览器按工作区缓存，只有分享算路额外使用 Redis，固定有效期上限 30 分钟。过期后下次按需重算。见[本期说明](apps/roadbook-web/docs/迭代文档/2026-12-17-云端路线与分享.md)。
+- 生产 Web 维持 iad1，预览为 sin1。两套后端重建均需带上服务器现有 compose.route-cache.yml 覆盖文件。[生产记录](apps/backend/deploy/production/README.md)和[预览记录](apps/backend/deploy/预览环境执行单.md)优先于下方旧时间点说明。
+
 本仓库为 pnpm workspace 与 Turborepo 单体仓库，开发约束以根目录 `AGENTS.md` 为准。
 
 - 开始 Web 需求、设计、实现、诊断或评审前，读取 `apps/roadbook-web/AGENTS.md`，再按其路由读取正式产品、UI、组件及相关迭代文档。

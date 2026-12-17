@@ -1,12 +1,12 @@
-import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import "server-only";
 
 export async function requestTeslaJson(url: string, maxBytes: number): Promise<unknown> {
-    const response = await requestProtectedSupplier("tesla", () => fetch(url, {
+  const response = await fetch(url, {
+    redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(15_000),
     headers: { Accept: "application/json" },
-  }));
+  });
   if (!response.ok || !response.body) throw new Error("特斯拉站点服务响应异常");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

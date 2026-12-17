@@ -1,7 +1,7 @@
-# 合并到宝塔已有 HTTPS server；TLS 与域名由既有站点管理。
+# 仅适用于宿主机回环发布的旧拓扑；当前容器网关用 nginx.shared-ip.conf.example。旧拓扑合并到宝塔已有 HTTPS server；TLS 与域名由既有站点管理。
 # limit_req_zone 在 http 块声明：仅作入口兜底，不替代业务限流。
 # limit_req_zone $binary_remote_addr zone=roadbook_entry:10m rate=50r/s;
-location ~ "^/api/(auth/(context|session|email/code|email/verify|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+location ~ "^/api/(auth/(context|session|email/code|email/verify|password/(login|register|verify-reset|reset)|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
     limit_req zone=roadbook_entry burst=100 nodelay;
     client_max_body_size 12k;
     client_body_timeout 5s;

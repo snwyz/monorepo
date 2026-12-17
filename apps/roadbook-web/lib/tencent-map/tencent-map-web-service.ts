@@ -1,4 +1,3 @@
-import { requestProtectedSupplier } from "@/infrastructure/supplier-usage/supplier-quota";
 import { createHash } from "node:crypto";
 
 interface TencentMapWebServiceResult {
@@ -6,9 +5,21 @@ interface TencentMapWebServiceResult {
   ok: boolean;
 }
 
+type ServiceParams = Record<string, string | undefined>;
+type ServicePath =
+  | "/ws/geocoder/v1"
+  | "/ws/coord/v1/translate"
+  | "/ws/location/v1/ip"
+  | "/ws/weather/v1/"
+
+  | "/ws/place/v1/suggestion"
+  | "/ws/direction/v1/driving/"
+  | "/ws/direction/v1/walking/"
+  | "/ws/direction/v1/bicycling/";
+
 export async function requestTencentMapWebService(
-  path: string,
-  params: Record<string, string | undefined>,
+  path: ServicePath,
+  params: ServiceParams,
 ): Promise<TencentMapWebServiceResult> {
   const key = process.env.TENCENT_MAP_KEY ?? process.env.NEXT_PUBLIC_TENCENT_MAP_KEY;
   const secretKey = process.env.TENCENT_MAP_SK;
@@ -28,10 +39,11 @@ export async function requestTencentMapWebService(
     url.searchParams.set("sig", signature);
   }
 
-    const response = await requestProtectedSupplier("tencent", () => fetch(url, {
+  const response = await fetch(url, {
+    redirect: "error",
     cache: "no-store",
     headers: { "x-legacy-url-decode": "no" },
     signal: AbortSignal.timeout(10_000),
-  }));
+  });
   return { data: await response.json(), ok: response.ok };
 }

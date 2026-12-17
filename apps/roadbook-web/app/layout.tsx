@@ -9,6 +9,7 @@ import "./globals.css";
 import "@/components/ui/glass-surfaces.css";
 
 export const metadata: Metadata = {
+  referrer: "no-referrer",
   title: "Roadbook · 自驾环线规划",
   description: "在地图上规划、理解并保存你的自驾环线。",
 };

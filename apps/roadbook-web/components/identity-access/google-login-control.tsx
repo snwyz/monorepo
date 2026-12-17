@@ -14,16 +14,30 @@ export function GoogleLoginControl({ context, onCredential, unavailable = false 
     const host = container.current;
     let disposed = false;
     let cancel: (() => void) | undefined;
-    void loadGoogleIdentity().then(identity => {
+    let retry: number | undefined;
+    const prepare = (canRetry: boolean) => loadGoogleIdentity().catch(() => {
       if (disposed) return;
+      if (canRetry) {
+        retry = window.setTimeout(() => { void prepare(false); }, 500);
+      } else {
+        setStatus("Google 暂时无法连接。");
+      }
+    }).then(identity => {
+      if (!identity || disposed) return;
       identity.initialize({ client_id: context.googleClientId!, nonce: context.nonce, auto_select: false, cancel_on_tap_outside: true, use_fedcm_for_prompt: true, callback: result => { if (!disposed) callback.current(result.credential); } });
       identity.renderButton(host, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "zh_CN", width: Math.floor(Math.min(host.clientWidth || 300, 350)) });
       setStatus("");
       // One Tap 不可用时，官方按钮仍然提供弹窗登录。
-      identity.prompt();
       cancel = () => identity.cancel();
+      try { identity.prompt(); } catch { /* 浏览器禁用 One Tap 时保留官方按钮。 */ }
     }).catch(() => { if (!disposed) setStatus("Google 暂时无法连接。"); });
-    return () => { disposed = true; cancel?.(); host.replaceChildren(); };
+    void prepare(true);
+    return () => {
+      disposed = true;
+      window.clearTimeout(retry);
+      cancel?.();
+      host.replaceChildren();
+    };
   }, [context?.googleClientId, context?.nonce]);
   return <div className={styles.googleControl}><div ref={container} />{(!context?.googleClientId || status) && <p role="status">{unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用" : status}</p>}</div>;
 }

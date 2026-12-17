@@ -24,7 +24,7 @@ http {
         ssl_protocols TLSv1.2 TLSv1.3;
         ssl_session_cache shared:TLS:1m;
         ssl_session_timeout 10m;
-        location ~ "^/api/(auth/(context|session|email/code|email/verify|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+        location ~ "^/api/(auth/(context|session|email/code|email/verify|password/(login|register|verify-reset|reset)|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
             limit_req zone=roadbook_preview_entry burst=100 nodelay;
             client_max_body_size 12k;
             client_body_timeout 5s;

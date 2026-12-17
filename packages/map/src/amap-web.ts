@@ -23,7 +23,7 @@ import type {
 } from "./web-types";
 import { AmapWebError } from "./web-types";
 import { bindAmapMarkerCompositing } from "./amap-marker-compositing";
-import { RouteLegCache } from "./route-leg-cache";
+import { RouteLegCache, sharedLegExpiry, type RouteCacheScope } from "./route-leg-cache";
 import { createControlPointLabelVisual } from "./control-point-label";
 import { createChargingStationMarkerVisual } from "./charging-station-marker";
 import {
@@ -215,8 +215,14 @@ function describeAmapServiceError(error: unknown) {
 async function requestAmapProxy<T extends AmapServiceResponse>(
   url: string,
   signal?: AbortSignal,
+  shareToken?: string,
+  onExpiry?: (expiresAt: number) => void,
 ) {
-  const response = await fetch(url, { cache: "no-store", signal });
+  const startedAt = Date.now();
+  const response = await fetch(url, { cache: "no-store", signal,
+    ...(shareToken ? { headers: { "X-Route-Share": shareToken }, redirect: "error" as const } : {}),
+  });
+  if (shareToken) onExpiry?.(sharedLegExpiry(response, startedAt));
   const payload = (await response.json()) as T;
   if (
     !response.ok ||
@@ -1153,12 +1159,16 @@ export class AmapWebAdapter implements WebMapAdapter {
     return this.calculateRoute(controlPoints, strategy, scope, {}, signal);
   }
 
+  clearRouteCache(planId?: string) { this.routeLegCache.clear(planId); }
+
   async calculateRoute(
     controlPoints: Array<MapCoordinate & { id: string }>,
     strategy: DrivingStrategy,
     scope: DrivingRouteScope,
     travelModes: RouteLegTravelModes,
     signal?: AbortSignal,
+    shareToken?: string,
+    cacheScope?: RouteCacheScope,
   ): Promise<DrivingRoute> {
     if (controlPoints.length < 2) {
       throw new AmapWebError("至少需要两个控制点", "INVALID_RESULT");
@@ -1185,8 +1195,10 @@ export class AmapWebAdapter implements WebMapAdapter {
         if (calculationVersion !== this.routeCalculationVersion) {
           throw new Error("路线计算已被更新");
         }
-        const cacheKey = this.routeLegCache.key(from, to, strategy, travelMode);
-        const cachedLeg = this.routeLegCache.get(cacheKey);
+        const cache = cacheScope?.cache ?? this.routeLegCache;
+        const cacheKey = cache.key(from, to, strategy, travelMode, "amap", cacheScope?.planId);
+        let expiresAt: number | undefined;
+        const cachedLeg = cache.get(cacheKey);
         if (cachedLeg) {
           legs.push(cachedLeg);
           continue;
@@ -1207,7 +1219,7 @@ export class AmapWebAdapter implements WebMapAdapter {
               }
             >(
               `/api/amap/route?${params.toString()}`,
-              signal,
+              signal, shareToken, expiry => { expiresAt = expiry; },
             ),
           signal,
         );
@@ -1241,7 +1253,7 @@ export class AmapWebAdapter implements WebMapAdapter {
             })),
           ),
         });
-        this.routeLegCache.put(cacheKey, legs[legs.length - 1]);
+        cache.put(cacheKey, legs[legs.length - 1], cacheScope?.planId, expiresAt);
       }
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {

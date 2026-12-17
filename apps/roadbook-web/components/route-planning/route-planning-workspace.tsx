@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { ArrowUpRight, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,8 +61,21 @@ const WeatherForecastCard = lazy(() =>
 const featuredRouteRepository = new StaticFeaturedDrivingRouteRepository();
 const RouteChargingPanel = lazy(() => import("@/components/route-charging/route-charging-panel").then((module) => ({ default: module.RouteChargingPanel })));
 
+const LocalRouteActions = lazy(() => import("@/components/cloud-routes/local-route-actions"));
+const CloudWorkspace = lazy(() => import("@/components/cloud-routes/cloud-workspace"));
+
+function subscribeToLocation(change: () => void) {
+  window.addEventListener("popstate", change);
+  return () => window.removeEventListener("popstate", change);
+}
+
 export function RoutePlanningWorkspace() {
-  return <AccountAccessProvider><PlanningWorkspaceContent /></AccountAccessProvider>;
+  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
+  const params = new URLSearchParams(query);
+  const cloud = params.has("r") || params.get("cloud") === "1";
+  return <AccountAccessProvider>{cloud
+    ? <Suspense fallback={<main className="planning-workspace" aria-busy="true" />}><CloudWorkspace token={params.get("r")} /></Suspense>
+    : <PlanningWorkspaceContent />}</AccountAccessProvider>;
 }
 
 function PlanningWorkspaceContent() {
@@ -543,6 +557,7 @@ function PlanningWorkspaceContent() {
               <button data-glass="inset" type="button" onClick={() => setBusiness("catalog")}><strong>我的路线</strong><small>{workspace.catalog.length} 条 · 保存在此设备</small></button>
               <button data-glass="inset" type="button" onClick={() => void createPlan()}><strong>＋ 新建规划</strong><small>从一个地点开始</small></button>
             </div>
+            <a href="?cloud=1" className="workspace-discovery__resume" data-glass="inset">云端路线 · 新建与分享<span>›</span></a>
             {workspace.activePlan ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => { closeFeaturedRoute(); revealRoute(); }}>继续编辑 · {routeTitle}<span>›</span></button> : null}
             {activeFeaturedRoute ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => setBusiness("guide")}>继续浏览 · {activeFeaturedRoute.name}<span>›</span></button> : null}
             <h2>路线指南</h2>
@@ -622,11 +637,17 @@ function PlanningWorkspaceContent() {
         {!isFeaturedMode && workspace.activePlan ? (
           <Suspense fallback={<div data-glass="desktop" className={`address-list widget workspace-section-loading${points.length === 0 ? " is-empty" : ""}`} style={{ height: points.length * 112 + 96 }} role="status">正在加载…</div>}>
             <RouteAddressList
-              routeActions={points.length >= 2 ? <RouteChargingEntry
-                disabled={!chargingEnabled && (workspace.routeStatus !== "ready" || !workspace.route?.legs.length)}
-                enabled={chargingEnabled} status={chargingStatus} error={Boolean(charging.error)} onRetry={charging.retry}
-                onToggle={() => { setChargingEnabled(!chargingEnabled); charging.selectStation(null); }}
-              /> : null}
+              routeActions={<>
+                {points.length > 0 && <Suspense fallback={<div style={{ height: 54, flexShrink: 0 }} aria-hidden />}>
+                  <LocalRouteActions key={workspace.activePlan.id} plan={workspace.activePlan}
+                    provider={workspace.mapProvider} includeReturn={workspace.includeReturn} />
+                </Suspense>}
+                {points.length >= 2 ? <RouteChargingEntry
+                  disabled={!chargingEnabled && (workspace.routeStatus !== "ready" || !workspace.route?.legs.length)}
+                  enabled={chargingEnabled} status={chargingStatus} error={Boolean(charging.error)} onRetry={charging.retry}
+                  onToggle={() => { setChargingEnabled(!chargingEnabled); charging.selectStation(null); }}
+                /> : null}
+              </>}
               strategyControl={(
                 <Suspense fallback={<span className="address-list__strategy-loading">路线策略…</span>}>
                   <RouteStrategySelector

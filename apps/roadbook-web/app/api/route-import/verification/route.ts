@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   if (!isLocalVerification(request)) return new Response(null, { status: 404 });
   try {
     const input = await request.json();
-    let path: string;
+    let path: Parameters<typeof requestAmapWebService>[0];
     let params: Record<string, string | undefined>;
     if (input.operation === "district" && typeof input.query === "string" && input.query.length > 0 && input.query.length <= 40) {
       path = "/v3/config/district";

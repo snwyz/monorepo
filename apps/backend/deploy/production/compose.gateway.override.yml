@@ -1,0 +1,9 @@
+# 与 compose.preview-gateway.yml 合用，网关只接入生产入口网络。
+services:
+  gateway:
+    networks:
+      production: {}
+networks:
+  production:
+    external: true
+    name: roadbook-production_ingress
