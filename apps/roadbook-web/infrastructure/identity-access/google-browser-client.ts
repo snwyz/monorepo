@@ -1,7 +1,7 @@
 interface GoogleCredential { credential: string }
 export interface GoogleIdentityApi {
   initialize(options: { client_id: string; callback: (response: GoogleCredential) => void; nonce: string; auto_select: boolean; cancel_on_tap_outside: boolean; use_fedcm_for_prompt: boolean }): void;
-  renderButton(element: HTMLElement, options: { theme: string; size: string; shape: string; text: string; locale: string; width: number }): void;
+  renderButton(element: HTMLElement, options: { type: "icon"; theme: string; size: string; shape: "circle"; text: string; locale: string }): void;
   prompt(): void;
   cancel(): void;
   disableAutoSelect(): void;

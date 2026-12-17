@@ -16,7 +16,7 @@ vi.mock("@/infrastructure/route-plan/cloud-routes", () => ({ cloudClient: () => 
   list: async () => ({plans:[],before:null}),
 }) }));
 beforeEach(() => { state.calculate.mockReset().mockResolvedValue({ scope:"one-way", legs:[], durationMinutes:70, distanceMeters:62000 }); state.account = null; state.fork.mockReset().mockResolvedValue({id:"new",version:1}); });
-it("预览按分享授权算路，登录后按独立副本输入读取", async () => {
+it("预览按分享授权算路，登录后在统一规划页打开独立副本", async () => {
   const view = render(<CloudWorkspace token={"a".repeat(64)} />);
   expect(await screen.findByText("地图 62000")).toBeInTheDocument();
   expect(screen.queryByLabelText("路线名称")).toBeNull();
@@ -25,29 +25,10 @@ it("预览按分享授权算路，登录后按独立副本输入读取", async (
   expect(state.fork).not.toHaveBeenCalled();
   state.account = {id:"user"};
   view.rerender(<CloudWorkspace token={"a".repeat(64)} />);
-  expect(await screen.findByLabelText("路线名称")).toHaveValue("川西");
+  await waitFor(() => expect(location.search).toBe("?plan=new"));
   expect(state.fork).toHaveBeenCalledTimes(1);
-  expect(await screen.findByText("地图 62000")).toBeInTheDocument();
   expect(state.calculate.mock.calls[0][5]).toBe("a".repeat(64));
-  expect(state.calculate.mock.calls[1][5]).toBeUndefined();
-  fireEvent.change(screen.getByLabelText("路线名称"), { target:{value:"副本"} });
-  expect(state.calculate).toHaveBeenCalledTimes(2);
-  expect(location.search).toBe("?cloud=1");
-});
-it("新建云端草稿与本机路线分离，保存失败后保留编辑内容", async () => {
-  state.account = {id:"user"};
-  state.save.mockRejectedValueOnce(new Error("网络中断")).mockResolvedValueOnce({id:"r",version:1});
-  render(<CloudWorkspace token={null} />);
-  fireEvent.click(await screen.findByText("＋ 新建云端路线"));
-  fireEvent.change(screen.getByLabelText("路线名称"), { target:{value:"山路"} });
-  fireEvent.click(screen.getByText("保存路线"));
-  expect(await screen.findByText("网络中断")).toBeInTheDocument();
-  expect(screen.getByLabelText("路线名称")).toHaveValue("山路");
-  fireEvent.click(screen.getByText("保存路线"));
-  await waitFor(() => expect(screen.getByText("已保存至云端")).toBeInTheDocument());
-  expect(screen.getByText("历史版本")).toBeEnabled();
-  expect(state.save.mock.calls.at(-1)?.[2]).toMatchObject({scope:"one-way"});
-  expect(state.save.mock.calls.at(-1)?.[2]).not.toHaveProperty("route");
+  window.history.replaceState(null, "", "/");
 });
 it("取消登录后即使其他页面登录成功也不自动创建副本", async () => {
   const view = render(<CloudWorkspace token={"b".repeat(64)} />);

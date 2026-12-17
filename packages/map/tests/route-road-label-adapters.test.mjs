@@ -38,8 +38,9 @@ async function setup(provider) {
   }
   class Overlay {
     constructor(options) { this.options = options; this.styles = options.styles; this.geometries = options.geometries; this.active = true; layers.push(this); }
-    on() {}
-    off() {}
+    events = new Map();
+    on(name, handler) { this.events.set(name, handler); }
+    off(name) { this.events.delete(name); }
     setMap(map) { this.active = map !== null; }
     setOptions(options) { Object.assign(this.options, options); }
     setGeometries(geometries) { this.geometries = geometries; }
@@ -70,9 +71,12 @@ async function setup(provider) {
   const exports = load(fileURLToPath(new URL(`../src/${provider === "amap" ? "amap-web" : "tencent-map-web"}.ts`, import.meta.url)));
   const Adapter = exports[provider === "amap" ? "AmapWebAdapter" : "TencentMapWebAdapter"];
   const adapter = await Adapter.create({ key: "test-key" });
-  const canvas = adapter.createMap({ clientWidth: 1200, clientHeight: 720 }, { zoom: 15 });
+  const selections = [];
+  const canvas = adapter.createMap({ clientWidth: 1200, clientHeight: 720 }, {
+    zoom: 15, onRouteLegSelect: (id) => selections.push(id),
+  });
   return {
-    canvas, map: maps[0], layers,
+    canvas, map: maps[0], layers, selections,
     labels: () => provider === "amap" ? layers.filter((layer) => layer.active && layer.options.zIndex === 79).map((layer) => layer.options)
       : layers.find((layer) => layer.options.zIndex === 79).geometries.map((geometry) => layers.find((layer) => layer.options.zIndex === 79).styles[geometry.styleId]),
     outline: () => layers.filter((layer) => layer.active && layer.options.zIndex === 40),
@@ -126,37 +130,52 @@ for (const provider of ["amap", "tencent"]) {
     assert.equal(fixture.map.events.size, 0);
   });
 
-  test(`${provider}: 11级显示透明底路名，放大更新背景，低于门槛隐藏且不累积图层`, async () => {
+  test(`${provider}: 总览保持细线和白边点击，近景恢复路名且不累积图层`, async () => {
     const fixture = await setup(provider);
     fixture.canvas.setRouteLegs([leg]);
     const initialCount = fixture.labels().length;
     assert.ok(initialCount > 0);
-    fixture.map.setZoom(10.99);
+    fixture.map.setZoom(14.99);
     assert.equal(fixture.labels().length, 0);
-    fixture.map.setZoom(11);
-    assert.ok(fixture.labels().length > 0);
+    fixture.map.setZoom(12);
+    const outline = fixture.outline()[0];
+    const core = fixture.core()[0];
+    const coreStyles = () => provider === "amap"
+      ? fixture.core().map((item) => ({ width: item.options.strokeWeight, color: item.options.strokeColor }))
+      : core.geometries.map((item) => core.styles[item.styleId]);
+    const outlineWidth = () => provider === "amap" ? outline.options.strokeWeight : outline.styles.outline.width;
+    assert.equal(outlineWidth(), 12);
+    assert.equal(provider === "amap" ? outline.options.strokeColor : outline.styles.outline.color, "#ffffff");
+    assert.ok(coreStyles().every((style) => style.width === 6));
+    assert.equal(coreStyles().length, 72);
+    assert.equal(coreStyles()[0].color, "#05bac4");
+    assert.ok(coreStyles().some((style) => style.color === "#07efa2"));
+    outline.events.get("click")({ geometry: { id: leg.id } });
+    assert.deepEqual(fixture.selections, [leg.id]);
+    fixture.map.setZoom(15);
     const labelSource = () => {
       const label = fixture.labels()[0];
       return decodeURIComponent(provider === "amap" ? label.content.children[0].src : label.src);
     };
     assert.equal(labelSource().includes('<rect'), false);
-    const farOutline = fixture.outline()[0];
-    assert.equal(provider === "amap" ? farOutline.options.strokeWeight : farOutline.styles.outline.width, 14);
-    fixture.map.setZoom(14);
-    assert.ok(labelSource().includes('<rect'));
-    fixture.map.setZoom(11);
-    assert.equal(labelSource().includes('<rect'), false);
+    assert.equal(outlineWidth(), 16);
+    fixture.map.setZoom(16);
+    assert.equal(outlineWidth(), 18);
+    assert.ok(coreStyles().every((style) => style.width === 12));
+    assert.equal(fixture.core()[0], core);
+    if (provider === "amap") {
+      fixture.core()[35].events.get("click")({});
+      assert.deepEqual(fixture.selections, [leg.id, leg.id]);
+    }
     fixture.canvas.setRouteLegs([{ ...leg, selected: true }]);
     assert.equal(labelSource().includes('<rect'), false);
-    fixture.map.setZoom(13);
+    fixture.canvas.setRouteLegs([{ ...leg, selected: true, isReturn: true }]);
     assert.ok(labelSource().includes('<rect'));
     fixture.canvas.setRouteLegs([leg]);
     assert.equal(labelSource().includes('<rect'), false);
-    fixture.map.setZoom(15);
     assert.equal(fixture.labels().length, initialCount);
-    const nearOutline = fixture.outline()[0];
-    assert.equal(provider === "amap" ? nearOutline.options.strokeWeight : nearOutline.styles.outline.width, 23);
     fixture.canvas.destroy();
+    assert.equal(outline.events.size, 0);
   });
 
   test(`${provider}: 重合返程路名使用蓝色，旧结果及失败路段不留有效标注`, async () => {
@@ -165,7 +184,12 @@ for (const provider of ["amap", "tencent"]) {
     const labels = fixture.labels();
     assert.ok(labels.length > 0);
     const source = provider === "amap" ? labels[0].content.children[0].src : labels[0].src;
-    assert.ok(decodeURIComponent(source).includes("#1297ff"));
+    assert.ok(decodeURIComponent(source).includes('stroke="#0060b5"'));
+    const cores = fixture.core();
+    const returnColor = provider === "amap"
+      ? cores[cores.length - 1].options.strokeColor
+      : cores[0].styles[cores[0].geometries[cores[0].geometries.length - 1].styleId].color;
+    assert.equal(returnColor, "#1297ff");
     fixture.canvas.setRouteLegs([{ ...leg, stale: true }, { ...leg, id: "failed", failed: true }]);
     assert.equal(fixture.labels().length, 0);
     if (provider === "amap") assert.equal(fixture.core().length, 0);

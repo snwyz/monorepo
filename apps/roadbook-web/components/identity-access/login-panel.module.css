@@ -25,7 +25,6 @@
 .step { position: absolute; top: 24px; left: 24px; color: var(--rb-color-text); font: 500 14px/20px var(--rb-font-sans); font-variant-numeric: tabular-nums; }
 .icon { margin: 12px auto 14px; width: 72px; height: 72px; border: 1px solid #ffffffcf; background: var(--glass-control-white); }
 .icon svg { width: 34px; height: 34px; stroke-width: 1.6; }
-.google { margin-bottom: 18px; min-height: 44px; }
 .loginPanel form { display: flex; flex-direction: column; }
 .fields { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .loginPanel:is([data-login-state="recover"], [data-login-state="verify-reset"], [data-login-state="new-password"]) .fields {
@@ -54,6 +53,12 @@
 .hint button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; gap: 4px; font-size: 14px; }
 .hint button:hover { text-decoration: underline; }
 .hint svg { width: 16px; }
+.otherMethods { display: grid; gap: 10px; margin-top: 16px; }
+.divider {
+  display: flex; align-items: center; gap: 14px;
+  color: var(--rb-color-text); font-size: 12px; line-height: 18px;
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .2; }
 @media (max-width: 760px) {
   .loginPanel[data-glass] {
     padding: 26px clamp(16px, 5vw, 26px) calc(12px + env(safe-area-inset-bottom));
@@ -62,7 +67,7 @@
   .handle { position: absolute; display: grid; place-items: center; top: 0; left: 25%; width: 50%; height: 24px; touch-action: none; }
   .handle::before { content: ""; width: 36px; height: 4px; border-radius: 4px; background: #131a2038; }
   .heading h2 { font-size: 24px; line-height: 32px; }
-  .heading, .google { margin-bottom: 14px; }
+  .heading { margin-bottom: 14px; }
   .fields { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

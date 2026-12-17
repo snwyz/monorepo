@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, type CSSProperties, useId, useRef, useState } from "react";
+import { lazy, Suspense, type CSSProperties, type ReactNode, useId, useState } from "react";
 
 import { RoadbookMark } from "@/components/branding/roadbook-mark";
 import { RoutePlanThumbnail } from "./route-plan-thumbnail";
@@ -22,14 +22,6 @@ const RoutePlanDeleteConfirmation = lazy(() =>
   ),
 );
 
-const RoutePlanClearConfirmation = lazy(() =>
-  import("@/components/route-plan-catalog/route-plan-clear-confirmation").then(
-    (module) => ({ default: module.RoutePlanClearConfirmation }),
-  ),
-);
-
-const RoutePlanArchiveDialog = lazy(() => import("./route-plan-archive-dialog").then(module => ({ default: module.RoutePlanArchiveDialog })));
-
 interface RoutePlanSelectorProps {
   catalog: RoutePlanSummary[];
   catalogReady: boolean;
@@ -38,19 +30,23 @@ interface RoutePlanSelectorProps {
   onOpenChange: (open: boolean) => void;
   resumeLabel?: string;
   contextLabel?: string;
+  headerAction?: ReactNode;
+  catalogStatus?: ReactNode;
+  onHistory?: () => void;
+  onSync?: () => void;
+  isAccountRoute: (id: string) => boolean;
+  syncIssue: (id: string) => string | undefined;
   onCreate: () => void;
-  onLoad: (id: string) => boolean;
+  onLoad: (id: string) => Promise<boolean>;
   onRename: (name: string) => void;
   onDelete: (id: string) => void;
-  onClearAll: () => void;
-  onExport: () => Promise<string>;
-  onImport: (source: string) => Promise<number>;
 }
 
 interface RoutePlanRowProps {
   plan: RoutePlanSummary;
   isActive: boolean;
-  onLoad: (id: string) => boolean;
+  issue?: string;
+  onLoad: (id: string) => Promise<boolean>;
   onLoaded: () => void;
   onRequestDelete: (id: string, label: string) => void;
 }
@@ -78,8 +74,10 @@ function groupPlansByUpdatedDate(plans: RoutePlanSummary[]): RoutePlanDateGroup[
   }, []);
 }
 
-function RoutePlanRow({ plan, isActive, onLoad, onLoaded, onRequestDelete }: RoutePlanRowProps) {
+function RoutePlanRow({ plan, issue, isActive, onLoad, onLoaded, onRequestDelete }: RoutePlanRowProps) {
   const planLabel = formatPlanDisplayName(plan);
+  const detail = issue ? (issue === "conflict" ? "版本冲突" : "同步失败")
+    : plan.countUnknown ? "" : `${plan.controlPointCount} 个途经点`;
   const planTime = formatPlanUpdatedTime(plan.updatedAt);
   const {
     swipeOffset,
@@ -96,9 +94,9 @@ function RoutePlanRow({ plan, isActive, onLoad, onLoaded, onRequestDelete }: Rou
     ignoredTargetSelector: ".plan-row__action",
   });
 
-  const handleLoad = () => {
+  const handleLoad = async () => {
     if (shouldSuppressClick()) return;
-    if (onLoad(plan.id)) onLoaded();
+    if (await onLoad(plan.id)) onLoaded();
   };
 
   return (
@@ -123,15 +121,15 @@ function RoutePlanRow({ plan, isActive, onLoad, onLoaded, onRequestDelete }: Rou
         onPointerCancel={handlePointerCancel}
         onLostPointerCapture={handleLostPointerCapture}
         aria-current={isActive ? "true" : undefined}
-        aria-label={`加载路线${planLabel}，${planTime}，${plan.controlPointCount} 个途经点`}
+        aria-label={`加载路线${planLabel}，${planTime}${detail ? "，" + detail : ""}`}
       >
         <span className="plan-row__route"><RoutePlanThumbnail thumbnail={plan.thumbnail} /></span>
         <span className="plan-row__copy">
           <strong>{planLabel}</strong>
           <small>
             <time dateTime={plan.updatedAt}>{planTime}</time>
-            <span aria-hidden="true">·</span>
-            <span>{plan.controlPointCount} 个途经点</span>
+            {detail && <><span aria-hidden="true">·</span>
+              <span className={issue ? "route-sync-issue" : undefined}>{detail}</span></>}
           </small>
         </span>
         <span className="plan-row__trailing">
@@ -175,16 +173,11 @@ export function RoutePlanSelector({
   onLoad,
   onRename,
   onDelete,
-  onClearAll, onExport, onImport,
+  headerAction, catalogStatus, onHistory, onSync, isAccountRoute, syncIssue,
 }: RoutePlanSelectorProps) {
   const catalogId = useId();
-  const managementTrigger = useRef<HTMLButtonElement>(null);
-  const restoreTrigger = useRef<HTMLButtonElement>(null);
-  const [archiveOpen, setArchiveOpen] = useState(false);
   const [deleteConfirmationLoaded, setDeleteConfirmationLoaded] = useState(false);
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; label: string } | null>(null);
-  const [clearConfirmationLoaded, setClearConfirmationLoaded] = useState(false);
-  const [clearRequested, setClearRequested] = useState(false);
   const [managementMenuOpen, setManagementMenuOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState<{ planId: string; value: string } | null>(null);
   const activePlanSummary = activePlan
@@ -194,6 +187,7 @@ export function RoutePlanSelector({
     ? formatPlanDisplayName(activePlanSummary ?? activePlan)
     : "选择路线";
   const isEmptyCatalog = catalog.length === 0 && !resumeLabel;
+  const showManagement = catalogReady && Boolean(activePlan || onHistory || onSync);
   const canToggleCatalog = !open || Boolean(resumeLabel);
   const isRenamingActivePlan = Boolean(
     activePlan && renameDraft?.planId === activePlan.id,
@@ -225,17 +219,6 @@ export function RoutePlanSelector({
     setDeleteCandidate(null);
   };
 
-  const requestClearAll = () => {
-    setManagementMenuOpen(false);
-    setClearConfirmationLoaded(true);
-    setClearRequested(true);
-  };
-
-  const restoreArchiveFocus = () => {
-    const restore = restoreTrigger.current;
-    (restore?.getClientRects().length ? restore : managementTrigger.current)?.focus();
-  };
-
   const requestRename = () => {
     if (!activePlan) return;
     setManagementMenuOpen(false);
@@ -247,14 +230,6 @@ export function RoutePlanSelector({
     const nextName = renameDraft.value.trim();
     setRenameDraft(null);
     if (nextName !== activePlanLabel) onRename(nextName);
-  };
-
-  const confirmClearAll = () => {
-    onClearAll();
-    setClearRequested(false);
-    setManagementMenuOpen(false);
-    setRenameDraft(null);
-    onOpenChange(true);
   };
 
   return (
@@ -292,61 +267,59 @@ export function RoutePlanSelector({
             </span>
           </div>
         )}
+        {!open && headerAction}
         <Button type="button" variant="secondary" className="plan-selector__create" onClick={() => { onCreate(); closeSelector(); }}>
           <PlusIcon />新建规划
         </Button>
       </div>
       {(
         <div id={catalogId} data-glass="desktop" className={`plan-selector__menu${open ? " is-open" : ""}`}>
-          {resumeLabel ? <button type="button" className="plan-selector__resume" onClick={closeSelector}><ChevronDownIcon />{resumeLabel}</button> : null}
-          <a href="/?cloud=1" className="plan-selector__resume">云端路线 · 新建、分享与历史版本 <ChevronDownIcon /></a>
-          <div className="plan-selector__menu-head">
-            <span className="plan-selector__menu-title">
-              <span>本机路线</span>
-              <span className="plan-selector__count">{catalog.length}</span>
-            </span>
-            {catalogReady ? (
-              <span
-                className="plan-selector__management"
-                onBlur={(event) => {
-                  const nextTarget = event.relatedTarget;
-                  if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
-                    setManagementMenuOpen(false);
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setManagementMenuOpen(false);
-                }}
-              >
-                <button
-                  ref={managementTrigger}
-                  className="plan-selector__management-trigger"
-                  type="button"
-                  aria-label="管理已存路线"
-                  aria-haspopup="menu"
-                  aria-expanded={managementMenuOpen}
-                  onClick={() => setManagementMenuOpen((value) => !value)}
-                >
-                  <MoreIcon />
+          {(resumeLabel || showManagement) && (
+            <div className="plan-selector__actions">
+              {resumeLabel && (
+                <button type="button" className="plan-selector__resume" onClick={closeSelector}>
+                  <ChevronDownIcon />{resumeLabel}
                 </button>
-                {managementMenuOpen ? (
-                  <span data-glass="overlay" className="plan-selector__management-menu" role="menu">
-                    <button type="button" role="menuitem" className="plan-selector__archive-action" onClick={() => { setManagementMenuOpen(false); setArchiveOpen(true); }}>备份与恢复</button>
-                    {activePlan ? (
-                      <button type="button" role="menuitem" onClick={requestRename}>
-                        <EditIcon />
-                        重命名当前路线
-                      </button>
-                    ) : null}
-                    <button type="button" role="menuitem" disabled={catalog.length === 0} onClick={requestClearAll}>
-                      <TrashIcon />
-                      清除全部路线
-                    </button>
-                  </span>
-                ) : null}
-              </span>
-            ) : null}
-          </div>
+              )}
+              {showManagement ? (
+                <span
+                  className="plan-selector__management"
+                  onBlur={(event) => {
+                    const nextTarget = event.relatedTarget;
+                    if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) {
+                      setManagementMenuOpen(false);
+                    }
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setManagementMenuOpen(false);
+                  }}
+                >
+                  <button
+                    className="plan-selector__management-trigger"
+                    type="button"
+                    aria-label="管理已存路线"
+                    aria-haspopup="menu"
+                    aria-expanded={managementMenuOpen}
+                    onClick={() => setManagementMenuOpen((value) => !value)}
+                  >
+                    <MoreIcon />
+                  </button>
+                  {managementMenuOpen ? (
+                    <span data-glass="overlay" className="plan-selector__management-menu" role="menu">
+                      {activePlan ? (
+                        <button type="button" role="menuitem" onClick={requestRename}>
+                          <EditIcon />
+                          重命名当前路线
+                        </button>
+                      ) : null}
+                      {onHistory && <button type="button" role="menuitem" onClick={() => { setManagementMenuOpen(false); onHistory(); }}>历史版本</button>}
+                      {onSync && <button type="button" role="menuitem" onClick={() => { setManagementMenuOpen(false); onSync(); }}>开启自动同步</button>}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </div>
+          )}
           {isRenamingActivePlan ? (
             <form
               data-glass="inset" className="plan-selector__rename-panel"
@@ -381,17 +354,15 @@ export function RoutePlanSelector({
             </form>
           ) : null}
           <div className="plan-selector__list">
+            {catalogStatus}
             {!catalogReady ? (
-              <p key="loading" className="empty-list plan-selector__loading" role="status">正在读取本机路线…</p>
-            ) : catalog.length === 0 ? (
+              <p key="loading" className="empty-list plan-selector__loading" role="status">正在读取路线…</p>
+            ) : catalog.length === 0 && !catalogStatus ? (
               <>
                 <p className="empty-list plan-selector__empty-hint">还没有路线方案，点击上方新建规划开始。</p>
                 {isEmptyCatalog && (
                   <div className="plan-selector__start">
                     <strong>从一个地点开始</strong>
-                    <button ref={restoreTrigger} type="button" onClick={() => setArchiveOpen(true)}>
-                      恢复备份
-                    </button>
                     <p>搜索地点，或双击地图添加途经点。</p>
                   </div>
                 )}
@@ -404,6 +375,7 @@ export function RoutePlanSelector({
                   <RoutePlanRow
                     key={plan.id}
                     plan={plan}
+                    issue={syncIssue(plan.id)}
                     isActive={activePlan?.id === plan.id}
                     onLoad={onLoad}
                     onLoaded={closeSelector}
@@ -415,35 +387,16 @@ export function RoutePlanSelector({
           </div>
         </div>
       )}
-      {archiveOpen && (
-        <Suspense fallback={null}>
-          <RoutePlanArchiveDialog
-            onRestoreFocus={restoreArchiveFocus}
-            onClose={() => setArchiveOpen(false)}
-            onExport={onExport}
-            onImport={onImport}
-          />
-        </Suspense>
-      )}
       {deleteConfirmationLoaded ? (
         <Suspense fallback={null}>
           <RoutePlanDeleteConfirmation
             open={Boolean(deleteCandidate)}
             planLabel={deleteCandidate?.label ?? null}
+            accountRoute={Boolean(deleteCandidate && isAccountRoute(deleteCandidate.id))}
             onOpenChange={(nextOpen) => {
               if (!nextOpen) setDeleteCandidate(null);
             }}
             onConfirm={confirmDelete}
-          />
-        </Suspense>
-      ) : null}
-      {clearConfirmationLoaded ? (
-        <Suspense fallback={null}>
-          <RoutePlanClearConfirmation
-            open={clearRequested}
-            routeCount={catalog.length}
-            onOpenChange={setClearRequested}
-            onConfirm={confirmClearAll}
           />
         </Suspense>
       ) : null}

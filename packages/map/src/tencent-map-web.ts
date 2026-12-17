@@ -23,6 +23,7 @@ import type {
 } from "./web-types";
 import { TencentMapWebError } from "./web-types";
 import { RouteLegCache, sharedLegExpiry, type RouteCacheScope } from "./route-leg-cache";
+import { createRouteStrokes, routeGradientColors } from "./route-gradient";
 import { createControlPointLabelVisual } from "./control-point-label";
 import { createChargingStationMarkerVisual } from "./charging-station-marker";
 import {
@@ -224,9 +225,9 @@ class TencentMapCanvasImpl implements WebMapCanvas {
   private readonly userLocationLayer: TencentOverlay;
   private readonly routeOutlineLayer: TencentOverlay;
   private readonly routeCoreLayer: TencentOverlay;
-  private readonly routeLayer: TencentOverlay;
+  private readonly routeStatusLayer: TencentOverlay;
   private readonly selectedRouteOutlineLayer: TencentOverlay;
-  private readonly selectedRouteLayer: TencentOverlay;
+  private readonly selectedRouteStatusLayer: TencentOverlay;
   private readonly selectedRouteCoreLayer: TencentOverlay;
   private readonly roadLabelLayer: TencentOverlay;
   private roadLabelSignature = "";
@@ -415,18 +416,19 @@ class TencentMapCanvasImpl implements WebMapCanvas {
       geometries: [],
     });
     const routeStyles = this.createRouteStyles();
+    // 将点击交给最宽的白边，内层只负责显示，避免细线难以点选。
     this.routeOutlineLayer = new tmap.MultiPolyline({
       map,
       zIndex: 40,
-      disableInteractive: true,
+      isStopPropagation: true,
       styles: routeStyles.outline,
       geometries: [],
     });
-    this.routeLayer = new tmap.MultiPolyline({
+    this.routeStatusLayer = new tmap.MultiPolyline({
       map,
       zIndex: 60,
-      isStopPropagation: true,
-      styles: routeStyles.boundary,
+      disableInteractive: true,
+      styles: routeStyles.status,
       geometries: [],
     });
     this.routeCoreLayer = new tmap.MultiPolyline({
@@ -436,8 +438,8 @@ class TencentMapCanvasImpl implements WebMapCanvas {
       styles: routeStyles.core,
       geometries: [],
     });
-    this.selectedRouteOutlineLayer = new tmap.MultiPolyline({ map, zIndex: 70, disableInteractive: true, styles: routeStyles.outline, geometries: [] });
-    this.selectedRouteLayer = new tmap.MultiPolyline({ map, zIndex: 74, isStopPropagation: true, styles: routeStyles.boundary, geometries: [] });
+    this.selectedRouteOutlineLayer = new tmap.MultiPolyline({ map, zIndex: 70, isStopPropagation: true, styles: routeStyles.outline, geometries: [] });
+    this.selectedRouteStatusLayer = new tmap.MultiPolyline({ map, zIndex: 74, disableInteractive: true, styles: routeStyles.status, geometries: [] });
     this.selectedRouteCoreLayer = new tmap.MultiPolyline({ map, zIndex: 76, disableInteractive: true, styles: routeStyles.core, geometries: [] });
     this.roadLabelLayer = new tmap.MultiMarker({
       map, zIndex: 79, disableInteractive: true, styles: {}, geometries: [],
@@ -503,7 +505,7 @@ class TencentMapCanvasImpl implements WebMapCanvas {
       map, zIndex: 135, disableInteractive: true,
       styles: {
         outline: new tmap.PolylineStyle({ color: mapOverlayColors.surface, width: 10, lineCap: "round" }),
-        line: new tmap.PolylineStyle({ color: mapOverlayColors.routeBoundary, width: 5, lineCap: "round" }),
+        line: new tmap.PolylineStyle({ color: mapOverlayColors.routeDetail, width: 5, lineCap: "round" }),
       }, geometries: [],
     });
     this.elevationPositionLayer = new tmap.MultiMarker({
@@ -517,8 +519,8 @@ class TencentMapCanvasImpl implements WebMapCanvas {
     this.featuredControlPointLayer.on?.("click", this.featuredControlPointClickHandler);
     this.featuredMarkerLayer.on?.("click", this.featuredMarkerClickHandler);
     this.chargingStationLayer.on?.("click", this.chargingStationClickHandler);
-    this.routeLayer.on?.("click", this.routeClickHandler);
-    this.selectedRouteLayer.on?.("click", this.routeClickHandler);
+    this.routeOutlineLayer.on?.("click", this.routeClickHandler);
+    this.selectedRouteOutlineLayer.on?.("click", this.routeClickHandler);
     this.routeLegInsertionHandleLayer.on?.(
       "mousedown",
       this.routeLegInsertionDragStartHandler,
@@ -680,9 +682,8 @@ class TencentMapCanvasImpl implements WebMapCanvas {
     this.roadLabelLegs = routeLegs;
     this.updateRoadLabels();
     // 选中路段最后绘制，与路名的遮挡优先级保持一致。
-    const paintedLegs = [...routeLegs].sort((a, b) => Number(Boolean(a.selected)) - Number(Boolean(b.selected)));
+    const paintedLegs = routeLegs.filter((leg) => leg.path.length > 1).sort((a, b) => Number(Boolean(a.selected)) - Number(Boolean(b.selected)));
     const outline = paintedLegs
-      .filter((leg) => leg.path.length > 1)
       .map((leg) => ({
         id: leg.id,
         styleId: leg.failed || leg.stale
@@ -695,63 +696,71 @@ class TencentMapCanvasImpl implements WebMapCanvas {
         ),
       }));
     const routes = paintedLegs
-      .filter((leg) => leg.path.length > 1)
+      .filter((leg) => leg.stale || leg.failed)
       .map((leg) => ({
         id: leg.id,
-        styleId: leg.failed
-          ? "failed"
-          : leg.stale
-            ? "stale"
-            : leg.isReturn
-              ? leg.selected ? "returnSelected" : "return"
-              : leg.selected ? "selected" : "normal",
-        paths: leg.path.map(
-          (point) => new this.tmap.LatLng(point.latitude, point.longitude),
-        ),
+        styleId: leg.failed ? "failed" : "stale",
+        paths: leg.path.map((point) => new this.tmap.LatLng(point.latitude, point.longitude)),
       }));
     const selectedIds = new Set(paintedLegs.filter((leg) => leg.selected).map((leg) => leg.id));
     this.routeOutlineLayer.setGeometries(outline.filter((item) => !selectedIds.has(item.id)));
     this.selectedRouteOutlineLayer.setGeometries(outline.filter((item) => selectedIds.has(item.id)));
-    this.routeLayer.setGeometries(routes.filter((item) => !selectedIds.has(item.id)));
-    this.selectedRouteLayer.setGeometries(routes.filter((item) => selectedIds.has(item.id)));
-    const cores = paintedLegs
-      .filter((leg) => leg.path.length > 1 && !leg.failed && !leg.stale)
-      .map((leg) => ({
-        id: `${leg.id}-core`,
-        styleId: leg.isReturn
-          ? leg.selected ? "returnSelected" : "return"
-          : leg.selected ? "selected" : "normal",
-        paths: leg.path.map(
-          (point) => new this.tmap.LatLng(point.latitude, point.longitude),
-        ),
-      }));
-    this.routeCoreLayer.setGeometries(cores.filter((item) => !selectedIds.has(item.id.slice(0, -5))));
-    this.selectedRouteCoreLayer.setGeometries(cores.filter((item) => selectedIds.has(item.id.slice(0, -5))));
-    // 普通线保持可点，选中线三层整体置顶；颜色透明度只用于其他路段退后。
-    const styles = this.createRouteStyles();
+    this.routeStatusLayer.setGeometries(routes.filter((item) => !selectedIds.has(item.id)));
+    this.selectedRouteStatusLayer.setGeometries(routes.filter((item) => selectedIds.has(item.id)));
+    const cores = createRouteStrokes(paintedLegs).map(({ leg, path, color }, index) => ({
+      selected: leg.selected,
+      geometry: {
+        id: `${leg.id}-core-${index}`,
+        styleId: `color-${color.slice(1)}`,
+        paths: path.map((point) => new this.tmap.LatLng(point.latitude, point.longitude)),
+      },
+    }));
+    this.routeCoreLayer.setGeometries(cores.filter((item) => !item.selected).map((item) => item.geometry));
+    this.selectedRouteCoreLayer.setGeometries(cores.filter((item) => item.selected).map((item) => item.geometry));
+    this.updateRouteStrokeWidths();
+  }
+
+  private updateRouteStrokeWidths() {
+    const dimmed = this.roadLabelLegs.some((leg) => leg.path.length > 1 && leg.selected);
+    const signature = JSON.stringify([getPlannedRouteStrokeWidths(this.map.getZoom()), dimmed]);
+    if (signature === this.routeStrokeSignature) return;
+    this.routeStrokeSignature = signature;
+    // 缩放只更新线宽，保留现有颜色分段和全部坐标。
+    const styles = this.createRouteStyles(false, true);
     this.selectedRouteOutlineLayer.setStyles?.(styles.outline);
-    this.selectedRouteLayer.setStyles?.(styles.boundary);
+    this.selectedRouteStatusLayer.setStyles?.(styles.status);
     this.selectedRouteCoreLayer.setStyles?.(styles.core);
-    const ordinaryStyles = this.createRouteStyles(selectedIds.size > 0);
+    const ordinaryStyles = this.createRouteStyles(dimmed);
     this.routeOutlineLayer.setStyles?.(ordinaryStyles.outline);
-    this.routeLayer.setStyles?.(ordinaryStyles.boundary);
+    this.routeStatusLayer.setStyles?.(ordinaryStyles.status);
     this.routeCoreLayer.setStyles?.(ordinaryStyles.core);
   }
 
-  private createRouteStyles(dimmed = false) {
+  private createRouteStyles(dimmed = false, selected = false) {
     const dim = (value: string) => dimmed ? `rgba(${parseInt(value.slice(1, 3), 16)},${parseInt(value.slice(3, 5), 16)},${parseInt(value.slice(5, 7), 16)},0.3)` : value;
     const tmap = this.tmap;
     const strokeWidths = getPlannedRouteStrokeWidths(this.map.getZoom());
+    const core: Record<string, unknown> = {};
+    for (const color of [...routeGradientColors, mapOverlayColors.routeCore, mapOverlayColors.returnRouteCore]) {
+      core[`color-${color.slice(1)}`] = new tmap.PolylineStyle({
+        color: dim(color),
+        width: selected ? strokeWidths.selected.core : strokeWidths.normal.core,
+        lineCap: "round",
+        showArrow: false,
+      });
+    }
     return {
       outline: {
         outline: new tmap.PolylineStyle({
           color: dim(mapOverlayColors.surface),
           width: strokeWidths.normal.outline,
+          lineCap: "round",
           borderWidth: 0,
         }),
         outlineSelected: new tmap.PolylineStyle({
           color: mapOverlayColors.surface,
           width: strokeWidths.selected.outline,
+          lineCap: "round",
           borderWidth: 0,
         }),
         outlineStatus: new tmap.PolylineStyle({
@@ -760,27 +769,7 @@ class TencentMapCanvasImpl implements WebMapCanvas {
           borderWidth: 0,
         }),
       },
-      boundary: {
-        normal: new tmap.PolylineStyle({
-          color: dim(mapOverlayColors.routeBoundary),
-          width: strokeWidths.normal.boundary,
-          lineCap: "round",
-        }),
-        selected: new tmap.PolylineStyle({
-          color: mapOverlayColors.routeBoundary,
-          width: strokeWidths.selected.boundary,
-          lineCap: "round",
-        }),
-        return: new tmap.PolylineStyle({
-          color: dim(mapOverlayColors.returnRouteCore),
-          width: strokeWidths.normal.boundary,
-          lineCap: "round",
-        }),
-        returnSelected: new tmap.PolylineStyle({
-          color: mapOverlayColors.returnRouteCore,
-          width: strokeWidths.selected.boundary,
-          lineCap: "round",
-        }),
+      status: {
         stale: new tmap.PolylineStyle({
           color: mapOverlayColors.staleRoute,
           width: strokeWidths.stale.route,
@@ -792,44 +781,8 @@ class TencentMapCanvasImpl implements WebMapCanvas {
           dashArray: [5, 5],
         }),
       },
-      core: {
-        normal: new tmap.PolylineStyle({
-          color: dim(mapOverlayColors.routeCore),
-          width: strokeWidths.normal.core,
-          lineCap: "round",
-          showArrow: false,
-          arrowOptions: { width: 6, height: 8, space: 80, animSpeed: 0 },
-        }),
-        selected: new tmap.PolylineStyle({
-          color: mapOverlayColors.routeCore,
-          width: strokeWidths.selected.core,
-          lineCap: "round",
-          showArrow: false,
-          arrowOptions: { width: 6, height: 8, space: 80, animSpeed: 0 },
-        }),
-        return: new tmap.PolylineStyle({
-          color: dim(mapOverlayColors.returnRouteCore),
-          width: strokeWidths.normal.core,
-          lineCap: "round",
-          showArrow: false,
-          arrowOptions: { width: 6, height: 8, space: 80, animSpeed: 0 },
-        }),
-        returnSelected: new tmap.PolylineStyle({
-          color: mapOverlayColors.returnRouteCore,
-          width: strokeWidths.selected.core,
-          lineCap: "round",
-          showArrow: false,
-          arrowOptions: { width: 6, height: 8, space: 80, animSpeed: 0 },
-        }),
-      },
+      core,
     };
-  }
-
-  private updateRouteStrokeWidths() {
-    const signature = JSON.stringify(getPlannedRouteStrokeWidths(this.map.getZoom()));
-    if (signature === this.routeStrokeSignature) return;
-    this.routeStrokeSignature = signature;
-    this.setRouteLegs(this.roadLabelLegs);
   }
 
   private updateRoadLabels() {
@@ -1031,8 +984,8 @@ class TencentMapCanvasImpl implements WebMapCanvas {
     this.featuredControlPointLayer.off?.("click", this.featuredControlPointClickHandler);
     this.featuredMarkerLayer.off?.("click", this.featuredMarkerClickHandler);
     this.chargingStationLayer.off?.("click", this.chargingStationClickHandler);
-    this.routeLayer.off?.("click", this.routeClickHandler);
-    this.selectedRouteLayer.off?.("click", this.routeClickHandler);
+    this.routeOutlineLayer.off?.("click", this.routeClickHandler);
+    this.selectedRouteOutlineLayer.off?.("click", this.routeClickHandler);
     this.routeLegInsertionHandleLayer.off?.(
       "mousedown",
       this.routeLegInsertionDragStartHandler,
@@ -1071,9 +1024,9 @@ class TencentMapCanvasImpl implements WebMapCanvas {
     this.userLocationLayer.setMap?.(null);
     this.routeOutlineLayer.setMap?.(null);
     this.routeCoreLayer.setMap?.(null);
-    this.routeLayer.setMap?.(null);
+    this.routeStatusLayer.setMap?.(null);
     this.selectedRouteOutlineLayer.setMap?.(null);
-    this.selectedRouteLayer.setMap?.(null);
+    this.selectedRouteStatusLayer.setMap?.(null);
     this.selectedRouteCoreLayer.setMap?.(null);
     this.routeLegInsertionOutlineLayer.setMap?.(null);
     this.routeLegInsertionGuideLayer.setMap?.(null);

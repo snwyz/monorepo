@@ -28,9 +28,9 @@ export function RoutePlanClearConfirmation({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>确认要清除全部规划路线吗？</AlertDialogTitle>
+          <AlertDialogTitle>清除本机草稿？</AlertDialogTitle>
           <AlertDialogDescription>
-            当前浏览器中的 {routeCount} 条暂存路线将被全部移除，清除后无法恢复。
+            当前浏览器中的 {routeCount} 条本机草稿将被移除，包括同步前保留的原稿。账号路线不受影响。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

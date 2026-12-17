@@ -6,6 +6,7 @@ import type {
   WebMapAdapter,
   WebMapCanvas,
   WebMapChargingStation,
+  WebMapControlPoint,
   WebMapFeaturedRoad,
   WebMapFeaturedRouteControlPoint,
   WebMapFeaturedRouteMarker,
@@ -83,6 +84,20 @@ function getCoordinateDistanceMeters(from: MapCoordinate, to: MapCoordinate) {
     + Math.cos(fromLatitude) * Math.cos(toLatitude)
     * Math.sin(longitudeDelta / 2) ** 2;
   return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(haversine)));
+}
+
+function getMapControlPoints(points: ControlPoint[], selectedId: string | null): WebMapControlPoint[] {
+  if (!points.length) return [];
+  // 标签朝路线范围内侧展开，避免最东侧的地点名称伸入工作面板。
+  const longitudes = points.map((point) => point.longitude);
+  const center = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+  return points.map((point, index) => ({
+    ...point,
+    order: index + 1,
+    role: index === 0 ? "start" : index === points.length - 1 ? "end" : "waypoint",
+    labelSide: point.longitude > center ? "left" : "right",
+    selected: point.id === selectedId,
+  }));
 }
 
 function getRouteCoordinates(route: DrivingRoute) {
@@ -351,11 +366,7 @@ export function RouteMap({
         });
       }
       nextCanvas.setControlPoints(
-        controlPointsRef.current.map((point, index) => ({
-          ...point,
-          order: index + 1,
-          selected: point.id === selectedControlPointIdRef.current,
-        })),
+        getMapControlPoints(controlPointsRef.current, selectedControlPointIdRef.current),
       );
       nextCanvas.setFeaturedRoads(featuredRoadsRef.current);
       nextCanvas.setFeaturedRouteControlPoints(featuredControlPointsRef.current);
@@ -435,11 +446,7 @@ export function RouteMap({
 
   useEffect(() => {
     canvasRef.current?.setControlPoints(
-      controlPoints.map((point, index) => ({
-        ...point,
-        order: index + 1,
-        selected: point.id === selectedControlPointId,
-      })),
+      getMapControlPoints(controlPoints, selectedControlPointId),
     );
   }, [controlPoints, selectedControlPointId]);
 

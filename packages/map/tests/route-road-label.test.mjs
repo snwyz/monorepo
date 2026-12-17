@@ -81,14 +81,14 @@ test("长道路重复显示固定字号路名，屏幕外中点不影响可见�
   assert.ok(labels.every((label) => label.angle === 0 && label.visual.height === 16));
   const reverse = { ...route, id: "return", isReturn: true, roadSections: [{ name: "107省道", path: [...route.path].reverse() }] };
   assert.equal(selectRoadLabels([route, reverse], [], screenViewport).length, labels.length);
-  assert.equal(selectRoadLabels([route], [], { ...screenViewport, zoom: 10.99 }).length, 0);
-  for (const zoom of [11, 12, 13, 14]) {
+  assert.equal(selectRoadLabels([route], [], { ...screenViewport, zoom: 14.99 }).length, 0);
+  for (const zoom of [15, 16, 17]) {
     const zoomLabels = selectRoadLabels([route], [], { ...screenViewport, zoom });
     assert.ok(zoomLabels.length > 0);
     assert.ok(zoomLabels.every((label) => label.visual.height === 16));
     const source = decodeURIComponent(zoomLabels[0].visual.source);
     assert.ok(source.includes('font-size="12"'));
-    assert.equal(source.includes('<rect'), zoom >= 14);
+    assert.equal(source.includes('<rect'), false);
   }
 });
 
@@ -117,7 +117,7 @@ test("文字不跨急弯，控制点和相交道路保留避让空间", () => {
   assert.equal(labels[0].name, "交叉路");
 });
 
-test("平移保留重复标注相位，宽内芯背景跟随去返程，窄内芯保留透明底与细描边", () => {
+test("平移保留重复标注相位，去程保留渐变，仅宽返程加蓝色背景", () => {
   const route = screenLeg([[-2000, 300], [2000, 300]]);
   const first = selectRoadLabels([route], [], screenViewport);
   const moved = selectRoadLabels([route], [], { ...screenViewport, project: (coordinate) => {
@@ -128,7 +128,7 @@ test("平移保留重复标注相位，宽内芯背景跟随去返程，窄内�
   assert.ok(common.length >= 2);
   const outboundSource = decodeURIComponent(createRoadLabelVisual("107省道").source);
   const returnSource = decodeURIComponent(createRoadLabelVisual("107省道", true).source);
-  assert.ok(outboundSource.includes('#008d95'));
+  assert.equal(outboundSource.includes('<rect'), false);
   assert.ok(returnSource.includes('#1297ff'));
   assert.equal(outboundSource.includes('<path'), false);
   for (const isReturn of [false, true]) {
@@ -139,7 +139,7 @@ test("平移保留重复标注相位，宽内芯背景跟随去返程，窄内�
       assert.ok(narrow.includes('stroke-width="1.5"'));
     }
     const wide = decodeURIComponent(createRoadLabelVisual("107省道", isReturn, 16).source);
-    assert.ok(wide.includes('<rect'));
+    assert.equal(wide.includes('<rect'), isReturn);
   }
 });
 
@@ -172,4 +172,72 @@ test("腾讯连续索引的同名步骤不共享端点也合并，保留连接�
   assert.equal(sections[0].path.length, 2);
   assert.equal(mergeRoadSections([{ ...sections[0] }, { ...sections[1], connectsToPrevious: false }]).length, 2);
   assert.equal(mergeRoadSections([sections[0], { name: "", path }, sections[1]]).length, 2);
+});
+
+test("起终点保留名称，途经点选中展开，编号和锚点保持不变", () => {
+  const { createControlPointLabelVisual } = load(
+    fileURLToPath(new URL("../src/control-point-label.ts", import.meta.url)),
+  );
+  const point = { order: 2, role: "waypoint", name: "吉龙路<293>" };
+  const compact = createControlPointLabelVisual(point);
+  const expanded = createControlPointLabelVisual({ ...point, selected: true });
+  const svg = (visual) => decodeURIComponent(visual.source);
+  assert.equal(compact.width, 44);
+  assert.ok(svg(compact).includes('r="11"'));
+  assert.ok(svg(compact).includes('stroke-width="1.4"'));
+  assert.match(svg(compact), />2<\/text>/);
+  assert.ok(!svg(compact).includes("吉龙路"));
+  assert.match(svg(expanded), /吉龙路&lt;293&gt;/);
+  assert.deepEqual(compact.anchor, expanded.anchor);
+  assert.ok(expanded.width > compact.width);
+  const left = createControlPointLabelVisual({ ...point, selected: true, labelSide: "left" });
+  assert.equal(left.width - left.anchor.x, compact.anchor.x);
+  assert.ok(svg(left).includes(`cx="${left.anchor.x}"`));
+  for (const [role, badge] of [["start", "起"], ["end", "终"], [undefined, "2"]]) {
+    const marker = svg(createControlPointLabelVisual({ ...point, role }));
+    assert.ok(marker.includes(`>${badge}</text>`));
+    assert.ok(marker.includes("吉龙路"));
+  }
+});
+
+const { createRouteStrokes } = load(fileURLToPath(new URL("../src/route-gradient.ts", import.meta.url)));
+
+test("折线着色保留所有转角和原始点，分段接缝连续，重复坐标不产生无效数字", () => {
+  const points = [[0, 0], [0, 1], [0, 1], [1, 1], [1, 0]].map(([longitude, latitude]) =>
+    Object.freeze({ longitude, latitude }));
+  const leg = { id: "turns", path: Object.freeze(points) };
+  const parts = createRouteStrokes([leg]);
+  const joined = [parts[0].path[0]];
+  for (const part of parts) {
+    assert.equal(part.leg, leg);
+    assert.equal(part.path[0], joined[joined.length - 1]);
+    joined.push(...part.path.slice(1));
+  }
+  assert.deepEqual(joined.filter((item) => points.includes(item)), points);
+  for (const { longitude: x, latitude: y } of joined) {
+    assert.ok(x >= 0 && x <= 1 && y >= 0 && y <= 1);
+    assert.ok(x === 0 || x === 1 || y === 1);
+  }
+});
+
+test("渐变跨路段连续，着色数量有界，不连接不同路段的缺口", () => {
+  const a = { id: "a", path: [point(110), point(110.101)] };
+  const b = { id: "b", path: Array.from({ length: 5000 }, (_, i) => point(111 + i / 10000)) };
+  const parts = createRouteStrokes([a, b]);
+  const firstB = parts.findIndex((part) => part.leg === b);
+  assert.ok(firstB > 0);
+  assert.equal(parts[firstB - 1].color, parts[firstB].color);
+  assert.equal(parts[firstB].path[0], b.path[0]);
+  assert.ok(parts.length <= 2 + 71);
+  const dimmed = createRouteStrokes([{ ...a, selected: true }, b]).filter((part) => part.leg === b);
+  assert.equal(dimmed.length, 1);
+  assert.equal(dimmed[0].path, b.path);
+});
+
+test("返程与零长度路线不拆分，旧结果和错误路段不进入渐变", () => {
+  const same = { id: "zero", path: [point(110), point(110)] };
+  const parts = createRouteStrokes([same, { ...same, isReturn: true }, { ...same, failed: true }, { ...same, stale: true }]);
+  assert.equal(parts.length, 2);
+  assert.equal(parts[0].path, same.path);
+  assert.equal(parts[1].color, "#1297ff");
 });

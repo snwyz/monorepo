@@ -34,6 +34,7 @@ export interface RoutePlanSummary {
   id: string;
   name: string;
   controlPointCount: number;
+  countUnknown?: boolean;
   startPointName?: string;
   lastControlPointName?: string;
   updatedAt: string;

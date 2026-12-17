@@ -8,11 +8,12 @@ const password = "test-only-long-password";
 const account = { id: "synthetic-user", displayName: "旅行者" };
 
 // 仅在测试浏览器中接管网络，不加载外部地图、邮件或 Google。
-async function openLogin(page: Page) {
+async function openLogin(page: Page, googleClientId: string | null = null) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/*", route => {
     const request = route.request();
     const url = new URL(request.url());
+    if (googleClientId && url.href === "https://accounts.google.com/gsi/client") return route.fallback();
     if (url.origin !== "http://localhost:3000") return route.abort();
     if (!url.pathname.startsWith("/api/")) return route.continue();
     if (!url.pathname.startsWith("/api/auth/")) return route.fulfill({ status: 503, json: {} });
@@ -20,7 +21,7 @@ async function openLogin(page: Page) {
     const json = (value: object, status = 200) => route.fulfill({ status, json: value });
     switch (path) {
       case "session": return json({ account: null });
-      case "context": return json({ csrf: "csrf", nonce: "nonce", emailEnabled: true, googleClientId: null });
+      case "context": return json({ csrf: "csrf", nonce: "nonce", emailEnabled: true, googleClientId });
       case "email/code": return json({ challengeId: "test", expiresAt: Date.now() + 300000, resendAt: Date.now() + 60000, deliveryStatus: "sent" });
       case "password/login": return json({ error: "password-required", message: "请验证邮箱并确认密码。" }, 400);
       case "password/verify-reset": return json({ ticket: "reset" });
@@ -52,16 +53,91 @@ async function checkWidth(page: Page) {
   expect(metrics.bottom).toBeLessThanOrEqual(1);
 }
 
+test("登录面板底部仅保留居中的 Google 图标，加载不移动表单", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("https://accounts.google.com/gsi/client", async route => {
+    await pending;
+    await route.fulfill({ contentType: "application/javascript", body: `
+      window.google = { accounts: { id: {
+        initialize() {}, prompt() {}, cancel() {},
+        renderButton(host, options) {
+          const button = document.createElement("div");
+          button.setAttribute("role", "button");
+          button.ariaLabel = "使用 Google 登录";
+          button.style.cssText = "display:flex;align-items:center;border:1px solid;border-radius:50%";
+          button.style.width = options.type === "icon" ? "40px" : "300px";
+          button.style.height = "40px";
+          // 官方按钮通过图标容器的内边距留白，需覆盖页面全局样式对它的影响。
+          const logo = document.createElement("div");
+          logo.style.cssText = "width:18px;height:18px;padding:10px";
+          logo.append(document.createElementNS("http://www.w3.org/2000/svg", "svg"));
+          button.append(logo);
+          host.append(button);
+        }
+      } } };
+    ` });
+  });
+  const panel = await openLogin(page, "test-client");
+  const submit = panel.getByRole("button", { name: "登录", exact: true });
+  await expect(panel.getByText("继续你的旅程")).toHaveCount(0);
+  await expect(panel.getByText("首次登录将自动创建账户")).toHaveCount(0);
+  await expect(panel.getByText("正在准备 Google 登录…")).toBeVisible();
+  const before = await submit.boundingBox();
+  const panelBefore = await panel.boundingBox();
+  release();
+  const icon = panel.getByRole("button", { name: "使用 Google 登录" });
+  await expect(icon).toBeVisible();
+  expect(await submit.boundingBox()).toEqual(before);
+  expect(await panel.boundingBox()).toEqual(panelBefore);
+  await expect(panel.getByText("Google", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("登录与隐私说明")).toHaveCount(0);
+  const elements = [submit, panel.getByText("其他登录方式"), icon];
+  const boxes = await Promise.all(elements.map(element => element.evaluate(node => node.getBoundingClientRect().toJSON())));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+  const [primary, divider, circle] = boxes;
+  expect(divider.top - primary.bottom).toBeCloseTo(16, 0);
+  expect(circle.width).toBe(40);
+  expect(circle.left + circle.width / 2).toBeCloseTo(primary.left + primary.width / 2, 0);
+  const logo = await icon.locator("svg").evaluate(node => node.getBoundingClientRect().toJSON());
+  expect(logo.width).toBe(18);
+  expect(logo.height).toBe(18);
+  expect(logo.left + logo.width / 2).toBeCloseTo(circle.left + circle.width / 2, 0);
+  expect(logo.top + logo.height / 2).toBeCloseTo(circle.top + circle.height / 2, 0);
+  await checkWidth(page);
+});
+
+test("切换密码登录时按邮箱有效性聚焦，编辑邮箱时保持焦点", async ({ page }) => {
+  const panel = await openLogin(page);
+  const address = panel.getByLabel("邮箱", { exact: true });
+  const passwordMode = panel.getByRole("radio", { name: "密码登录" });
+  const codeMode = panel.getByRole("radio", { name: "验证码登录" });
+  for (const value of ["", "lin@example"]) {
+    await address.fill(value);
+    await passwordMode.check();
+    await expect(address).toBeFocused();
+    await expect(address).toHaveValue(value);
+    await address.fill(email);
+    await expect(address).toBeFocused();
+    await codeMode.check();
+  }
+  await passwordMode.check();
+  await expect(panel.getByLabel("密码", { exact: true })).toBeFocused();
+});
+
 test("默认验证码、切换密码、注册确认与登录后关闭", async ({ page }) => {
   const panel = await openLogin(page);
+  await expect(panel.getByText("Google 登录暂未启用")).toBeVisible();
   await checkWidth(page);
   const before = await panel.getByLabel("邮箱", { exact: true }).boundingBox();
   await panel.getByRole("radio", { name: "密码登录" }).check();
+  await expect(panel.getByText("首次注册需验证邮箱")).toBeVisible();
   await expect(panel.getByLabel("邮箱", { exact: true })).toHaveValue(email);
   expect(await panel.getByLabel("邮箱", { exact: true }).boundingBox()).toEqual(before);
   await panel.getByLabel("密码", { exact: true }).fill(password);
-  await panel.getByRole("button", { name: "登录 / 注册" }).click();
+  await panel.getByRole("button", { name: "登录", exact: true }).click();
   await expect(panel.getByText("创建账户")).toBeVisible();
+  await expect(panel.getByText("其他登录方式")).toHaveCount(0);
   await checkWidth(page);
   await panel.getByText("获取验证码").click();
   await panel.getByLabel("邮箱验证码").fill("123456");
@@ -99,14 +175,14 @@ test("窄屏和短视口可滚动，验证码面板无横向溢出", async ({ pa
   await panel.getByLabel("邮箱验证码").fill("386241");
   await page.setViewportSize({ width: 320, height: 340 });
   await checkWidth(page);
-  await panel.getByRole("button", { name: "登录 / 注册" }).click();
+  await panel.getByRole("button", { name: "登录", exact: true }).click();
   await expect(panel).toHaveCount(0);
 });
 
 test("邮箱联想支持触屏、键盘、短视口与找回密码", async ({ page, isMobile }) => {
   const panel = await openLogin(page);
   const emailInput = panel.getByRole("combobox", { name: "邮箱" });
-  const submit = panel.getByRole("button", { name: "登录 / 注册" });
+  const submit = panel.getByRole("button", { name: "登录", exact: true });
   const before = await submit.boundingBox();
   await emailInput.fill("absc");
   const list = panel.getByRole("listbox", { name: "邮箱建议" });

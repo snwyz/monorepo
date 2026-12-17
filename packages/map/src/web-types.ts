@@ -72,6 +72,9 @@ export interface WebMapControlPoint extends MapCoordinate {
   id: string;
   name: string;
   order: number;
+  /** 规划页指定角色，导入核对等场景仍使用完整编号标签。 */
+  role?: "start" | "waypoint" | "end";
+  labelSide?: "left" | "right";
   selected?: boolean;
 }
 

@@ -8,14 +8,15 @@ import "./workspace-task-sheet.css";
 interface WorkspaceTaskSheetProps {
   children: ReactNode;
   pageKey: string;
-  title: string;
+  title: ReactNode;
+  headerAction?: ReactNode;
   searchOpen: boolean;
   onBack?: () => void;
   onOcclusionChange: (height: number) => void;
 }
 
 /** 业务自行提供页面；容器只管理高度、滚动和手势，不判断路线领域状态。 */
-export function WorkspaceTaskSheet({ children, pageKey, title, searchOpen, onBack, onOcclusionChange }: WorkspaceTaskSheetProps) {
+export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, searchOpen, onBack, onOcclusionChange }: WorkspaceTaskSheetProps) {
   const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [detent, setDetent] = useState<WorkspaceSheetDetent>("medium");
@@ -201,6 +202,7 @@ export function WorkspaceTaskSheet({ children, pageKey, title, searchOpen, onBac
         }}><span /></button>
       {title && !searchOpen ? <header className="workspace-task-sheet__navigation">
         <h1>{title}</h1>
+        {headerAction}
         {onBack ? <button type="button" aria-label="返回上一级" onClick={onBack}><CloseIcon /></button> : null}
       </header> : null}
       <div ref={bodyRef} id="workspace-task-content" className="workspace-task-sheet__body" onScroll={(event) => { scrollPositions.current[pageKey] = event.currentTarget.scrollTop; }}>{children}</div>

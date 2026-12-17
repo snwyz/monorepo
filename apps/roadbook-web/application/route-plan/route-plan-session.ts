@@ -44,7 +44,8 @@ export function createRoutePlanSession(repository: RoutePlanRepository, persiste
   };
   const reset = () => state.setState((current) => ({ activePlan: null, history: [], activation: current.activation + 1 }));
   return {
-    state, refreshCatalog, edit,
+    state, refreshCatalog, edit, reset,
+    open: (plan: RoutePlan) => activate(plan, false),
     captureThumbnail(published: PublishedRouteContext | null) {
       const plan = state.getState().activePlan;
       if (!published || !plan || published.route.scope !== "one-way"
@@ -87,12 +88,12 @@ export function createRoutePlanSession(repository: RoutePlanRepository, persiste
       if (current?.id === id) reset();
       refreshCatalog();
     },
-    clear() {
+    clear(keepActive = false) {
       const current = state.getState().activePlan;
-      if (current) persistence.discard(current.id);
+      if (current && !keepActive) persistence.discard(current.id);
       try { repository.clearAll(); }
       catch (error) { if (current) persistence.schedule(current); throw error; }
-      reset();
+      if (!keepActive) reset();
       refreshCatalog();
     },
   };

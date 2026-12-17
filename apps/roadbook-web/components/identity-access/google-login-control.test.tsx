@@ -17,6 +17,8 @@ it("首次网络失败后恢复官方按钮，One Tap 受限时仍可点击", as
   render(panel);
   await act(async () => { await vi.advanceTimersByTimeAsync(600); });
   expect(renderButton).toHaveBeenCalledOnce();
+  expect(renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ type: "icon", shape: "circle" }));
+  expect(screen.queryByText("Google")).not.toBeInTheDocument();
   expect(screen.queryByRole("status")).toBeNull();
 });
 it("关闭后不重新加载脚本", async () => {

@@ -91,8 +91,8 @@ export type RouteRoadLabel = {
 };
 
 const visualCache = new Map<string, RoadLabelVisual>();
-// 从 11 级开始标注；较细路线上的路名不绘制实色背景，避免背景凸出边界。
-const LABEL_MIN_ZOOM = 11;
+// 从 15 级开始标注；较细路线上的路名不绘制实色背景，避免背景凸出边界。
+const LABEL_MIN_ZOOM = 15;
 const LABEL_SPACING = 280;
 const VIEWPORT_MARGIN = 12;
 const overlaps = (a: Box, b: Box) =>
@@ -109,8 +109,8 @@ export function createRoadLabelVisual(
   const characters = Array.from(name);
   const text =
     characters.length > 14 ? `${characters.slice(0, 14).join("")}…` : name;
-  // 固定字号保证远景可读性；只有内芯能容下整个图像时才铺实色底层。
-  const showBackground = routeCoreWidth >= 16;
+  // 去程始终透明，避免在渐变上覆盖单色块。
+  const showBackground = isReturn && routeCoreWidth >= 16;
   const key = `${isReturn}:${showBackground}:${text}`;
   const cached = visualCache.get(key);
   if (cached) return cached;
@@ -125,14 +125,10 @@ export function createRoadLabelVisual(
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&apos;");
-  const color = isReturn
-    ? mapOverlayColors.returnRouteCore
-    : mapOverlayColors.routeCore;
-  // 去程路名描边复用路线边界色，避免调整主色后遗留旧绿色描边。
-  const halo = isReturn ? "#0060b5" : mapOverlayColors.routeBoundary;
+  const halo = isReturn ? "#0060b5" : mapOverlayColors.routeDetail;
   // 窄内芯使用透明底和深色细描边，不以加宽路线或矩形色块承载路名。
   const background = showBackground
-    ? `<rect width="${width}" height="16" fill="${color}"/>`
+    ? `<rect width="${width}" height="16" fill="${mapOverlayColors.returnRouteCore}"/>`
     : "";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="16">${background}<text x="${width / 2}" y="12" text-anchor="middle" textLength="${textWidth}" lengthAdjust="spacingAndGlyphs" font-family="Arial,'PingFang SC','Microsoft YaHei',sans-serif" font-size="12" font-weight="600" fill="#fff" stroke="${halo}" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke fill">${escaped}</text></svg>`;
   const visual = {

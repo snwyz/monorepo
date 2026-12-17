@@ -12,6 +12,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 describe("真实登录面板交互", () => {
+  it("从云端操作进入时，切换登录方式保留上传提示", async () => {
+    const notice = "登录后将上传当前路线";
+    render(<AccountLoginDialog notice={notice} onClose={vi.fn()} onAuthenticated={vi.fn()} />);
+    await waitFor(() => expect(authBrowserClient.context).toHaveBeenCalled());
+    expect(screen.getByText(notice)).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "密码登录" }));
+    expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.queryByText("继续你的旅程")).not.toBeInTheDocument();
+  });
   it("邮箱验证成功只回传账号，不显示成功页或提示", async () => {
     const account = { id: "user", displayName: "旅行者" };
     vi.spyOn(authBrowserClient, "verify").mockResolvedValue({ account });
@@ -22,7 +31,7 @@ describe("真实登录面板交互", () => {
     await screen.findByText("验证码已发送，请查收邮件。");
     const code = await screen.findByLabelText("邮箱验证码");
     fireEvent.change(code, { target: { value: "123456" } });
-    fireEvent.click(screen.getByRole("button", { name: "登录 / 注册" }));
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
     await waitFor(() => expect(complete).toHaveBeenCalledWith(account));
     expect(screen.queryByText("登录成功")).not.toBeInTheDocument();
     expect(authBrowserClient.verify).toHaveBeenCalledWith("challenge", "123456", "csrf", expect.any(AbortSignal));
@@ -35,7 +44,7 @@ describe("真实登录面板交互", () => {
     fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
     await screen.findByText("验证码已发送，请查收邮件。");
     fireEvent.change(await screen.findByLabelText("邮箱验证码"), { target: { value: "123456" } });
-    fireEvent.click(screen.getByRole("button", { name: "登录 / 注册" }));
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("验证码不正确");
     expect(complete).not.toHaveBeenCalled();
   });
@@ -68,21 +77,29 @@ describe("密码与找回流程", () => {
   const account = { id: "user-id", displayName: "旅行者" };
   const input = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-  async function open() {
+  async function open(address = email) {
     const complete = vi.fn();
     render(<AccountLoginDialog onClose={vi.fn()} onAuthenticated={complete} />);
     await waitFor(() => expect(authBrowserClient.context).toHaveBeenCalled());
     expect(screen.getByRole("radio", { name: "验证码登录" })).toBeChecked();
-    input("邮箱", email);
+    input("邮箱", address);
     fireEvent.click(screen.getByRole("radio", { name: "密码登录" }));
-    expect(screen.getByLabelText("邮箱")).toHaveValue(email);
+    expect(screen.getByLabelText("邮箱")).toHaveValue(address);
     return complete;
   }
+  it.each([
+    ["", "邮箱"],
+    ["test@example", "邮箱"],
+    [email, "密码"],
+  ])("邮箱为「%s」时切换到密码登录，聚焦%s", async (address, target) => {
+    await open(address);
+    expect(screen.getByLabelText(target)).toHaveFocus();
+  });
   it("已有密码直接登录，不发信", async () => {
     vi.spyOn(authBrowserClient, "loginPassword").mockResolvedValue({ account });
     const complete = await open();
     input("密码", password);
-    click("登录 / 注册");
+    click("登录");
     await waitFor(() => expect(complete).toHaveBeenCalledWith(account));
     expect(authBrowserClient.send).not.toHaveBeenCalled();
   });
@@ -91,7 +108,7 @@ describe("密码与找回流程", () => {
     vi.spyOn(authBrowserClient, "register").mockResolvedValue({ account });
     const complete = await open();
     input("密码", password);
-    click("登录 / 注册");
+    click("登录");
     await screen.findByText("创建账户");
     expect(screen.getByLabelText("密码")).toHaveValue(password);
     click("获取验证码");

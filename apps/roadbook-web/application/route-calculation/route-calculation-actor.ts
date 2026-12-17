@@ -7,6 +7,7 @@ import { appendReturnLeg } from "@/domain/route-planning/route-travel-scope";
 export interface RouteCalculationInput {
   plan: RoutePlan | null;
   activation: number;
+  restoreReturn?: boolean;
   provider: WebMapProvider;
   adapter: WebMapAdapter | null;
   connection: "loading" | "ready" | "unavailable";
@@ -73,7 +74,9 @@ const machine = setup({
         roundTrip: null,
         error: null,
         returnError: null,
-        wantsReturn: samePlan && sameGeometry && context.input.provider === event.input.provider && context.wantsReturn,
+        wantsReturn: samePlan
+          ? sameGeometry && context.input.provider === event.input.provider && context.wantsReturn
+          : Boolean(event.input.restoreReturn),
         staleRoute: samePlan ? (context.wantsReturn ? context.roundTrip : context.oneWay) ?? context.staleRoute : null,
       };
     }),

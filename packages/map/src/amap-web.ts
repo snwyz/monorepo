@@ -23,7 +23,12 @@ import type {
 } from "./web-types";
 import { AmapWebError } from "./web-types";
 import { bindAmapMarkerCompositing } from "./amap-marker-compositing";
-import { RouteLegCache, sharedLegExpiry, type RouteCacheScope } from "./route-leg-cache";
+import {
+  RouteLegCache,
+  sharedLegExpiry,
+  type RouteCacheScope,
+} from "./route-leg-cache";
+import { createRouteStrokes } from "./route-gradient";
 import { createControlPointLabelVisual } from "./control-point-label";
 import { createChargingStationMarkerVisual } from "./charging-station-marker";
 import {
@@ -219,8 +224,12 @@ async function requestAmapProxy<T extends AmapServiceResponse>(
   onExpiry?: (expiresAt: number) => void,
 ) {
   const startedAt = Date.now();
-  const response = await fetch(url, { cache: "no-store", signal,
-    ...(shareToken ? { headers: { "X-Route-Share": shareToken }, redirect: "error" as const } : {}),
+  const response = await fetch(url, {
+    cache: "no-store",
+    signal,
+    ...(shareToken
+      ? { headers: { "X-Route-Share": shareToken }, redirect: "error" as const }
+      : {}),
   });
   if (shareToken) onExpiry?.(sharedLegExpiry(response, startedAt));
   const payload = (await response.json()) as T;
@@ -305,9 +314,10 @@ class AmapCanvasImpl implements WebMapCanvas {
     this.updateRoadLabels();
   };
   private routeStrokeSignature = "";
-  private routeOutlineOverlays: AmapOverlay[] = [];
-  private routeCoreOverlays: InteractiveOverlay[] = [];
-  private routeOverlays: InteractiveOverlay[] = [];
+  private routeOutlineOverlays: InteractiveOverlay[] = [];
+  private routeCoreOverlays: (InteractiveOverlay & { selected: boolean })[] =
+    [];
+  private routeStatusOverlays: InteractiveOverlay[] = [];
   private routeLegInsertionOutline: AmapOverlay | null = null;
   private routeLegInsertionGuide: AmapOverlay | null = null;
   private routeLegInsertionHandle: AmapOverlay | null = null;
@@ -546,7 +556,7 @@ class AmapCanvasImpl implements WebMapCanvas {
         });
         const line = new this.amap.Polyline({
           path: path.map(toPosition),
-          strokeColor: mapOverlayColors.routeBoundary,
+          strokeColor: mapOverlayColors.routeDetail,
           strokeWeight: 5,
           zIndex: 136,
           clickable: false,
@@ -582,11 +592,12 @@ class AmapCanvasImpl implements WebMapCanvas {
   setRouteLegs(routeLegs: WebMapRouteLeg[]) {
     this.roadLabelLegs = routeLegs;
     this.updateRoadLabels();
-    this.clearOverlays(this.routeOutlineOverlays);
+    this.clearInteractiveOverlays(this.routeOutlineOverlays);
     this.clearInteractiveOverlays(this.routeCoreOverlays);
-    this.clearInteractiveOverlays(this.routeOverlays);
+    this.clearInteractiveOverlays(this.routeStatusOverlays);
     const validLegs = routeLegs.filter((leg) => leg.path.length > 1);
     const strokeWidths = getPlannedRouteStrokeWidths(this.map.getZoom());
+    this.routeStrokeSignature = JSON.stringify(strokeWidths);
     const hasSelection = validLegs.some((leg) => leg.selected);
     this.routeOutlineOverlays = validLegs.map((leg) => {
       const statusWidth = leg.failed
@@ -605,62 +616,59 @@ class AmapCanvasImpl implements WebMapCanvas {
         lineJoin: "round",
         lineCap: "round",
         zIndex: leg.selected ? 70 : 40,
+        bubble: false,
       });
+      // 白边也承接选段，细线总览仍有至少 12px 的有效路线点击宽度。
+      const handler = () => this.onRouteLegSelect?.(leg.id);
+      outline.on("click", handler);
       this.map.add(outline);
-      return outline;
+      return { overlay: outline, handler };
     });
-    this.routeOverlays = validLegs.map((leg) => {
-      const route = new this.amap.Polyline({
-        path: leg.path.map(toPosition),
-        strokeColor: leg.failed
-          ? mapOverlayColors.failedRoute
-          : leg.stale
-            ? mapOverlayColors.staleRoute
-            : leg.isReturn
-              ? mapOverlayColors.returnRouteCore
-              : mapOverlayColors.routeBoundary,
-        strokeWeight: leg.failed
-          ? strokeWidths.failed.route
-          : leg.stale
-            ? strokeWidths.stale.route
-            : leg.selected
-              ? strokeWidths.selected.boundary
-              : strokeWidths.normal.boundary,
-        strokeStyle: leg.failed || leg.stale ? "dashed" : "solid",
-        strokeDasharray: leg.failed ? [5, 5] : [8, 6],
-        strokeOpacity: hasSelection && !leg.selected ? 0.3 : 1,
-        lineJoin: "round",
-        lineCap: "round",
-        zIndex: leg.selected ? 74 : 60,
-        bubble: false,
+    this.routeStatusOverlays = validLegs
+      .filter((leg) => leg.failed || leg.stale)
+      .map((leg) => {
+        const route = new this.amap.Polyline({
+          path: leg.path.map(toPosition),
+          strokeColor: leg.failed
+            ? mapOverlayColors.failedRoute
+            : mapOverlayColors.staleRoute,
+          strokeWeight: leg.failed
+            ? strokeWidths.failed.route
+            : strokeWidths.stale.route,
+          strokeStyle: "dashed",
+          strokeDasharray: leg.failed ? [5, 5] : [8, 6],
+          strokeOpacity: hasSelection && !leg.selected ? 0.3 : 1,
+          lineJoin: "round",
+          lineCap: "round",
+          zIndex: leg.selected ? 74 : 60,
+          bubble: false,
+        });
+        const handler = () => this.onRouteLegSelect?.(leg.id);
+        route.on("click", handler);
+        this.map.add(route);
+        return { overlay: route, handler };
       });
-      const handler = () => this.onRouteLegSelect?.(leg.id);
-      route.on("click", handler);
-      this.map.add(route);
-      return { overlay: route, handler };
-    });
-    this.routeCoreOverlays = validLegs.flatMap((leg) => {
-      if (leg.failed || leg.stale) return [];
-      const route = new this.amap.Polyline({
-        path: leg.path.map(toPosition),
-        strokeColor: leg.isReturn
-          ? mapOverlayColors.returnRouteCore
-          : mapOverlayColors.routeCore,
-        showDir: false,
-        strokeWeight: leg.selected
-          ? strokeWidths.selected.core
-          : strokeWidths.normal.core,
-        strokeOpacity: hasSelection && !leg.selected ? 0.3 : 1,
-        lineJoin: "round",
-        lineCap: "round",
-        zIndex: leg.selected ? 76 : 65,
-        bubble: false,
-      });
-      const handler = () => this.onRouteLegSelect?.(leg.id);
-      route.on("click", handler);
-      this.map.add(route);
-      return [{ overlay: route, handler }];
-    });
+    this.routeCoreOverlays = createRouteStrokes(validLegs).map(
+      ({ leg, path, color }) => {
+        const route = new this.amap.Polyline({
+          path: path.map(toPosition),
+          strokeColor: color,
+          showDir: false,
+          strokeWeight: leg.selected
+            ? strokeWidths.selected.core
+            : strokeWidths.normal.core,
+          strokeOpacity: hasSelection && !leg.selected ? 0.3 : 1,
+          lineJoin: "round",
+          lineCap: "round",
+          zIndex: leg.selected ? 76 : 65,
+          bubble: false,
+        });
+        const handler = () => this.onRouteLegSelect?.(leg.id);
+        route.on("click", handler);
+        this.map.add(route);
+        return { overlay: route, handler, selected: Boolean(leg.selected) };
+      },
+    );
   }
 
   private updateRouteStrokeWidths() {
@@ -677,22 +685,15 @@ class AmapCanvasImpl implements WebMapCanvas {
           : leg.selected
             ? widths.selected
             : widths.normal;
-      this.routeOutlineOverlays[index]?.setOptions?.({
+      this.routeOutlineOverlays[index]?.overlay.setOptions?.({
         strokeWeight: style.outline,
       });
-      this.routeOverlays[index]?.overlay.setOptions?.({
-        strokeWeight: "boundary" in style ? style.boundary : style.route,
+    });
+    this.routeCoreOverlays.forEach(({ overlay, selected }) => {
+      overlay.setOptions?.({
+        strokeWeight: selected ? widths.selected.core : widths.normal.core,
       });
     });
-    legs
-      .filter((leg) => !leg.failed && !leg.stale)
-      .forEach((leg, index) => {
-        this.routeCoreOverlays[index]?.overlay.setOptions?.({
-          strokeWeight: leg.selected
-            ? widths.selected.core
-            : widths.normal.core,
-        });
-      });
   }
 
   private updateRoadLabels() {
@@ -709,7 +710,8 @@ class AmapCanvasImpl implements WebMapCanvas {
         : undefined,
     });
     const signature = JSON.stringify(
-      labels.map(({ name, coordinate, angle, isReturn }) => ({
+      labels.map(({ name, coordinate, angle, isReturn, visual }) => ({
+        source: visual.source,
         name,
         coordinate,
         angle,
@@ -910,10 +912,10 @@ class AmapCanvasImpl implements WebMapCanvas {
     this.clearOverlays(this.featuredRoadLabelOverlays);
     this.clearInteractiveOverlays(this.featuredControlPointOverlays);
     this.clearInteractiveOverlays(this.featuredMarkerOverlays);
-    this.clearOverlays(this.routeOutlineOverlays);
+    this.clearInteractiveOverlays(this.routeOutlineOverlays);
     this.clearInteractiveOverlays(this.chargingStationOverlays);
     this.clearInteractiveOverlays(this.routeCoreOverlays);
-    this.clearInteractiveOverlays(this.routeOverlays);
+    this.clearInteractiveOverlays(this.routeStatusOverlays);
     this.clearRouteLegInsertion();
     this.userLocationOverlay?.setMap(null);
     this.userLocationOverlay = null;
@@ -1159,7 +1161,9 @@ export class AmapWebAdapter implements WebMapAdapter {
     return this.calculateRoute(controlPoints, strategy, scope, {}, signal);
   }
 
-  clearRouteCache(planId?: string) { this.routeLegCache.clear(planId); }
+  clearRouteCache(planId?: string) {
+    this.routeLegCache.clear(planId);
+  }
 
   async calculateRoute(
     controlPoints: Array<MapCoordinate & { id: string }>,
@@ -1196,7 +1200,14 @@ export class AmapWebAdapter implements WebMapAdapter {
           throw new Error("路线计算已被更新");
         }
         const cache = cacheScope?.cache ?? this.routeLegCache;
-        const cacheKey = cache.key(from, to, strategy, travelMode, "amap", cacheScope?.planId);
+        const cacheKey = cache.key(
+          from,
+          to,
+          strategy,
+          travelMode,
+          "amap",
+          cacheScope?.planId,
+        );
         let expiresAt: number | undefined;
         const cachedLeg = cache.get(cacheKey);
         if (cachedLeg) {
@@ -1219,7 +1230,11 @@ export class AmapWebAdapter implements WebMapAdapter {
               }
             >(
               `/api/amap/route?${params.toString()}`,
-              signal, shareToken, expiry => { expiresAt = expiry; },
+              signal,
+              shareToken,
+              (expiry) => {
+                expiresAt = expiry;
+              },
             ),
           signal,
         );
@@ -1253,7 +1268,12 @@ export class AmapWebAdapter implements WebMapAdapter {
             })),
           ),
         });
-        cache.put(cacheKey, legs[legs.length - 1], cacheScope?.planId, expiresAt);
+        cache.put(
+          cacheKey,
+          legs[legs.length - 1],
+          cacheScope?.planId,
+          expiresAt,
+        );
       }
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {

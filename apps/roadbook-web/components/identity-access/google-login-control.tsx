@@ -25,7 +25,7 @@ export function GoogleLoginControl({ context, onCredential, unavailable = false 
     }).then(identity => {
       if (!identity || disposed) return;
       identity.initialize({ client_id: context.googleClientId!, nonce: context.nonce, auto_select: false, cancel_on_tap_outside: true, use_fedcm_for_prompt: true, callback: result => { if (!disposed) callback.current(result.credential); } });
-      identity.renderButton(host, { theme: "outline", size: "large", shape: "pill", text: "signin_with", locale: "zh_CN", width: Math.floor(Math.min(host.clientWidth || 300, 350)) });
+      identity.renderButton(host, { type: "icon", theme: "outline", size: "large", shape: "circle", text: "signin_with", locale: "zh_CN" });
       setStatus("");
       // One Tap 不可用时，官方按钮仍然提供弹窗登录。
       cancel = () => identity.cancel();
@@ -39,5 +39,9 @@ export function GoogleLoginControl({ context, onCredential, unavailable = false 
       host.replaceChildren();
     };
   }, [context?.googleClientId, context?.nonce]);
-  return <div className={styles.googleControl}><div ref={container} />{(!context?.googleClientId || status) && <p role="status">{unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用" : status}</p>}</div>;
+  const message = unavailable ? "Google 登录暂时不可用" : context && !context.googleClientId ? "Google 登录暂未启用" : status;
+  return <div className={styles.googleControl}>
+    <div ref={container} className={styles.googleButton} />
+    {message && <span role="status">{message}</span>}
+  </div>;
 }

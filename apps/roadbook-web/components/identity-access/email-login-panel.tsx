@@ -2,6 +2,7 @@
 
 import { ChevronLeft, KeyRound, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
 import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from "react";
+import { normalizeEmail } from "@/domain/identity-access/model";
 import type { useEmailLogin } from "@/hooks/use-email-login";
 import { EmailField } from "./email-field";
 import { EmailCodeField, PasswordField } from "./credential-fields";
@@ -12,13 +13,12 @@ interface Props {
   login: Omit<Login, "context" | "googleLogin">;
   googleControl: ReactNode;
   notice?: string;
-  footer: ReactNode;
   onClose: () => void;
 }
 
 const headings = {
-  code: ["登录", "继续你的旅程", "登录 / 注册"],
-  password: ["登录", "继续你的旅程", "登录 / 注册"],
+  code: ["登录", "", "登录"],
+  password: ["登录", "", "登录"],
   register: ["创建账户", "请验证邮箱并确认密码", "注册并登录"],
   recover: ["忘记密码", "我们会向你的邮箱发送验证码", "发送验证码"],
   "verify-reset": ["验证邮箱", "", "下一步"],
@@ -30,7 +30,16 @@ const recoveryScreens = {
   "new-password": { icon: LockKeyhole, step: 3 },
 };
 
-export function EmailLoginPanel({ login, googleControl, footer, onClose, notice: intentNotice }: Props) {
+function passwordLoginFocusField(email: string) {
+  try {
+    normalizeEmail(email);
+    return "password";
+  } catch {
+    return "email";
+  }
+}
+
+export function EmailLoginPanel({ login, googleControl, onClose, notice: intentNotice }: Props) {
   const id = useId();
   const panel = useRef<HTMLElement>(null);
   const drag = useRef<number | null>(null);
@@ -44,7 +53,8 @@ export function EmailLoginPanel({ login, googleControl, footer, onClose, notice:
   const verifying = screen === "verify-reset";
   const resetting = screen === "new-password";
   const busy = pending !== null;
-  const description = verifying ? `${challenge?.deliveryStatus === "sent" ? "验证码已发送至" : "请检查邮箱"} ${email}` : subtitle;
+  const description = entry ? intentNotice : verifying ? `${challenge?.deliveryStatus === "sent" ? "验证码已发送至" : "请检查邮箱"} ${email}` : subtitle;
+  const feedback = error || notice || (screen === "password" ? "首次注册需验证邮箱" : "");
   const previous = verifying ? "recover" : "password";
   const primaryBusy = pending === "submit" || pending === "google" || (pending === "send" && screen === "recover");
   const lastScreen = useRef(screen);
@@ -57,12 +67,15 @@ export function EmailLoginPanel({ login, googleControl, footer, onClose, notice:
     lastChallenge.current = challenge?.challengeId;
     lastScreen.current = screen;
     if (!moved && !sent) return;
-    const name = sent || verifying ? "email-code" : resetting || screen === "password" ? "password" : "email";
+    let name = "email";
+    if (sent || verifying) name = "email-code";
+    else if (resetting) name = "password";
+    else if (screen === "password") name = passwordLoginFocusField(email);
     const field = panel.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`);
     if (moved) panel.current?.scrollTo?.(0, 0);
     field?.focus({ preventScroll: true });
     field?.scrollIntoView?.({ block: "nearest" });
-  }, [busy, challenge, screen, verifying, resetting]);
+  }, [busy, challenge, screen, verifying, resetting, email]);
 
   function endDrag(event: PointerEvent<HTMLDivElement>, cancelled = false) {
     const start = drag.current;
@@ -85,9 +98,8 @@ export function EmailLoginPanel({ login, googleControl, footer, onClose, notice:
       {recovery && <span className={styles.step}>{recovery.step} / 3</span>}
       {Icon && <span className={styles.icon}><Icon aria-hidden /></span>}
       <h2 id={id}>{title}</h2>
-      <p>{entry && intentNotice ? intentNotice : description}</p>
+      {description && <p>{description}</p>}
     </header>
-    {entry && <div className={styles.google} inert={busy}>{googleControl}</div>}
     <form method="post" noValidate onSubmit={event => { event.preventDefault(); submit(); }} aria-busy={busy}>
       <fieldset disabled={busy} className={styles.fields}>
         {entry && <div role="radiogroup" aria-label="邮箱登录方式" className={styles.switcher}>
@@ -106,19 +118,21 @@ export function EmailLoginPanel({ login, googleControl, footer, onClose, notice:
         {(screen === "register" || resetting) && <PasswordField confirm label={resetting ? "确认新密码" : "确认密码"}
           value={confirmation} onChange={value => change("confirmation", value)} />}
       </fieldset>
-      <div className={styles.feedback} role={error ? "alert" : "status"}>{error || notice}</div>
+      <div className={styles.feedback} role={error ? "alert" : "status"}>{feedback}</div>
       <button className={styles.primary} type="submit" disabled={busy || disabled}>
         {primaryBusy && <LoaderCircle className={styles.spinner} aria-hidden />}{primaryBusy ? "处理中…" : canResume ? "继续验证" : action}
       </button>
     </form>
-    <div className={styles.hint}>
-      {entry ? screen === "code" ? "首次验证后自动创建账户" : "首次注册需验证邮箱"
-        : resetting ? "重置成功后请重新登录" :
+    {!entry && <div className={styles.hint}>
+      {resetting ? "重置成功后请重新登录" :
         <><button type="button" disabled={busy} onClick={() => navigate(previous)}>
           <ChevronLeft aria-hidden />{verifying ? "更换邮箱" : "返回登录"}
         </button>
         {screen === "register" && <button type="button" disabled={busy} onClick={() => navigate("recover")}>忘记密码？</button>}</>}
-    </div>
-    {entry && footer}
+    </div>}
+    {entry && <div className={styles.otherMethods} inert={busy}>
+      <div className={styles.divider}>其他登录方式</div>
+      {googleControl}
+    </div>}
   </section>;
 }

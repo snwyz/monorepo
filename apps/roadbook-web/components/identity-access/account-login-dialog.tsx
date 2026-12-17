@@ -37,7 +37,6 @@ export function AccountLoginDialog({ onClose, onAuthenticated, notice }: { notic
   return <dialog ref={dialog} className={styles.dialog} aria-label="登录 Roadbook" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
     <EmailLoginPanel login={login} onClose={onClose} notice={notice}
       googleControl={<GoogleLoginControl context={login.context} onCredential={login.googleLogin} unavailable={!login.context && Boolean(login.error)} />}
-      footer={<details className={styles.privacy}><summary>登录与隐私说明</summary><p>邮箱仅用于身份验证与账号服务，验证码通过阿里云邮件推送发送。Google 登录由 Google 验证身份。本网站使用安全 Cookie 保持登录，本机路线保留在当前浏览器。只有主动选择保存到云端或分享时，才会上传当前路线。</p></details>}
     />
   </dialog>;
 }

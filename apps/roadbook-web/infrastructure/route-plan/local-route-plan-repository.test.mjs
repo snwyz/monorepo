@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 import ts from "typescript";
+import { normalizeRouteLegTravelModes } from "../../domain/route-planning/route-leg-travel-mode.ts";
 const domainModule = { exports: {} };
 vm.runInNewContext(ts.transpileModule(readFileSync(new URL("../../domain/route-planning/model.ts", import.meta.url), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 },
@@ -24,7 +25,7 @@ test("旧快照加载时兼容策略，保留点位及元数据且不直接改�
     const repositoryModule = { exports: {} };
     const context = vm.createContext({
       module: repositoryModule, exports: repositoryModule.exports,
-      require: () => ({ normalizeRoutePlanStrategy }),
+      require: () => ({ normalizeRoutePlanStrategy, normalizeRouteLegTravelModes }),
       window: { localStorage: {
         getItem: (key) => key === "roadbook.route-plan.v1.saved" ? raw : null,
         setItem: () => assert.fail("加载不应直接写入存储"),
@@ -32,6 +33,6 @@ test("旧快照加载时兼容策略，保留点位及元数据且不直接改�
     });
     vm.runInContext(source, context);
     const loaded = new repositoryModule.exports.LocalRoutePlanRepository().load("saved");
-    assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...JSON.parse(raw), strategy: expected });
+    assert.deepEqual(JSON.parse(JSON.stringify(loaded)), { ...JSON.parse(raw), strategy: expected, legTravelModes: {} });
   }
 });

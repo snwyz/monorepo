@@ -18,6 +18,7 @@ interface RouteStrategySelectorProps {
   strategy: RoutePlanStrategy;
   routeStatus: RouteCalculationStatus;
   draftStatus: DraftStatus;
+  syncStatus?: "pending" | "synced" | "failed";
   error: string | null;
   canUndo: boolean;
   onStrategyChange: (strategy: RoutePlanStrategy) => void;
@@ -30,7 +31,7 @@ const labels: Record<RoutePlanStrategy, string> = {
   "avoid-highway": "不走高速",
 };
 
-export function RouteStrategySelector({ compact = false, strategy, routeStatus, draftStatus, error, canUndo, onStrategyChange, onUndo, onRetrySave }: RouteStrategySelectorProps) {
+export function RouteStrategySelector({ compact = false, strategy, routeStatus, draftStatus, syncStatus, error, canUndo, onStrategyChange, onUndo, onRetrySave }: RouteStrategySelectorProps) {
   const feedback = draftStatus === "failed"
     ? { label: "暂存失败，最新编辑仍保留；请重试后切换路线", className: "is-error" }
     : routeStatus === "updating"
@@ -39,7 +40,11 @@ export function RouteStrategySelector({ compact = false, strategy, routeStatus, 
       ? { label: error ?? "路线计算失败", className: "is-error" }
       : draftStatus === "saving"
         ? { label: "暂存中", className: "is-loading" }
-        : { label: "已暂存至本机", className: "is-success" };
+        : syncStatus === "failed"
+          ? { label: "尚未同步", className: "is-error" }
+          : syncStatus === "pending"
+            ? { label: "正在同步", className: "is-loading" }
+            : { label: syncStatus === "synced" ? "已同步" : "已暂存至本机", className: "is-success" };
 
   const retrySave = draftStatus === "failed"
     ? <button type="button" className="undo-button" onClick={onRetrySave}>重试暂存</button> : null;

@@ -1,12 +1,14 @@
 "use client";
 
-import { AccountAccessProvider, AccountEntry } from "@/components/identity-access/account-entry";
+import { AccountAccessProvider, AccountEntry, useAccountAccess } from "@/components/identity-access/account-entry";
 
 import {
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,6 +34,8 @@ import { appToast } from "@/components/ui/toast-store";
 import type { FeaturedDrivingRoute } from "@/domain/featured-driving-route/model";
 import { formatPlanDisplayName, ROUTE_PLAN_CONTROL_POINT_LIMIT } from "@/domain/route-planning/model";
 import { useFeaturedDrivingRouteAtlas } from "@/hooks/use-featured-driving-route-atlas";
+import { useRoutePublication } from "@/components/cloud-routes/use-route-publication";
+import { useUnifiedRoutes } from "@/hooks/use-unified-routes";
 import { useRoutePlanningWorkspace } from "@/hooks/use-route-planning-workspace";
 import { useRouteCharging } from "@/hooks/use-route-charging";
 import type { RouteChargingCandidate } from "@/domain/route-charging/model";
@@ -61,7 +65,6 @@ const WeatherForecastCard = lazy(() =>
 const featuredRouteRepository = new StaticFeaturedDrivingRouteRepository();
 const RouteChargingPanel = lazy(() => import("@/components/route-charging/route-charging-panel").then((module) => ({ default: module.RouteChargingPanel })));
 
-const LocalRouteActions = lazy(() => import("@/components/cloud-routes/local-route-actions"));
 const CloudWorkspace = lazy(() => import("@/components/cloud-routes/cloud-workspace"));
 
 function subscribeToLocation(change: () => void) {
@@ -72,14 +75,17 @@ function subscribeToLocation(change: () => void) {
 export function RoutePlanningWorkspace() {
   const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
   const params = new URLSearchParams(query);
-  const cloud = params.has("r") || params.get("cloud") === "1";
+  const cloud = params.has("r");
   return <AccountAccessProvider>{cloud
     ? <Suspense fallback={<main className="planning-workspace" aria-busy="true" />}><CloudWorkspace token={params.get("r")} /></Suspense>
-    : <PlanningWorkspaceContent />}</AccountAccessProvider>;
+    : <PlanningWorkspaceContent initialPlanId={params.get("plan")} />}</AccountAccessProvider>;
 }
 
-function PlanningWorkspaceContent() {
+function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | null }) {
+  const { account } = useAccountAccess();
   const workspace = useRoutePlanningWorkspace();
+  const routes = useUnifiedRoutes(workspace, account?.id);
+  const { library, catalog } = routes;
   useEffect(() => {
     if (workspace.draftStatus === "failed") {
       appToast.fail("本机暂存失败，最新编辑仍保留。请返回当前规划重试暂存后，再切换路线。");
@@ -274,22 +280,38 @@ function PlanningWorkspaceContent() {
   }, [openFeaturedRoute, workspace]);
 
   const createPlan = useCallback(() => {
+    routes.cancelOpen();
     const plan = workspace.createPlan();
     if (!plan) return null;
     setWeatherTargetId(null);
     closeFeaturedRoute();
     revealRoute();
     return plan;
-  }, [closeFeaturedRoute, revealRoute, workspace]);
+  }, [closeFeaturedRoute, revealRoute, routes, workspace]);
 
-  const loadPlan = useCallback((id: string) => {
-    const loaded = workspace.loadPlan(id);
+  const loadPlan = useCallback(async (id: string) => {
+    const loaded = await routes.load(id);
     if (!loaded) return false;
     setWeatherTargetId(null);
     closeFeaturedRoute();
-    if (loaded) revealRoute();
+    revealRoute();
     return loaded;
-  }, [closeFeaturedRoute, revealRoute, workspace]);
+  }, [closeFeaturedRoute, revealRoute, routes]);
+
+  const openInitial = useEffectEvent((id: string) => {
+    if (!workspace.activePlan && library?.isAccountRoute(id)) void loadPlan(id);
+  });
+  useLayoutEffect(() => {
+    if (!initialPlanId || !library) return;
+    // 分享副本回到主地图后，等待账号目录确认归属再激活。
+    const unsubscribe = library.state.subscribe(state => {
+      if (state.loading || state.listError) return;
+      unsubscribe();
+      window.history.replaceState(null, "", "/");
+      openInitial(initialPlanId);
+    });
+    return unsubscribe;
+  }, [initialPlanId, library]);
 
   const selectMapControlPoint = useCallback(
     (id: string) => {
@@ -432,11 +454,15 @@ function PlanningWorkspaceContent() {
     ?? featuredRouteMarkers.find((point) => point.id === featuredSelectedMarkerId);
   const planningDetail = business === "planning" && Boolean(weatherTarget || selectedChargingStation || selectedLeg);
   const guideDetail = business === "guide" && Boolean(featuredPlace);
-  const routeTitle = workspace.activePlan ? formatPlanDisplayName(workspace.catalog.find((plan) => plan.id === workspace.activePlan?.id) ?? workspace.activePlan) : "路线规划";
+  const publication = useRoutePublication(workspace, library, revealRoute);
+  const shareButton = !isFeaturedMode && publication.shareButton;
+  const routeTitle = workspace.activePlan ? formatPlanDisplayName(catalog.find((plan) => plan.id === workspace.activePlan?.id) ?? workspace.activePlan) : "路线规划";
   const desktopCatalogOpen = business === "catalog" || (!workspace.activePlan && !isFeaturedMode);
   const desktopPanelPage = desktopCatalogOpen ? "catalog" : isFeaturedMode ? "guide" : weatherTarget ? "place" : selectedChargingStation ? "charging" : selectedLeg ? "leg" : "planning";
   const pageKey = searchOpen ? (searchPreviewOpen ? "search-preview" : "search") : planningDetail ? (weatherTarget ? `place:${weatherTarget.id}` : selectedChargingStation ? `charging:${selectedChargingStation.id}` : `leg:${selectedLeg?.id}`) : guideDetail ? `guide-place:${featuredPlace?.id}` : business;
-  const title = business === "discovery" ? "" : business === "catalog" ? "我的路线" : business === "guide" ? (featuredPlace?.name ?? activeFeaturedRoute?.name ?? "路线指南") : weatherTarget?.name ?? selectedChargingStation?.name ?? (selectedLeg ? `路段 ${workspace.route!.legs.indexOf(selectedLeg) + 1}` : routeTitle);
+  const title = business === "discovery" ? "" : business === "catalog" ? (
+    <>我的路线 {catalog.length > 0 && <span className="plan-selector__count">{catalog.length}</span>}</>
+  ) : business === "guide" ? (featuredPlace?.name ?? activeFeaturedRoute?.name ?? "路线指南") : weatherTarget?.name ?? selectedChargingStation?.name ?? (selectedLeg ? `路段 ${workspace.route!.legs.indexOf(selectedLeg) + 1}` : routeTitle);
   const returnToParent = () => {
     if (planningDetail) { setWeatherTargetId(null); charging.selectStation(null); workspace.clearRouteLegSelection(); }
     else if (guideDetail) clearFeaturedSelection();
@@ -448,6 +474,7 @@ function PlanningWorkspaceContent() {
       className={`planning-workspace${isWeatherForecastOpen ? " is-weather-forecast-open" : ""}`}
     >
       <AccountEntry placement="mobile" />
+      {publication.dialog}
       <RouteMap
         elevationHandle={elevationMapRef}
         providerControl={
@@ -502,6 +529,7 @@ function PlanningWorkspaceContent() {
       ) : null}
 
       <WorkspaceTaskSheet pageKey={pageKey} title={title} searchOpen={searchOpen}
+        headerAction={business === "planning" && !planningDetail ? shareButton : undefined}
         onBack={business === "discovery" ? undefined : returnToParent} onOcclusionChange={setMapOcclusion}>
         <div className="workspace-topbar">
           <WorkspaceSheetPage active={searchOpen || business === "discovery"}>
@@ -534,6 +562,7 @@ function PlanningWorkspaceContent() {
               strategy={workspace.activePlan.strategy}
               routeStatus={workspace.routeStatus}
               draftStatus={workspace.draftStatus}
+              syncStatus={library?.syncStatus(workspace.activePlan.id)}
               onRetrySave={workspace.retrySave}
               error={workspace.routeError}
               canUndo={workspace.canUndo}
@@ -554,10 +583,9 @@ function PlanningWorkspaceContent() {
           <div className="workspace-discovery">
             <h2>你的路线</h2>
             <div className="workspace-discovery__actions">
-              <button data-glass="inset" type="button" onClick={() => setBusiness("catalog")}><strong>我的路线</strong><small>{workspace.catalog.length} 条 · 保存在此设备</small></button>
+              <button data-glass="inset" type="button" onClick={() => setBusiness("catalog")}><strong>我的路线</strong><small>{catalog.length} 条 · 最近编辑</small></button>
               <button data-glass="inset" type="button" onClick={() => void createPlan()}><strong>＋ 新建规划</strong><small>从一个地点开始</small></button>
             </div>
-            <a href="?cloud=1" className="workspace-discovery__resume" data-glass="inset">云端路线 · 新建与分享<span>›</span></a>
             {workspace.activePlan ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => { closeFeaturedRoute(); revealRoute(); }}>继续编辑 · {routeTitle}<span>›</span></button> : null}
             {activeFeaturedRoute ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => setBusiness("guide")}>继续浏览 · {activeFeaturedRoute.name}<span>›</span></button> : null}
             <h2>路线指南</h2>
@@ -567,20 +595,25 @@ function PlanningWorkspaceContent() {
         <div data-glass="desktop" className={`workspace-route-panels${!isFeaturedMode && selectedChargingStation ? " is-charging" : ""}`} data-view={desktopPanelPage}>
           <WorkspaceSheetPage active={!searchOpen && business === "catalog"} desktopActive>
           <RoutePlanSelector
-            catalog={workspace.catalog}
+            catalog={catalog}
+            isAccountRoute={id => Boolean(library?.isAccountRoute(id))}
+            syncIssue={id => library?.issue(id)}
+            headerAction={shareButton}
+            onSync={publication.onSync}
+            onHistory={publication.onHistory}
+            catalogStatus={routes.status?.listError
+              ? <button type="button" className="route-sync-issue" onClick={() => void library?.refresh()}>路线列表更新失败 · 重试</button>
+              : routes.status?.loading && !catalog.length ? <p role="status" className="empty-list">正在读取路线…</p> : null}
             catalogReady={workspace.catalogReady}
             activePlan={workspace.activePlan}
             open={desktopCatalogOpen}
-            onOpenChange={(open) => setBusiness(open ? "catalog" : isFeaturedMode ? "guide" : "planning")}
+            onOpenChange={(open) => { routes.cancelOpen(); setBusiness(open ? "catalog" : isFeaturedMode ? "guide" : "planning"); }}
             contextLabel={activeFeaturedRoute?.name}
             resumeLabel={isFeaturedMode ? "返回路线指南" : workspace.activePlan ? "返回当前规划" : undefined}
             onCreate={createPlan}
             onLoad={loadPlan}
             onRename={workspace.renamePlan}
-            onDelete={workspace.deletePlan}
-            onClearAll={workspace.clearPlans}
-            onExport={workspace.exportRoutes}
-            onImport={workspace.importRoutes}
+            onDelete={routes.remove}
           />
           </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && planningDetail && Boolean(weatherTarget)} desktopActive={desktopPanelPage === "place"}>
@@ -638,10 +671,7 @@ function PlanningWorkspaceContent() {
           <Suspense fallback={<div data-glass="desktop" className={`address-list widget workspace-section-loading${points.length === 0 ? " is-empty" : ""}`} style={{ height: points.length * 112 + 96 }} role="status">正在加载…</div>}>
             <RouteAddressList
               routeActions={<>
-                {points.length > 0 && <Suspense fallback={<div style={{ height: 54, flexShrink: 0 }} aria-hidden />}>
-                  <LocalRouteActions key={workspace.activePlan.id} plan={workspace.activePlan}
-                    provider={workspace.mapProvider} includeReturn={workspace.includeReturn} />
-                </Suspense>}
+                {publication.issueButton}
                 {points.length >= 2 ? <RouteChargingEntry
                   disabled={!chargingEnabled && (workspace.routeStatus !== "ready" || !workspace.route?.legs.length)}
                   enabled={chargingEnabled} status={chargingStatus} error={Boolean(charging.error)} onRetry={charging.retry}

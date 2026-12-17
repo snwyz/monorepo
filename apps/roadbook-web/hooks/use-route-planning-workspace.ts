@@ -1,6 +1,6 @@
 "use client";
 
-import type { MapCoordinate, PlaceCandidate, RouteTravelMode } from "@roadbook/map/web";
+import type { MapCoordinate, PlaceCandidate, RouteTravelMode, WebMapProvider } from "@roadbook/map/web";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   createRoutePlan, insertControlPointIntoRouteLeg, ROUTE_PLAN_CONTROL_POINT_LIMIT,
@@ -161,19 +161,27 @@ export function useRoutePlanningWorkspace() {
   const createPlan = useCallback(() => {
     const plan = createRoutePlan(createId("plan"));
     if (!runtime.session.create(plan)) return null;
+    runtime.library?.register(plan, runtime.map.state.getState().provider);
     resetSelection();
     void startPlanAtCurrentLocation(plan.id);
     return plan;
   }, [resetSelection, runtime, startPlanAtCurrentLocation]);
 
-  const loadPlan = useCallback((id: string) => {
-    const plan = runtime.session.load(id);
+  const loadPlan = useCallback((id: string, restored?: { plan: RoutePlan; provider: WebMapProvider }) => {
+    if (restored && runtime.map.state.getState().provider !== restored.provider) {
+      const current = runtime.session.state.getState().activePlan;
+      if (current && !runtime.persistence.flush(current.id)) return false;
+      runtime.map.select(restored.provider);
+    }
+    const plan = restored
+      ? (runtime.session.open(restored.plan) ? restored.plan : null)
+      : runtime.session.load(id);
     if (!plan) return false;
     resetSelection();
     setSelectedControlPointId(plan.controlPoints[0]?.id ?? null);
     fitRoutePlanSequence.current += 1;
     setFitRoutePlanRequest({ planId: plan.id, sequence: fitRoutePlanSequence.current });
-    if (plan.controlPoints.length === 0) void startPlanAtCurrentLocation(plan.id);
+    if (!restored && plan.controlPoints.length === 0) void startPlanAtCurrentLocation(plan.id);
     else { setStartPointStatus("ready"); setStartPointMessage(null); }
     return true;
   }, [resetSelection, runtime, setSelectedControlPointId, setStartPointMessage, setStartPointStatus, startPlanAtCurrentLocation]);
@@ -350,10 +358,28 @@ export function useRoutePlanningWorkspace() {
     runtime.map.state.getState().adapter?.clearRouteCache?.(id);
     if (!runtime.session.state.getState().activePlan) resetSelection();
   }, [resetSelection, runtime]);
-  const clearPlans = useCallback(() => { runtime.session.clear(); runtime.map.state.getState().adapter?.clearRouteCache?.(); resetSelection(); }, [resetSelection, runtime]);
+  const clearPlans = useCallback(() => {
+    const plan = runtime.session.state.getState().activePlan;
+    const keep = Boolean(plan && runtime.library?.owns(plan.id));
+    runtime.session.clear(keep);
+    if (!keep) { runtime.map.state.getState().adapter?.clearRouteCache?.(); resetSelection(); }
+  }, [resetSelection, runtime]);
+  const closeAccountPlan = useCallback((id: string) => {
+    runtime.persistence.discard(id);
+    if (runtime.session.state.getState().activePlan?.id === id) {
+      runtime.session.reset();
+      resetSelection();
+    }
+    runtime.map.state.getState().adapter?.clearRouteCache?.(id);
+  }, [resetSelection, runtime]);
+  const setMapProvider = useCallback((provider: WebMapProvider) => {
+    runtime.map.select(provider);
+    runtime.saveSettings();
+  }, [runtime]);
   const undo = useCallback(() => runtime.session.undo(), [runtime]);
   const toggleReturnRoute = useCallback(() => {
     setSelectedRouteLegId(null); runtime.calculation.send({ type: "TOGGLE_RETURN" });
+    runtime.saveSettings();
   }, [runtime, setSelectedRouteLegId]);
   const cancelRouteCalculation = useCallback(() => runtime.calculation.send({ type: "CANCEL" }), [runtime]);
   const retryRouteCalculation = useCallback(() => runtime.calculation.send({ type: "RETRY" }), [runtime]);
@@ -366,7 +392,8 @@ export function useRoutePlanningWorkspace() {
   return {
     ...result, routeContext: result.published,
     adapter, mapProvider: map.provider, mapStatus: map.status, mapMessage: map.message,
-    setMapProvider: runtime.map.select,
+    setMapProvider, bindLibrary: runtime.bindLibrary, closeAccountPlan,
+    wantsReturn: calculation.context.wantsReturn, flushDraft: runtime.persistence.flush,
     activePlan, catalog, catalogReady, draftStatus, retrySave,
     selectedControlPointId, selectedRouteLegId, pendingControlPointId,
     mapFocusRequest, fitRoutePlanRequest, startPointStatus, startPointMessage,

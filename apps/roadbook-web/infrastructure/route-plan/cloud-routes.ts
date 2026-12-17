@@ -18,7 +18,7 @@ export class CloudRouteError extends Error {
 
 export function cloudClient(actor: string | undefined, token: string | null) {
   const pending = new Map<string,string>();
-  async function request<T>(path: string, method = "GET", body?: object): Promise<T> {
+  async function request<T>(path: string, method = "GET", body?: object, requestKey?: string): Promise<T> {
     const headers = new Headers();
     if (path.startsWith("shared-routes")) {
       if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new Error("分享链接无效");
@@ -32,8 +32,8 @@ export function cloudClient(actor: string | undefined, token: string | null) {
       headers.set("X-Auth-CSRF", csrf);
       headers.set("X-Route-Actor", actor);
       headers.set("Content-Type", "application/json");
-      const key = pending.get(identity) ?? crypto.randomUUID();
-      pending.set(identity, key);
+      const key = requestKey ?? pending.get(identity) ?? crypto.randomUUID();
+      if (!requestKey) pending.set(identity, key);
       headers.set("Idempotency-Key", key);
     }
     const response = await fetch("/api/" + path, { method, headers, body: payload, credentials: "same-origin",
@@ -48,9 +48,9 @@ export function cloudClient(actor: string | undefined, token: string | null) {
     fork: () => request<Result>("shared-routes/fork", "POST", {}),
     list: (before = "") => request<{plans: Summary[]; before: string | null}>("route-plans?before=" + encodeURIComponent(before)),
     open: (id: string) => request<Saved>("route-plans/" + id),
-    save: (id: string, baseVersion: number, content: Content) => baseVersion
-      ? request<Result>("route-plans/" + id, "PUT", { baseVersion, content })
-      : request<Result>("route-plans", "POST", { content }),
+    save: (id: string, baseVersion: number, content: Content, requestKey?: string) => baseVersion
+      ? request<Result>("route-plans/" + id, "PUT", { baseVersion, content }, requestKey)
+      : request<Result>("route-plans", "POST", { content }, requestKey),
     remove: (id: string, baseVersion: number) => request<Result>("route-plans/" + id, "DELETE", { baseVersion }),
     history: (id: string, before = 0) => request<{revisions: HistoryEntry[]; before: number | null}>("route-plans/" + id + "/revisions?before=" + (before || "")),
     restore: (id: string, baseVersion: number, version: number) => request<Result>("route-plans/" + id + "/restore", "POST", { baseVersion, version }),

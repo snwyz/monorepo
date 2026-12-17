@@ -10,7 +10,10 @@ import ts from "typescript";
 function setup(provider) {
   const requests = [];
   const context = vm.createContext({
-    window: { setTimeout, clearTimeout }, console, URLSearchParams,
+    window: { setTimeout, clearTimeout }, console, URLSearchParams, TextEncoder,
+    // 全局计时器供路段缓存过期清理使用，测试结束时无需等待缓存到期。
+    setTimeout: (...args) => setTimeout(...args).unref(),
+    clearTimeout,
     fetch(url, { signal }) {
       return new Promise((resolve, reject) => {
         const request = { url, signal, resolve };
