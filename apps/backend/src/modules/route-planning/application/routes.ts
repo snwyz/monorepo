@@ -13,6 +13,7 @@ export async function routes(ctx: Context, request: Request, body: Record<string
   const [root, id, action, extra] = pathname.slice(5).split("/");
   const method = request.method;
   const token = request.headers.get("x-route-share") ?? "";
+  if (!actor) throw new RouteError(401, "请先登录");
   if (extra !== undefined) throw missing();
   const fork = root === "shared-routes" && id === "fork" && !action && method === "POST";
   if (root === "shared-routes") {
@@ -25,7 +26,6 @@ export async function routes(ctx: Context, request: Request, body: Record<string
     }
     if (!fork) throw missing();
   }
-  if (!actor) throw new RouteError(401, "请先登录");
   const user = actor.id;
   if (!fork && id && !uuid.test(id)) throw missing();
   const plans = root === "route-plans";
@@ -42,9 +42,15 @@ export async function routes(ctx: Context, request: Request, body: Record<string
     }
     const row = await owned(db, user, id);
     if (action === "revisions") {
-      const { rows } = await db.query(`SELECT version::float8 AS version,created_at AS "createdAt",snapshot->>'name' AS name
-        FROM planning.planning_route_revision WHERE plan_id=$1 AND owner_id=$2 AND version<$3
-        ORDER BY version DESC LIMIT 51`, [id,user,cursor ? version(Number(cursor)) : row.version + 1]);
+      // 复合外键保证版本与方案同属一人。单独检查归属，按原始 bigint 版本列反向分页。
+      const { rows } = await db.query(`SELECT r.version::float8 AS version,r.created_at AS "createdAt",r.snapshot->>'name' AS name
+        FROM planning.planning_route_revision r
+        WHERE r.plan_id=$1 AND r.version<$3
+          AND EXISTS (
+            SELECT 1 FROM planning.planning_route_plan p
+            WHERE p.id=$1 AND p.owner_id=$2 AND p.deleted_at IS NULL
+          )
+        ORDER BY r.version DESC LIMIT 51`, [id,user,cursor ? version(Number(cursor)) : row.version + 1]);
       return { revisions: rows.slice(0,50), before: rows.length > 50 ? rows[49].version : null };
     }
     if (action === "shares") {

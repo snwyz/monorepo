@@ -1,17 +1,26 @@
 "use client";
 
 import { ChevronDown, Power, UserRound } from "lucide-react";
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useAccountSession } from "@/hooks/use-account-session";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RouteAvatar } from "./route-avatar";
 import styles from "./account-entry.module.css";
+import { AccountLoginDialog } from "./account-login-dialog";
 
-const AccountLoginDialog = lazy(() => import("./account-login-dialog").then(module => ({ default: module.AccountLoginDialog })));
+const mobileQuery = "(max-width: 760px)";
+function subscribeLoginLayout(onChange: () => void) {
+  const media = window.matchMedia?.(mobileQuery);
+  media?.addEventListener("change", onChange);
+  return () => media?.removeEventListener("change", onChange);
+}
 
 type EntryRef = RefObject<HTMLButtonElement | null>;
 type LoginContinuation = { notice: string; resume: (owner: string) => void };
-type AccountAccess = Pick<ReturnType<typeof useAccountSession>, "account" | "error"> & {
+type AccountAccess = Pick<ReturnType<typeof useAccountSession>, "account" | "error" | "checking" | "refresh"> & {
+  loginPanel: ReactNode;
+  loginInSheet: boolean;
+  cancel: () => void;
   showLogin: (source: EntryRef, onCancel?: () => void, next?: LoginContinuation) => void;
   signOut: (source: EntryRef) => void;
 };
@@ -19,13 +28,19 @@ const AccountContext = createContext<AccountAccess | null>(null);
 
 // 两种布局共用一次会话读取，切换搜索状态或窗口宽度不卸载登录对话框。
 export function AccountAccessProvider({ children }: { children: ReactNode }) {
-  const { account, logout, error, acceptAccount } = useAccountSession();
+  const { account, checking, refresh, logout, error, acceptAccount } = useAccountSession();
+  const [attempt, setAttempt] = useState(0);
+  const activeAttempt = useRef(0);
   const [open, setOpen] = useState(false);
+  const mobile = useSyncExternalStore(subscribeLoginLayout, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
+  const loginInSheet = open && mobile;
   const [notice, setNotice] = useState("");
   const source = useRef<EntryRef | null>(null);
   const continuation = useRef<LoginContinuation | undefined>(undefined);
   const cancelLogin = useRef<(() => void) | undefined>(undefined);
   const showLogin = (entry: EntryRef, onCancel?: () => void, next?: LoginContinuation) => {
+    cancelLogin.current?.();
+    setAttempt(++activeAttempt.current);
     continuation.current = next;
     cancelLogin.current = onCancel;
     source.current = entry;
@@ -45,26 +60,38 @@ export function AccountAccessProvider({ children }: { children: ReactNode }) {
     source.current = null;
   }, [open, account?.id, error]);
 
-  return (
-    <AccountContext.Provider value={{ account, signOut, error, showLogin }}>
-      {children}
-      {open && (
-        <Suspense fallback={<p role="status" className={styles.loading}>正在打开登录…</p>}>
-          <AccountLoginDialog notice={notice}
-            onClose={() => { continuation.current = undefined; cancelLogin.current?.(); cancelLogin.current = undefined; setOpen(false); }}
-            onAuthenticated={value => {
-              cancelLogin.current = undefined;
-              const next = continuation.current;
-              continuation.current = undefined;
-              acceptAccount(value);
-              setOpen(false);
-              next?.resume(value.id);
-            }}
-          />
-        </Suspense>
-      )}
-    </AccountContext.Provider>
+  const cancel = () => {
+    if (attempt !== activeAttempt.current) return;
+    activeAttempt.current++;
+    continuation.current = undefined;
+    cancelLogin.current?.();
+    cancelLogin.current = undefined;
+    setOpen(false);
+  };
+  // 其他页面建立会话时，旧登录意图不能随会话刷新执行。
+  const [priorOwner, setPriorOwner] = useState(account?.id);
+  if (priorOwner !== account?.id) {
+    setPriorOwner(account?.id);
+    if (open) setOpen(false);
+  }
+  const loginPanel = open && (
+    <AccountLoginDialog key={attempt} inSheet={loginInSheet} notice={notice}
+      onClose={cancel}
+      onAuthenticated={value => {
+        if (attempt !== activeAttempt.current) return;
+        activeAttempt.current++;
+        cancelLogin.current = undefined;
+        const next = continuation.current;
+        continuation.current = undefined;
+        acceptAccount(value);
+        setOpen(false);
+        next?.resume(value.id);
+      }}
+    />
   );
+  return <AccountContext.Provider value={{ account, checking, refresh, signOut, error, showLogin, loginPanel, loginInSheet, cancel }}>
+    {children}
+  </AccountContext.Provider>;
 }
 
 export function useAccountAccess() {

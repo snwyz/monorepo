@@ -52,7 +52,7 @@ describe.each(["amap", "tencent"] as const)("%s 的混合方式算路", (provide
     pending = adapter.calculateRoute(points, "avoid-highway", "one-way", {});
     await vi.advanceTimersByTimeAsync(1000); await pending;
     expect(fetch).toHaveBeenCalledTimes(5);
-    await vi.advanceTimersByTimeAsync(5 * 60_000 + 1);
+    await vi.advanceTimersByTimeAsync(30 * 60_000 + 1);
     pending = adapter.calculateRoute(points, "avoid-highway", "one-way", {});
     await vi.advanceTimersByTimeAsync(1000); await pending;
     expect(fetch).toHaveBeenCalledTimes(7);

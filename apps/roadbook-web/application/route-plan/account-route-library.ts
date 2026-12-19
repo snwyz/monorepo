@@ -1,3 +1,4 @@
+import { hasRouteLeg } from "@/domain/route-planning/model";
 import { createStore } from "zustand/vanilla";
 import type { WebMapProvider } from "@roadbook/map/web";
 import { createRoutePlan, type RoutePlan, type RoutePlanSummary } from "@/domain/route-planning/model";
@@ -46,6 +47,7 @@ export class AccountRouteLibrary {
   private readonly issues = new Map<string, Issue>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly writes = new Map<string, Promise<Saved>>();
+  private readonly removed = new Set<string>();
   private readonly removing = new Set<string>();
   private remote = new Map<string, Summary>();
   private generation = 0;
@@ -114,7 +116,7 @@ export class AccountRouteLibrary {
       do {
         const page = await this.api.list(cursor);
         if (!this.active || request !== this.request) return;
-        for (const row of page.plans) rows.set(row.id, row);
+        for (const row of page.plans) if (!this.removed.has(row.id)) rows.set(row.id, row);
         cursor = page.before;
       } while (cursor);
       // 拉取期间若已有写回，以本地刚收到的回执为准。
@@ -122,6 +124,7 @@ export class AccountRouteLibrary {
         if (previous.get(id) !== row && row.version >= (rows.get(id)?.version ?? 0)) rows.set(id, row);
       }
       for (const id of previous.keys()) if (!this.remote.has(id)) rows.delete(id);
+      for (const id of this.removed) rows.delete(id);
       this.remote = rows;
       this.state.setState({ loading: false, listError: false });
     } catch {
@@ -134,9 +137,16 @@ export class AccountRouteLibrary {
   bound(id: string) { return Boolean(this.cache.get(id)?.remoteId); }
   syncStatus(id: string) {
     const item = this.cache.get(id);
+    if (this.issues.get(id) === "retry" && item?.attempt && typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
     if (this.issues.has(id)) return "failed";
     if (item?.dirty) return "pending";
     return item?.remoteId ? "synced" : undefined;
+  }
+  isCurrent(id: string, saved: Saved) {
+    const item = this.cache.get(id);
+    return this.active && !this.removing.has(id) && !item?.dirty && item?.remoteId === saved.id
+      && item.version === saved.version && this.remote.get(saved.id)?.version === saved.version
+      && sameContent(snapshot(item), saved.content);
   }
   wantsReturn(id: string) { return this.cache.get(id)?.includeReturn ?? false; }
   isAccountRoute(id: string) { return this.owns(id) || this.remote.has(id); }
@@ -147,13 +157,11 @@ export class AccountRouteLibrary {
     const { loading, listError } = state;
     for (const guest of guests) {
       result.set(guest.id, guest);
-      const receipt = legacyReceipt(this.owner, guest.id);
-      if (receipt && !this.owns(guest.id) && this.remote.get(receipt.id)?.version === receipt.version) linked.add(receipt.id);
     }
     for (const [id, item] of this.cache) {
       const remote = item.remoteId && this.remote.get(item.remoteId);
       if (item.remoteId && !remote && !item.dirty && !loading && !listError) continue;
-      if (item.source && result.get(item.source.id)?.updatedAt === item.source.updatedAt) result.delete(item.source.id);
+      if (item.remoteId && item.version > 0 && item.source && result.get(item.source.id)?.updatedAt === item.source.updatedAt) result.delete(item.source.id);
       if (item.remoteId) linked.add(item.remoteId);
       const summary = summarize(item.plan);
       if (remote && !item.dirty) {
@@ -176,6 +184,7 @@ export class AccountRouteLibrary {
   }
 
   private store(item: CachedRoute) {
+    if (!this.active || !hasRouteLeg(item.plan.controlPoints)) throw new Error("账号或路线不可用");
     const id = item.plan.id;
     this.cache.set(id, item);
     try {
@@ -187,15 +196,16 @@ export class AccountRouteLibrary {
   }
 
   register(plan: RoutePlan, provider: WebMapProvider) {
-    this.cache.set(plan.id, { plan, provider, includeReturn: false, dirty: false, version: 0 });
+    if (!this.active || !hasRouteLeg(plan.controlPoints)) return;
+    this.cache.set(plan.id, { plan, provider, includeReturn: false, dirty: true, version: 0 });
   }
 
   stage(plan: RoutePlan, provider: WebMapProvider, includeReturn: boolean) {
     const item = this.cache.get(plan.id);
-    if (!item) throw new Error("当前路线不属于此账号");
+    if (this.removing.has(plan.id) || !item) throw new Error("当前路线不属于此账号");
     const next = { ...item, plan, provider, includeReturn };
     const changed = !sameContent(snapshot(item), snapshot(next));
-    if (changed && (item.remoteId || plan.controlPoints.length || item.attempt)) next.dirty = true;
+    if (changed) next.dirty = true;
     this.store(next);
     if (next.dirty && this.issues.get(plan.id) !== "conflict") this.schedule(plan.id);
   }
@@ -236,7 +246,7 @@ export class AccountRouteLibrary {
   private async drain(id: string, generation: number): Promise<Saved> {
     while (this.active && generation === this.generation) {
       const item = this.cache.get(id);
-      if (!item) throw new Error("路线不可用");
+      if (!item || !hasRouteLeg(item.plan.controlPoints)) throw new Error("路线不可用");
       if (!item.dirty && item.remoteId) return { id: item.remoteId, version: item.version, content: snapshot(item) };
       const attempt = item.attempt ?? { key: crypto.randomUUID(), content: snapshot(item) };
       this.store({ ...item, attempt, dirty: true });
@@ -277,7 +287,7 @@ export class AccountRouteLibrary {
   }
 
   async publish(plan: RoutePlan, provider: WebMapProvider, includeReturn: boolean, asCopy = false) {
-    if (!this.owns(plan.id)) throw new Error("请先确认将当前路线加入账号");
+    if (this.removing.has(plan.id) || !this.owns(plan.id)) throw new Error("请先确认将当前路线加入账号");
     if (asCopy) {
       this.issues.delete(plan.id);
       this.store({ plan, provider, includeReturn, version: 0, dirty: true, source: this.cache.get(plan.id)?.source });
@@ -288,6 +298,7 @@ export class AccountRouteLibrary {
   }
 
   accept(id: string, saved: Saved, updatedAt = new Date().toISOString()) {
+    if (this.removed.has(saved.id)) throw new Error("路线已删除");
     const { provider, scope, ...fields } = saved.content;
     const plan = { ...createRoutePlan(id), ...fields, updatedAt, revision: saved.version };
     const item = { plan, provider, source: this.cache.get(id)?.source, includeReturn: scope === "round-trip", remoteId: saved.id, version: saved.version, dirty: false };
@@ -305,11 +316,11 @@ export class AccountRouteLibrary {
     const defaultId = "remote-" + remoteId;
     const localId = cached?.plan.id ?? (this.owns(defaultId) ? "plan-" + crypto.randomUUID() : defaultId);
     const row = this.remote.get(remoteId);
-    if (cached && (!row || row.version === cached.version)) return cached;
+    if (cached && row?.version === cached.version) return cached;
     const generation = this.generation;
     const saved = await this.api.open(remoteId);
     if (!this.active || generation !== this.generation || this.removing.has(id)
-      || (row && !this.remote.has(remoteId))) throw new Error("路线已切换");
+      || this.removed.has(remoteId) || (row && !this.remote.has(remoteId))) throw new Error("路线已切换");
     const latest = [...this.cache.values()].find(item => item.remoteId === remoteId);
     if (latest && latest !== cached) return latest;
     if (this.cache.get(localId) !== cached) throw new Error("路线已切换");
@@ -318,6 +329,7 @@ export class AccountRouteLibrary {
 
   async remove(id: string) {
     if (this.removing.has(id)) throw new Error("正在删除");
+    const generation = this.generation;
     this.removing.add(id);
     clearTimeout(this.timers.get(id));
     try {
@@ -326,9 +338,21 @@ export class AccountRouteLibrary {
       const item = this.cache.get(id);
       const row = this.remote.get(item?.remoteId ?? id);
       const remoteId = item?.remoteId ?? row?.id;
-      if (remoteId) await this.api.remove(remoteId, item?.version ?? row!.version);
+      if (!this.active || generation !== this.generation) throw new Error("账号已切换");
+      if (remoteId) {
+        const version = item?.version ?? row!.version;
+        try { await this.api.remove(remoteId, version); }
+        catch (error) {
+          if (!(error instanceof CloudRouteError) || error.status !== 404) {
+            if (error instanceof CloudRouteError && error.status === 409) await this.refresh();
+            throw error;
+          }
+        }
+      }
+      if (!this.active || generation !== this.generation) throw new Error("账号已切换");
       if (remoteId) {
         this.remote = new Map(this.remote);
+        this.removed.add(remoteId);
         this.remote.delete(remoteId);
       }
       this.cache.delete(id);

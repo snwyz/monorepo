@@ -1,3 +1,4 @@
+import { hasRouteLeg } from "@/domain/route-planning/model";
 import { createStore } from "zustand/vanilla";
 import type { DraftStatus, RoutePlan } from "@/domain/route-planning/model";
 import type { RoutePlanRepository } from "@/domain/route-planning/repository";
@@ -9,7 +10,7 @@ interface SaveReceipt {
 }
 
 // 同步仓储的待保存快照独立于活动方案和 React Effect 生命周期。
-export function createRoutePlanPersistence(repository: RoutePlanRepository, delay = 360) {
+export function createRoutePlanPersistence(repository: RoutePlanRepository, delay = 360, snapshot = (plan: RoutePlan) => plan) {
   const state = createStore<SaveReceipt>(() => ({ planId: null, revision: null, status: "idle" }));
   const pending = new Map<string, RoutePlan>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -35,6 +36,8 @@ export function createRoutePlanPersistence(repository: RoutePlanRepository, dela
     }
   };
   const schedule = (plan: RoutePlan) => {
+    if (!hasRouteLeg(plan.controlPoints)) return;
+    plan = snapshot(plan);
     const previous = pending.get(plan.id);
     if (previous && previous.revision > plan.revision) return;
     pending.set(plan.id, plan);

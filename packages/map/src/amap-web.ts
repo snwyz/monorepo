@@ -221,7 +221,7 @@ async function requestAmapProxy<T extends AmapServiceResponse>(
   url: string,
   signal?: AbortSignal,
   shareToken?: string,
-  onExpiry?: (expiresAt: number) => void,
+  onExpiry?: (expiresAt: number) => void, onDenied?: (status: number) => void,
 ) {
   const startedAt = Date.now();
   const response = await fetch(url, {
@@ -231,6 +231,7 @@ async function requestAmapProxy<T extends AmapServiceResponse>(
       ? { headers: { "X-Route-Share": shareToken }, redirect: "error" as const }
       : {}),
   });
+  if (shareToken && !signal?.aborted && [401,403,404].includes(response.status)) onDenied?.(response.status);
   if (shareToken) onExpiry?.(sharedLegExpiry(response, startedAt));
   const payload = (await response.json()) as T;
   if (
@@ -1209,7 +1210,7 @@ export class AmapWebAdapter implements WebMapAdapter {
           cacheScope?.planId,
         );
         let expiresAt: number | undefined;
-        const cachedLeg = cache.get(cacheKey);
+        const cachedLeg = shareToken ? undefined : cache.get(cacheKey);
         if (cachedLeg) {
           legs.push(cachedLeg);
           continue;
@@ -1235,6 +1236,7 @@ export class AmapWebAdapter implements WebMapAdapter {
               (expiry) => {
                 expiresAt = expiry;
               },
+              cacheScope?.onDenied,
             ),
           signal,
         );
@@ -1268,7 +1270,7 @@ export class AmapWebAdapter implements WebMapAdapter {
             })),
           ),
         });
-        cache.put(
+        if (!shareToken) cache.put(
           cacheKey,
           legs[legs.length - 1],
           cacheScope?.planId,

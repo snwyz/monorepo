@@ -50,7 +50,7 @@
   }
 }
 
-/* 移动端保留原有银灰细边，桌面使用炭黑主操作。 */
+/* 路线目录的主操作在两端共用炭黑底色。 */
 [data-glass][data-glass] .plan-selector__create {
   --plan-create-border: rgba(136,151,164,.42);
   border: 1px solid var(--plan-create-border);
@@ -132,6 +132,40 @@
   }
 }
 
+@media (max-width: 760px) {
+  .workspace-task-sheet:is([data-page="catalog"], [data-page="planning"], [data-page="login"]) {
+    --glass-tint: linear-gradient(155deg, rgb(255 255 255 / 91%), rgb(249 250 251 / 84%));
+  }
+  .workspace-task-sheet[data-page="catalog"] .plan-selector__create {
+    --glass-control-fill: #242932;
+    --glass-control-hover: #151a22;
+    color: #fff;
+    border: 0;
+    box-shadow: none;
+  }
+  .workspace-route-panels:is([data-view="catalog"], [data-view="planning"]) .global-search__toolbar {
+    background: #eef0f2;
+    box-shadow: none;
+  }
+  .workspace-route-panels:is([data-view="catalog"], [data-view="planning"]) .global-search__toolbar::after,
+  .workspace-task-sheet[data-page="catalog"] .plan-row::after { display: none; }
+  .workspace-task-sheet[data-page="catalog"] .plan-row:not(.is-swiping) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .workspace-task-sheet[data-page="catalog"] .plan-row:is(.is-active, :active):not(.is-swiping) {
+    background: rgb(45 62 78 / 5%);
+  }
+  .workspace-task-sheet[data-page="catalog"] .plan-row:focus-visible {
+    outline: 2px solid var(--rb-color-focus);
+    outline-offset: -2px;
+  }
+  .workspace-task-sheet[data-page="catalog"] .plan-row-shell + .plan-row-shell { margin-top: 0; }
+  .workspace-task-sheet[data-page="catalog"] .plan-row-shell:not(:last-child)::after {
+    display: block; left: 50px; right: 4px; background: var(--glass-control-border);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-glass] { --highlight-opacity: 0 !important; }
 }
@@ -142,7 +176,7 @@
     --glass-control-white: Canvas;
     --glass-control-border: CanvasText;
   }
-  .workspace-route-panels[data-glass] .plan-selector__create {
+  :is(.workspace-route-panels, .workspace-task-sheet)[data-glass] .plan-selector__create {
     --glass-control-fill: ButtonText;
     --glass-control-hover: ButtonText;
     color: ButtonFace;

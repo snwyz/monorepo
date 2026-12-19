@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { check, missing, uuid, type Route } from "../domain/route";
+import { check, missing, RouteError, uuid, type Route } from "../domain/route";
 import { readContent, shared } from "../infrastructure/route-repository";
 import { sharedLegCache } from "../infrastructure/shared-leg-cache";
 
@@ -21,12 +21,14 @@ export function matchLeg(content: Route, input: Record<string,unknown>) {
 }
 
 // 每次读、回填均以数据库的固定修订和撤销状态为准，不能由客户端指定缓存键。
-export async function sharedLegRequest(db: Pool, namespace: string, input: Record<string,unknown>) {
+export async function sharedLegRequest(db: Pool, namespace: string, input: Record<string,unknown>, viewer: string | null) {
+  if (!viewer) throw new RouteError(401, "请先登录");
   const { token, lease, data } = input;
   check(typeof token === "string" && /^[a-f0-9]{64}$/.test(token));
   check(lease === undefined || (typeof lease === "string" && uuid.test(lease)));
   const row = await shared(db, token);
   const content = await readContent(db, row);
   const index = matchLeg(content, input);
+  if (input.verifyOnly === true) return { status: "verified" };
   return sharedLegCache(namespace, { planId: row.plan_id, revisionId: row.revision_id, provider: content.provider, index }, lease, data);
 }

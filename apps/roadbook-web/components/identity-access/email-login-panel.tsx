@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, KeyRound, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
-import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { normalizeEmail } from "@/domain/identity-access/model";
 import type { useEmailLogin } from "@/hooks/use-email-login";
 import { EmailField } from "./email-field";
@@ -12,6 +12,7 @@ type Login = ReturnType<typeof useEmailLogin>;
 interface Props {
   login: Omit<Login, "context" | "googleLogin">;
   googleControl: ReactNode;
+  inSheet?: boolean;
   notice?: string;
   onClose: () => void;
 }
@@ -39,10 +40,9 @@ function passwordLoginFocusField(email: string) {
   }
 }
 
-export function EmailLoginPanel({ login, googleControl, onClose, notice: intentNotice }: Props) {
+export function EmailLoginPanel({ login, googleControl, inSheet, onClose, notice: intentNotice }: Props) {
   const id = useId();
   const panel = useRef<HTMLElement>(null);
-  const drag = useRef<number | null>(null);
   const { state, pending, disabled, seconds, error, notice, change, navigate, submit, sendCode } = login;
   const { screen, email, code, password, confirmation, challenge } = state;
   const entry = screen === "code" || screen === "password";
@@ -57,6 +57,12 @@ export function EmailLoginPanel({ login, googleControl, onClose, notice: intentN
   const feedback = error || notice || (screen === "password" ? "首次注册需验证邮箱" : "");
   const previous = verifying ? "recover" : "password";
   const primaryBusy = pending === "submit" || pending === "google" || (pending === "send" && screen === "recover");
+  useEffect(() => {
+    if (panel.current?.closest("dialog:modal")) {
+      panel.current.querySelector<HTMLInputElement>('input[type="email"]')?.focus({ preventScroll: true });
+    }
+  }, []);
+
   const lastScreen = useRef(screen);
   const lastChallenge = useRef(challenge?.challengeId);
 
@@ -77,22 +83,8 @@ export function EmailLoginPanel({ login, googleControl, onClose, notice: intentN
     field?.scrollIntoView?.({ block: "nearest" });
   }, [busy, challenge, screen, verifying, resetting, email]);
 
-  function endDrag(event: PointerEvent<HTMLDivElement>, cancelled = false) {
-    const start = drag.current;
-    drag.current = null;
-    panel.current?.style.removeProperty("--drawer-offset");
-    if (!cancelled && start !== null && event.clientY - start > 90) onClose();
-  }
-
-  return <section ref={panel} className={styles.loginPanel} data-glass="overlay" data-login-state={screen}
-    aria-labelledby={id} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onClose(); } }}>
-    <div className={styles.handle} aria-hidden onPointerDown={event => {
-      if (event.button !== 0) return;
-      drag.current = event.clientY;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }} onPointerMove={event => {
-      if (drag.current !== null) panel.current?.style.setProperty("--drawer-offset", `${Math.max(0, event.clientY - drag.current)}px`);
-    }} onPointerUp={event => endDrag(event)} onPointerCancel={event => endDrag(event, true)} />
+  return <section ref={panel} className={styles.loginPanel} data-glass={inSheet ? undefined : "overlay"} data-login-state={screen}
+    aria-labelledby={id}>
     <button type="button" className={styles.close} aria-label="关闭登录" onClick={onClose}><X aria-hidden /></button>
     <header className={styles.heading}>
       {recovery && <span className={styles.step}>{recovery.step} / 3</span>}

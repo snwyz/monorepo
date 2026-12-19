@@ -20,7 +20,7 @@ type RouteStartPointStatus = "idle" | "locating" | "ready" | "manual-required";
 
 export function useRoutePlanningWorkspace() {
   const [runtime] = useState(createRoutePlanningRuntime);
-  const { activePlan, catalog, catalogReady, history, activation } = useSyncExternalStore(
+  const { activePlan, catalog, catalogReady, catalogError, history, activation } = useSyncExternalStore(
     runtime.session.state.subscribe, runtime.session.state.getState, runtime.session.state.getInitialState,
   );
   const map = useSyncExternalStore(runtime.map.state.subscribe, runtime.map.state.getState, runtime.map.state.getInitialState);
@@ -51,13 +51,15 @@ export function useRoutePlanningWorkspace() {
   const setStartPointMessage = useCallback((message: string | null) => setStartPoint((current) => ({ ...current, message,
     activation: runtime.session.state.getState().activation, generation: runtime.map.state.getState().generation,
   })), [runtime]);
-  const pendingStartPointRef = useRef<{ planId: string; activation: number; generation: number; promise: Promise<boolean> } | null>(null);
+  const [origin, setOrigin] = useState<{ activation: number; generation: number; point: ControlPoint }>();
+  const candidateOrigin = origin?.activation === activation && origin.generation === map.generation && !activePlan?.controlPoints.length
+    ? origin.point : undefined;
   const mapFocusSequence = useRef(0);
   const fitRoutePlanSequence = useRef(0);
   useEffect(() => { runtime.start(); return runtime.dispose; }, [runtime]);
   const resetSelection = useCallback(() => {
     setSelection({ activation: runtime.session.state.getState().activation, pointId: null, legId: null, pendingId: null });
-    pendingStartPointRef.current = null;
+    setOrigin(undefined);
     setMapFocusRequest(null); setFitRoutePlanRequest(null);
     setStartPointStatus("idle"); setStartPointMessage(null);
   }, [runtime, setStartPointMessage, setStartPointStatus]);
@@ -68,7 +70,7 @@ export function useRoutePlanningWorkspace() {
     try { address = await runtime.map.state.getState().adapter?.reverseGeocode(coordinate) ?? address; }
     catch { /* 地址失败保留坐标，不影响路线编辑和计算。 */ }
     if (runtime.session.state.getState().activation !== inputActivation || runtime.map.state.getState().generation !== inputGeneration) return;
-    runtime.session.edit((plan) => plan.id === planId && plan.controlPoints.some((point) => point.id === pointId)
+    runtime.session.edit((plan) => plan.id === planId && plan.controlPoints.some((point) => point.id === pointId && point.latitude === coordinate.latitude && point.longitude === coordinate.longitude && point.address === "地址解析中…")
       ? { ...plan, controlPoints: plan.controlPoints.map((point) => point.id === pointId ? { ...point, ...address } : point) }
       : plan, false);
   }, [runtime]);
@@ -80,7 +82,7 @@ export function useRoutePlanningWorkspace() {
       address: string;
       coordinate: MapCoordinate;
     },
-    recordHistory = true,
+    useOrigin = true,
   ) => {
     const current = runtime.session.state.getState().activePlan;
     if (
@@ -94,11 +96,16 @@ export function useRoutePlanningWorkspace() {
       address: candidate.address,
       ...candidate.coordinate,
     };
-    runtime.session.edit((plan) => ({
-      ...plan, controlPoints: [...plan.controlPoints, controlPoint],
-    }), recordHistory);
+    const state = runtime.session.state.getState();
+    const start = useOrigin && origin?.activation === state.activation && origin.generation === runtime.map.state.getState().generation
+      && current.controlPoints.length === 0 ? [origin.point] : current.controlPoints;
+    const changed = runtime.session.edit(plan => ({ ...plan, controlPoints: [...start, controlPoint] }));
+    if (!changed) return null;
+    setOrigin(undefined);
+    setStartPointStatus("ready");
+    setStartPointMessage(null);
     return controlPoint.id;
-  }, [runtime]);
+  }, [runtime, origin, setStartPointMessage, setStartPointStatus]);
 
   const startPlanAtCurrentLocation = useCallback((planId: string) => {
     if (!adapter) {
@@ -109,7 +116,8 @@ export function useRoutePlanningWorkspace() {
     const originActivation = runtime.session.state.getState().activation;
     const originGeneration = runtime.map.state.getState().generation;
     const current = () => runtime.session.state.getState().activation === originActivation
-      && runtime.map.state.getState().generation === originGeneration;
+      && runtime.map.state.getState().generation === originGeneration
+      && runtime.session.state.getState().activePlan?.revision === 0;
     setStartPointStatus("locating");
     setStartPointMessage("正在获取当前位置作为起点…");
     const promise = (async () => {
@@ -126,17 +134,10 @@ export function useRoutePlanningWorkspace() {
           // 精确坐标已可用时，逆地址失败不应阻断起点创建。
         }
         if (!current()) return false;
-        const controlPointId = appendControlPoint(planId, {
-          name: "当前位置",
-          address,
-          coordinate: location.coordinate,
-        }, false);
-        if (!controlPointId) return false;
-        setSelectedControlPointId(controlPointId);
-        mapFocusSequence.current += 1;
-        setMapFocusRequest({ id: controlPointId, sequence: mapFocusSequence.current });
+        setOrigin({ activation: originActivation, generation: originGeneration,
+          point: { id: createId("point"), name: "当前位置", address, ...location.coordinate } });
         setStartPointStatus("ready");
-        setStartPointMessage(null);
+        setStartPointMessage("候选起点：" + address + "，选择终点后从此出发");
         return true;
       } catch (error) {
         if (current() && runtime.session.state.getState().activePlan?.id === planId) {
@@ -149,23 +150,24 @@ export function useRoutePlanningWorkspace() {
         return false;
       }
     })();
-    pendingStartPointRef.current = { planId, activation: originActivation, generation: originGeneration, promise };
-    void promise.finally(() => {
-      if (pendingStartPointRef.current?.promise === promise) {
-        pendingStartPointRef.current = null;
-      }
-    });
     return promise;
-  }, [adapter, appendControlPoint, runtime, setSelectedControlPointId, setStartPointMessage, setStartPointStatus]);
+  }, [adapter, runtime, setStartPointMessage, setStartPointStatus]);
 
-  const createPlan = useCallback(() => {
+  const createPlan = useCallback((locate = true) => {
     const plan = createRoutePlan(createId("plan"));
-    if (!runtime.session.create(plan)) return null;
-    runtime.library?.register(plan, runtime.map.state.getState().provider);
+    if (!runtime.beginPlanning(plan)) return null;
     resetSelection();
-    void startPlanAtCurrentLocation(plan.id);
+    if (locate) void startPlanAtCurrentLocation(plan.id);
     return plan;
   }, [resetSelection, runtime, startPlanAtCurrentLocation]);
+
+  const leavePlan = useCallback(() => {
+    const plan = runtime.session.state.getState().activePlan;
+    if (plan && !runtime.persistence.flush(plan.id)) return false;
+    runtime.session.reset();
+    resetSelection();
+    return true;
+  }, [runtime, resetSelection]);
 
   const loadPlan = useCallback((id: string, restored?: { plan: RoutePlan; provider: WebMapProvider }) => {
     if (restored && runtime.map.state.getState().provider !== restored.provider) {
@@ -177,6 +179,7 @@ export function useRoutePlanningWorkspace() {
       ? (runtime.session.open(restored.plan) ? restored.plan : null)
       : runtime.session.load(id);
     if (!plan) return false;
+    if (!restored && (plan.provider === "amap" || plan.provider === "tencent") && plan.provider !== runtime.map.state.getState().provider) runtime.map.select(plan.provider);
     resetSelection();
     setSelectedControlPointId(plan.controlPoints[0]?.id ?? null);
     fitRoutePlanSequence.current += 1;
@@ -190,29 +193,24 @@ export function useRoutePlanningWorkspace() {
     runtime.session.edit(change);
   }, [runtime]);
 
-  const ensurePlanReadyForControlPoint = useCallback(async () => {
-    let plan = runtime.session.state.getState().activePlan;
-    if (!plan) plan = createPlan();
-    if (!plan) return null;
-    let pendingStartPoint = pendingStartPointRef.current;
-    if (pendingStartPoint?.activation !== runtime.session.state.getState().activation
-      || pendingStartPoint?.generation !== runtime.map.state.getState().generation) pendingStartPoint = null;
-    if (
-      !pendingStartPoint
-      && plan.controlPoints.length === 0
-      && startPointStatus !== "manual-required"
-    ) {
-      const promise = startPlanAtCurrentLocation(plan.id);
-      pendingStartPoint = { planId: plan.id, activation: runtime.session.state.getState().activation, generation: runtime.map.state.getState().generation, promise };
+  const ensurePlanReadyForControlPoint = useCallback(() => {
+    return (runtime.session.state.getState().activePlan ?? createPlan(false))?.id;
+  }, [createPlan, runtime]);
+
+  const replacePlace = useCallback((planId: string, pointId: string, candidate: PlaceCandidate) => {
+    const plan = runtime.session.state.getState().activePlan;
+    if (plan?.id !== planId || !plan.controlPoints.some(p => p.id === pointId)) return false;
+    const changed = runtime.session.edit(current => ({ ...current, controlPoints: current.controlPoints.map(p => p.id === pointId
+      ? { id: p.id, name: candidate.name, address: candidate.address, ...candidate.coordinate } : p) }));
+    if (changed) {
+      setSelectedControlPointId(pointId);
+      setMapFocusRequest({ id: pointId, sequence: ++mapFocusSequence.current });
     }
-    if (pendingStartPoint?.planId === plan.id) {
-      await pendingStartPoint.promise;
-    }
-    return runtime.session.state.getState().activePlan?.id === plan.id ? plan.id : null;
-  }, [createPlan, runtime, startPlanAtCurrentLocation, startPointStatus]);
+    return Boolean(changed);
+  }, [runtime, setSelectedControlPointId]);
 
   const addCoordinate = useCallback(async (coordinate: MapCoordinate) => {
-    const planId = await ensurePlanReadyForControlPoint();
+    const planId = ensurePlanReadyForControlPoint();
     if (!planId) return;
     const controlPointId = appendControlPoint(planId, {
       name: "地图选点",
@@ -225,15 +223,16 @@ export function useRoutePlanningWorkspace() {
     await completeAddress(planId, controlPointId, coordinate, "地图选点");
   }, [appendControlPoint, completeAddress, ensurePlanReadyForControlPoint, setPendingControlPointId, setSelectedControlPointId]);
 
-  const addPlaceCandidate = useCallback(async (candidate: PlaceCandidate) => {
-    const planId = await ensurePlanReadyForControlPoint();
+  const addPlaceCandidate = useCallback((candidate: PlaceCandidate, useOrigin = true) => {
+    const planId = ensurePlanReadyForControlPoint();
     if (!planId) return;
     setPendingControlPointId(null);
-    const controlPointId = appendControlPoint(planId, candidate);
+    const controlPointId = appendControlPoint(planId, candidate, useOrigin);
     if (!controlPointId) return;
     setSelectedControlPointId(controlPointId);
     mapFocusSequence.current += 1;
     setMapFocusRequest({ id: controlPointId, sequence: mapFocusSequence.current });
+    return true;
   }, [appendControlPoint, ensurePlanReadyForControlPoint, setPendingControlPointId, setSelectedControlPointId]);
 
   const insertPlaceCandidate = useCallback((
@@ -255,7 +254,7 @@ export function useRoutePlanningWorkspace() {
     const controlPoints = insertControlPointIntoRouteLeg(
       current.controlPoints, target.fromId, target.toId, point,
     );
-    if (!controlPoints) return false;
+    if (!controlPoints || (current.controlPoints[0].id === target.toId && !runtime.calculation.getSnapshot().context.wantsReturn)) return false;
     runtime.session.edit((plan) => inheritInsertedRouteLegTravelMode(plan, target.fromId, target.toId, point, controlPoints));
     setPendingControlPointId(null);
     setSelectedControlPointId(point.id);
@@ -387,14 +386,14 @@ export function useRoutePlanningWorkspace() {
     const plan = runtime.session.state.getState().activePlan;
     if (plan) runtime.persistence.flush(plan.id);
   }, [runtime]);
-  const draftStatus = !activePlan ? "idle" : receipt.planId === activePlan.id && receipt.revision === activePlan.revision
+  const draftStatus = !activePlan || activePlan.controlPoints.length < 2 ? "idle" : receipt.planId === activePlan.id && receipt.revision === activePlan.revision
     ? receipt.status : runtime.persistence.hasPending(activePlan.id) ? "saving" : "saved";
   return {
     ...result, routeContext: result.published,
     adapter, mapProvider: map.provider, mapStatus: map.status, mapMessage: map.message,
     setMapProvider, bindLibrary: runtime.bindLibrary, closeAccountPlan,
     wantsReturn: calculation.context.wantsReturn, flushDraft: runtime.persistence.flush,
-    activePlan, catalog, catalogReady, draftStatus, retrySave,
+    activePlan, catalog, catalogReady, catalogError, retryCatalog: runtime.session.refreshCatalog, draftStatus, retrySave, leavePlan, candidateOrigin, replacePlace,
     selectedControlPointId, selectedRouteLegId, pendingControlPointId,
     mapFocusRequest, fitRoutePlanRequest, startPointStatus, startPointMessage,
     canUndo: history.length > 0, createPlan, loadPlan, renamePlan, deletePlan, clearPlans,

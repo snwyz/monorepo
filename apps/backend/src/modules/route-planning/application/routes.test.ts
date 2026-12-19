@@ -34,12 +34,13 @@ async function fixture(allow = true, revoked = false) {
   return h;
 }
 describe("私人路线版本与分享", () => {
-  it("拒绝上传轨迹、非法范围、重复点和非法坐标，空草稿可保存", () => {
+  it("拒绝上传轨迹、非法范围、重复点和非法坐标，空草稿、单点与重合坐标", () => {
     for (const raw of [{route: { legs: [] }}, {scope:"other"}, {controlPoints:[from,from]},
       {controlPoints:[{ ...from,latitude:91 },to]}, {scope:"round-trip",controlPoints:[from]}]) {
       expect(() => parseRoute({ ...content, ...raw })).toThrow();
     }
-    expect(parseRoute({ ...content, controlPoints: [] })).not.toHaveProperty("route");
+    for (const controlPoints of [[], [from], [from, { ...from, id: "b", latitude: from.latitude + 1e-8 }]])
+      expect(() => parseRoute({ ...content, controlPoints })).toThrow();
   });
   it("校验固定版本的有向路段、方式、供应商、策略和返程范围", () => {
     const parsed = parseRoute(content);
@@ -50,18 +51,23 @@ describe("私人路线版本与分享", () => {
     const back = { ...leg, from:leg.to, to:leg.from, mode:"walking" };
     expect(() => matchLeg(parsed,back)).toThrow();
     expect(matchLeg(parseRoute({ ...content,scope:"round-trip",legTravelModes:{"b:a":"walking"} }),back)).toBe(1);
+    expect(matchLeg(parseRoute({ ...content, strategy:"avoid-highway", legTravelModes:{} }),{ ...leg, mode:"driving", policy:"LEAST_TIME,AVOID_HIGHWAY" })).toBe(0);
+    expect(() => matchLeg(parseRoute({ ...content, legTravelModes:{} }),{ ...leg, mode:"driving", policy:"LEAST_TIME,REAL_TRAFFIC" })).toThrow();
     const drive = parseRoute({ ...content,provider:"amap",legTravelModes:{} });
     expect(matchLeg(drive,{ ...leg,mode:"driving",policy:"19",provider:"amap" })).toBe(0);
     expect(() => matchLeg(drive,{ ...leg,mode:"driving",policy:"13",provider:"amap" })).toThrow();
   });
   it("分享已撤销时先拒绝读取与回填，禁止绕过权限命中缓存", async () => {
     const {ctx} = harness();
+    await expect(sharedLegRequest(ctx.db,"test",{token},null)).rejects.toMatchObject({status:401});
     for (const lease of [undefined,randomUUID()])
-      await expect(sharedLegRequest(ctx.db,"test",{token,lease})).rejects.toMatchObject({status:404});
+      await expect(sharedLegRequest(ctx.db,"test",{token,lease},actor.id)).rejects.toMatchObject({status:404});
   });
-  it("匿名预览只返回固定版本白名单内容", async () => {
+  it("匿名拒绝，登录后只返回固定版本白名单内容", async () => {
     const { ctx, query } = await fixture();
-    const result = await routes({ ...ctx, actor: null }, request("shared-routes"), {});
+    await expect(routes({ ...ctx, actor: null }, request("shared-routes"), {})).rejects.toMatchObject({ status:401 });
+    expect(query).not.toHaveBeenCalled();
+    const result = await routes(ctx, request("shared-routes"), {});
     expect(result).toEqual({ content: parseRoute(content), version: 3, allowFork: true });
     expect(query.mock.calls[0][1]).toEqual([hash(token)]);
     expect(query.mock.calls[0][0]).toContain("s.revoked_at IS NULL");

@@ -1,0 +1,118 @@
+.featured-route-card__arrow { display: none; }
+
+@media (min-width: 761px) {
+  /* 工作面板提供唯一的背景模糊，输入、分类和路线只用浅色填充。 */
+  .workspace-route-panels .global-search__header {
+    gap: 0;
+    padding-left: 8px;
+    margin-block: 4px 2px;
+  }
+  .workspace-route-panels .global-search__bar {
+    height: 40px;
+    margin-right: 4px;
+    padding: 0 6px 0 12px;
+    gap: 8px;
+    background: rgb(54 67 80 / 5%);
+    color: var(--rb-color-text);
+    box-shadow: none;
+  }
+  .workspace-route-panels .global-search__bar::after,
+  .workspace-route-panels .featured-route-card::after { display: none; }
+  .workspace-route-panels .global-search__bar:focus-within {
+    background: rgb(255 255 255 / 84%);
+    outline: 1px solid var(--rb-color-focus);
+    outline-offset: -1px;
+  }
+  .workspace-route-panels .global-search__bar input { font-size: 15px; }
+  .workspace-route-panels .global-search__bar input::placeholder { color: #60656b; }
+  .workspace-route-panels .global-search__close { --glass-control-fill: transparent; }
+  .workspace-route-panels .global-search__header button:focus-visible { outline-offset: -3px; }
+
+  .workspace-route-panels .global-search .global-search__panel {
+    padding: 14px 8px 10px;
+    gap: 22px;
+    border-radius: 0;
+  }
+  .workspace-route-panels .search-filter-summary,
+  .workspace-route-panels .search-filter-divider,
+  .workspace-route-panels .search-discovery-heading h2 {
+    color: var(--rb-color-text-strong);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    letter-spacing: 0;
+  }
+  .workspace-route-panels .search-filter-summary strong {
+    color: #60656b;
+    font: 400 12px/20px var(--rb-font-sans);
+  }
+  .workspace-route-panels .search-discovery-heading button { font-size: 13px; }
+  .workspace-route-panels .search-filter-divider { height: 38px; margin-bottom: 8px; }
+  .workspace-route-panels :is(.search-place-result, .search-route-result) strong { font-size: 14px; }
+  .workspace-route-panels :is(.search-place-result, .search-route-result) small { font-size: 12px; }
+  .workspace-route-panels .search-category-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
+  }
+  .workspace-route-panels .search-category-row button {
+    --glass-control-fill: rgb(50 65 80 / 5%);
+    min-width: 0;
+    min-height: 36px;
+    height: auto;
+    padding: 6px 8px;
+    justify-content: center;
+    border: 0;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .workspace-route-panels .featured-route-card-row {
+    /* 横向目录为键盘焦点环预留位置。 */
+    padding: 4px;
+    margin: -4px;
+    scroll-padding-inline: 4px;
+  }
+  .workspace-route-panels .featured-route-card {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) 18px;
+    grid-template-rows: 1fr 1fr;
+    column-gap: 14px;
+    row-gap: 3px;
+    width: 100%;
+    flex: 0 0 100%;
+    padding: 8px 12px 8px 8px;
+    align-items: center;
+    text-align: left;
+    background: rgb(255 255 255 / 68%);
+    border: 1px solid var(--glass-control-border);
+    border-radius: 16px;
+  }
+  .workspace-route-panels .featured-route-card:hover { background: var(--rb-color-surface); }
+  .workspace-route-panels .featured-route-card__preview {
+    grid-row: 1 / 3;
+    width: 76px;
+    height: 76px;
+    border-radius: 10px;
+  }
+  .workspace-route-panels .featured-route-card > strong {
+    margin: 0;
+    align-self: end;
+    font-size: 16px;
+    line-height: 22px;
+  }
+  .workspace-route-panels .featured-route-card > small {
+    margin: 0;
+    align-self: start;
+    color: #60656b;
+    font-size: 13px;
+    line-height: 18px;
+  }
+  .workspace-route-panels .featured-route-card__arrow {
+    display: block;
+    grid-area: 1 / 3 / 3 / 4;
+    width: 18px;
+    height: 18px;
+    color: var(--rb-color-muted);
+  }
+}

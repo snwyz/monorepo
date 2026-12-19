@@ -29,7 +29,7 @@ export class RouteController implements OnApplicationShutdown {
 
   @All(["route-plans","route-plans/:id","route-plans/:id/:action","route-shares/:id","shared-routes","shared-routes/fork","internal/route-leg-cache"])
   async handle(@Req() req: Incoming, @Res() res: Outgoing) {
-    res.set({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" });
+    res.set({ Vary: "Cookie, X-Route-Share", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff" });
     try {
       const headers = new Headers();
       for (const [key, value] of Object.entries(req.headers)) if (typeof value === "string") headers.set(key, value);
@@ -48,23 +48,23 @@ export class RouteController implements OnApplicationShutdown {
         requireCsrf(request, readCookie(request, prefix + "login"), crypto);
       }
       const token = readCookie(request, prefix + "session");
-      const preview = !write && new URL(request.url).pathname === "/api/shared-routes";
-      const account = !internal && !preview && /^[a-zA-Z0-9_-]{43}$/.test(token) ? await service.getAccount(token) : null;
-      if (!internal && !preview && !account) throw new RouteError(401, "请先登录");
-      if (write && headers.get("x-route-actor") !== account?.id) throw new RouteError(403, "登录账号已变化，请重新打开");
+      const account = /^[a-zA-Z0-9_-]{43}$/.test(token) ? await service.getAccount(token) : null;
+      if (!account) throw new RouteError(401, "请先登录");
+      if ((write || headers.has("x-route-actor")) && headers.get("x-route-actor") !== account.id) throw new RouteError(403, "登录账号已变化，请重新打开");
       if (!this.pool) {
         this.pool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 3000, statement_timeout: 5000, idleTimeoutMillis: 10000 });
         this.pool.on("error", () => undefined);
       }
       if (internal) {
-        res.json(await sharedLegRequest(this.pool, config.namespace, await readBody(req)));
+        res.json(await sharedLegRequest(this.pool, config.namespace, await readBody(req), account.id));
         return;
       }
       const result = await routes({ db: this.pool, namespace: config.namespace, tokenFor: id => crypto.digest("route-share-v1", id),
-        actor: account && { id: account.id, sessionHash: crypto.digest("session", token) } }, request, write ? await readBody(req) : {});
+        actor: { id: account.id, sessionHash: crypto.digest("session", token) } }, request, write ? await readBody(req) : {});
       res.json(result);
     } catch (e) {
       if (e instanceof RouteError) return res.status(e.status).json({ message: e.message });
+      if (e instanceof AuthError && e.retryAfter > 0) res.set("Retry-After", String(e.retryAfter));
       if (e instanceof AuthError && e.code !== "unavailable") return res.status(e.code === "rate-limited" ? 429 : 403).json({ message: "请求受限，请稍后重试" });
       res.status(503).json({ message: "云端路线服务暂不可用，请稍后重试" });
     }

@@ -23,6 +23,8 @@ export interface RoutePlan {
   name: string;
   strategy: RoutePlanStrategy;
   controlPoints: ControlPoint[];
+  provider?: WebMapProvider;
+  includeReturn?: boolean;
   revision: number;
   updatedAt: string;
   schemaVersion: 1;
@@ -54,6 +56,15 @@ export type RouteCalculationStatus =
 export type DraftStatus = "idle" | "saving" | "saved" | "failed";
 
 export const ROUTE_PLAN_CONTROL_POINT_LIMIT = 20;
+
+// 与服务端六位小数的坐标精度保持一致，返程不参与建档判断。
+export function hasRouteLeg(points: readonly MapCoordinate[]) {
+  if (points.length < 2 || points.length > ROUTE_PLAN_CONTROL_POINT_LIMIT) return false;
+  const position = (p: MapCoordinate) => Number(p.latitude.toFixed(6)) + "," + Number(p.longitude.toFixed(6));
+  return points.every(p => Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180
+    && Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+    && points.some(p => position(p) !== position(points[0]));
+}
 
 export function createRoutePlan(id: string, now = new Date()): RoutePlan {
   return {

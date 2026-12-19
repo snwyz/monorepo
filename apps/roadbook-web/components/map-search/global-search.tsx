@@ -2,6 +2,7 @@
 
 import type { PlaceCandidate } from "@roadbook/map/web";
 import Image from "next/image";
+import { ChevronRight } from "lucide-react";
 import { createPortal, flushSync } from "react-dom";
 import {
   lazy,
@@ -29,6 +30,7 @@ import type {
   FeaturedRouteCategory,
 } from "@/domain/featured-driving-route/model";
 import { LocalSearchHistoryRepository } from "@/infrastructure/map-search/local-search-history-repository";
+import "./global-search.css";
 
 const FeaturedRoutePreviewDialog = lazy(() =>
   import("@/components/featured-driving-route/featured-route-preview-dialog").then(
@@ -41,11 +43,18 @@ type PlaceSearchStatus = "idle" | "loading" | "empty" | "failed" | "unavailable"
 
 export interface GlobalSearchHandle {
   open: () => void;
+  close: () => void;
+  preview: (item: PlaceCandidate) => void;
 }
 
 interface GlobalSearchProps {
   ref?: Ref<GlobalSearchHandle>;
   toolbarAction: ReactNode;
+  catalog?: { id: string; name: string }[];
+  onOpenPlan?: (id: string) => Promise<boolean>;
+  onCandidate?: (candidate: PlaceCandidate | null) => void;
+  confirmLabel?: string;
+  onResults?: (items: PlaceCandidate[]) => void;
   insertionLabel?: string;
   onClose?: () => void;
   onOpenChange?: (open: boolean) => void;
@@ -76,7 +85,7 @@ function updatePreviewUrl(routeId: string | null) {
 
 export function GlobalSearch({
   ref,
-  toolbarAction,
+  toolbarAction, catalog = [], onOpenPlan, onCandidate, confirmLabel, onResults,
   insertionLabel,
   onClose,
   onOpenChange,
@@ -101,6 +110,7 @@ export function GlobalSearch({
   const closeTimerRef = useRef<number | null>(null);
   const [state, setState] = useState<GlobalSearchState>("closed");
   const [isClosing, setIsClosing] = useState(false);
+  const [candidate, setCandidate] = useState<PlaceCandidate | null>(null);
   const [query, setQuery] = useState("");
   const [recentQueries, setRecentQueries] = useState<string[]>(() => (
     historyRepository.list()
@@ -112,6 +122,7 @@ export function GlobalSearch({
 
   const isSearchOpen = state === "discovering" || state === "filtering";
   useEffect(() => { onOpenChange?.(isSearchOpen || state === "preview-dialog"); onPreviewChange?.(state === "preview-dialog"); }, [isSearchOpen, state, onOpenChange, onPreviewChange]);
+  const desktopHint = insertionLabel ? "搜索地点" : "搜索地点或路线";
   const normalizedQuery = query.trim().toLocaleLowerCase("zh-CN");
   const matchedRoutes = useMemo(() => {
     if (!normalizedQuery) return featuredRoutes;
@@ -134,6 +145,7 @@ export function GlobalSearch({
   const closeSearch = useCallback((restoreFocus = true) => {
     requestIdRef.current += 1;
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    setCandidate(null); onCandidate?.(null);
     setIsClosing(true);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const finishClose = () => {
@@ -152,7 +164,7 @@ export function GlobalSearch({
     };
     if (reducedMotion || window.matchMedia("(max-width: 760px)").matches) finishClose();
     else closeTimerRef.current = window.setTimeout(finishClose, 160);
-  }, [onClose]);
+  }, [onClose, onCandidate]);
 
   const openDiscovering = useCallback(() => {
     requestIdRef.current += 1;
@@ -166,7 +178,9 @@ export function GlobalSearch({
     inputRef.current?.focus({ preventScroll: true });
   }, [onOpenChange]);
 
-  useImperativeHandle(ref, () => ({ open: openDiscovering }), [openDiscovering]);
+  useEffect(() => { onResults?.(placeItems); }, [onResults, placeItems]);
+  const previewPlace = useCallback((item: PlaceCandidate) => { setCandidate(item); onCandidate?.(item); }, [onCandidate]);
+  useImperativeHandle(ref, () => ({ open: openDiscovering, close: closeSearch, preview: previewPlace }), [openDiscovering, closeSearch, previewPlace]);
 
   const closePreview = useCallback((loaded = false) => {
     updatePreviewUrl(null);
@@ -211,11 +225,11 @@ export function GlobalSearch({
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        if (event.target instanceof HTMLElement && event.target.closest("input,textarea,[contenteditable=true]")) return;
         if (state === "closed") openDiscovering();
-        else if (state !== "preview-dialog") closeSearch();
         return;
       }
       if (event.key === "Escape" && isSearchOpen) {
@@ -261,10 +275,11 @@ export function GlobalSearch({
     requestIdRef.current += 1;
     setPlaceItems([]);
     setPlaceStatus("idle");
+    setCandidate(null); onCandidate?.(null);
     setQuery(value);
     setState(value.trim() ? "filtering" : "discovering");
     shouldFocusInputRef.current = true;
-  }, []);
+  }, [onCandidate]);
 
   const choosePlace = useCallback((item: PlaceCandidate) => {
     recordQuery(query || item.name);
@@ -293,7 +308,7 @@ export function GlobalSearch({
     if (event.key !== "Enter" || state !== "filtering") return;
     event.preventDefault();
     if (matchedRoutes[0]) openPreview(matchedRoutes[0]);
-    else if (placeItems[0]) choosePlace(placeItems[0]);
+    else if (placeItems[0]) previewPlace(placeItems[0]);
     else recordQuery(query);
   };
 
@@ -341,7 +356,7 @@ export function GlobalSearch({
         {state === "preview-dialog" ? null : isSearchOpen ? (
           <div className="global-search__header">
             <form
-              data-glass="surface" className="global-search__bar"
+              data-glass={isMobile ? "surface" : undefined} className="global-search__bar"
               role="search"
               onSubmit={(event) => event.preventDefault()}
             >
@@ -352,7 +367,8 @@ export function GlobalSearch({
                 autoComplete="off"
                 value={query}
                 aria-label="搜索地点或热门自驾路线"
-                placeholder={insertionLabel ? "搜索地点，添加到此路段" : placeholder}
+                placeholder={isMobile ? insertionLabel ?? placeholder : desktopHint}
+                title={insertionLabel ?? desktopHint}
                 onChange={(event) => applyQuery(event.target.value)}
                 onKeyDown={handleInputKeyDown}
               />
@@ -367,8 +383,9 @@ export function GlobalSearch({
                 >
                   <CloseIcon />
                 </button>
-              ) : <kbd>⌘ K</kbd>}
+              ) : null}
             </form>
+            {toolbarAction}
             <button
               type="button"
               className="global-search__close"
@@ -397,7 +414,7 @@ export function GlobalSearch({
         )}
 
         {state === "discovering" ? (
-          <div data-glass="desktop" className="global-search__panel global-search__discover-panel">
+          <div className="global-search__panel global-search__discover-panel">
             {insertionContext}
             {recentQueries.length ? (
               <section className="search-discovery-section">
@@ -438,7 +455,7 @@ export function GlobalSearch({
                   <button
                     key={route.id}
                     type="button"
-                    data-glass="inset" className="featured-route-card"
+                    data-glass={isMobile ? "inset" : undefined} className="featured-route-card"
                     onClick={() => openPreview(route)}
                   >
                     <span className="featured-route-card__preview">
@@ -453,6 +470,7 @@ export function GlobalSearch({
                     </span>
                     <strong>{route.name}</strong>
                     <small>约 {route.estimatedDistanceKilometers.toLocaleString("en-US")} km</small>
+                    <ChevronRight className="featured-route-card__arrow" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -461,12 +479,16 @@ export function GlobalSearch({
         ) : null}
 
         {state === "filtering" ? (
-          <div data-glass="desktop" className="global-search__panel global-search__filter-panel">
+          <div className="global-search__panel global-search__filter-panel">
             {insertionContext}
             <header className="search-filter-summary">
               <span>搜索结果</span>
-              {!insertionLabel ? <strong>{matchedRoutes.length} of {featuredRoutes.length} 条热门路线</strong> : null}
+              {!insertionLabel ? <strong>{matchedRoutes.length} 条热门路线</strong> : null}
             </header>
+            {catalog.filter(row => row.name.includes(query.trim())).map(row => (
+              <button key={row.id} type="button" className="search-route-result" data-search-option
+                onClick={async () => { if (await onOpenPlan?.(row.id)) closeSearch(false); }}>我的路线 · {row.name}</button>
+            ))}
             {matchedRoutes.map((route) => (
               <button
                 key={route.id}
@@ -490,17 +512,19 @@ export function GlobalSearch({
                 <button type="button" onClick={() => void runPlaceSearch(query)}>重试</button>
               </div>
             ) : null}
-            {placeItems.map((item) => (
+            {candidate && <button type="button" className="workspace-confirm-place"
+              disabled={isClosing} onClick={() => choosePlace(candidate)}>{confirmLabel || "确认添加"} · {candidate.name}</button>}
+            {placeItems.map((item, index) => (
               <button
                 type="button"
                 data-glass="inset" className="search-place-result"
                 data-search-option
                 key={item.id}
-                onClick={() => choosePlace(item)}
+                aria-pressed={candidate?.id === item.id} onClick={() => previewPlace(item)}
                 onKeyDown={handleOptionKeyDown}
               >
                 <FilledLocationIcon />
-                <span><strong>{item.name}</strong><small>{item.address}</small></span>
+                <span><strong>{index + 1}. {item.name}</strong><small>{item.address}</small></span>
               </button>
             ))}
           </div>

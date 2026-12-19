@@ -1,0 +1,408 @@
+// 在内存中打包合成入口，浏览器仅可读取本次打包结果及模拟响应。
+import { build } from "vite";
+import { chromium } from "@playwright/test";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+const bundles = await build({
+  configFile: false, envFile: false, publicDir: false, logLevel: "error",
+  resolve: { alias: { "@": process.cwd(), "@roadbook/map/web": resolve("../../packages/map/src/web.ts") } },
+  define: { "process.env": "{}" },
+  build: { write: false, minify: false, cssCodeSplit: false,
+    rollupOptions: { input: resolve("tests/workspace-browser.tsx") } },
+});
+const assets = new Map([bundles].flat().flatMap(b => b.output).map(item => ["/"+item.fileName,item]));
+const entry = [...assets.keys()].find(path => assets.get(path).isEntry);
+const style = [...assets.keys()].find(path => path.endsWith(".css"));
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+  for (const width of [760,761,390,1366]) {
+    const page = await browser.newPage({ viewport: { width, height:844 }, reducedMotion:"reduce" });
+    page.setDefaultTimeout(3500);
+    const errors = [], requests = [];
+    let account = null;
+    const content = {name:"合成路线", strategy:"highway", scope:"one-way", provider:"amap", legTravelModes:{},
+      controlPoints:[1,2].map(i => ({ id:"p"+i, latitude:30, longitude:100+i, name:"地点"+i, address:"测试" }))};
+    const copy = { id:"copy", version:1, name:content.name, updatedAt:"2026-12-18T00:00:00Z" };
+    page.on("pageerror", e => errors.push(e.message.slice(0,120)));
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== "http://localhost") return route.abort();
+      if (url.pathname === "/") return route.fulfill({contentType:"text/html", body:
+        `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="${style}"><body><script type="module" src="${entry}"></script>`});
+      if (url.pathname === "/featured-routes/golden-grand-loop.svg") {
+        return route.fulfill({ path: "public/featured-routes/golden-grand-loop.svg", contentType: "image/svg+xml" });
+      }
+      const item = assets.get(url.pathname);
+      if (item) return route.fulfill({ contentType:item.code ? "text/javascript":"text/css", body:item.code ?? item.source });
+      requests.push(url.pathname);
+      if (url.pathname === "/api/auth/context") return route.fulfill({json:{ csrf:"csrf", nonce:"test", emailEnabled:true, googleClientId:null }});
+      if (url.pathname === "/api/auth/session") return route.fulfill({json:{account}});
+      if (account) {
+        if (url.pathname === "/api/shared-routes") return route.fulfill({json:{version:3, content, allowFork:true}});
+        if (url.pathname === "/api/shared-routes/fork") return route.fulfill({json:copy});
+        if (url.pathname === "/api/route-plans") return route.fulfill({json:{plans:[copy],before:null}});
+        if (url.pathname === "/api/route-plans/copy") return route.fulfill({json:{...copy,content}});
+        if (url.pathname === "/api/route-plans/copy/shares") return route.fulfill({json:route.request().method() === "GET"
+          ? {shares:[],before:null} : {id:"copy",version:1,shareId:"synthetic",token:"b".repeat(64)}});
+        if (url.pathname === "/api/auth/logout") { account = null; return route.fulfill({json:{account:null}}); }
+      }
+      return route.abort();
+    });
+    try {
+      await page.goto("http://localhost/");
+      const button = name => page.getByRole("button",{name,exact:true});
+      await button("新建规划").waitFor();
+      assert.equal(await button("打开全局搜索").count(),1);
+      const layout = await page.locator(width <= 760 ? ".workspace-task-sheet" : ".workspace-route-panels").boundingBox();
+      assert(layout && layout.x >= 0 && layout.x + layout.width <= width && (width <= 760 ? layout.y > 220 : layout.x === 16));
+      const checkPanel = async selector => {
+        if (width <= 760) return;
+        const panel = await page.locator(selector).boundingBox();
+        const tools = await page.locator(".map-controls").boundingBox();
+        assert(panel && panel.x === 16 && panel.y === 16, selector);
+        assert(tools && panel.y + panel.height <= tools.y, "工作面板遮挡地图工具");
+      };
+      const checkLogin = async background => {
+        const login = page.getByRole("dialog", { name: "登录 Roadbook" });
+        assert.equal(await login.evaluate(node => node.matches(":modal")), width > 760);
+        if (width <= 760) return;
+        const box = await login.boundingBox();
+        assert(box && Math.abs(box.x * 2 + box.width - width) <= 2);
+        assert(Math.abs(box.y * 2 + box.height - page.viewportSize().height) <= 2);
+        await checkPanel(background);
+      };
+      await checkPanel(".workspace-route-panels");
+      const map = await page.locator("[data-created]").elementHandle();
+      await button("打开全局搜索").click();
+      const search = page.getByRole("searchbox");
+      if (width > 760) {
+        await page.locator(".featured-route-card img").first().evaluate(image => image.decode());
+        assert.equal(await page.locator(".global-search__header kbd").count(), 0);
+        assert.equal(await search.getAttribute("placeholder"), "搜索地点或路线");
+        const categories = page.locator(".search-category-row");
+        assert(await categories.evaluate(row => row.scrollWidth <= row.clientWidth));
+        const labels = await categories.getByRole("button").evaluateAll(items => items.map(item => item.offsetTop));
+        assert.equal(new Set(labels).size, 2);
+        const card = page.locator(".featured-route-card").first();
+        assert(await card.evaluate(node => {
+          const preview = node.querySelector("img").getBoundingClientRect();
+          const title = node.querySelector("strong").getBoundingClientRect();
+          return preview.width === 76 && title.left > preview.right && node.scrollWidth <= node.clientWidth;
+        }));
+        await button("G228").click();
+        assert.equal(await search.inputValue(), "G228");
+        await page.locator(".search-route-result").first().waitFor();
+        await button("清空搜索").click();
+        assert(await search.evaluate(node => node === document.activeElement));
+        await card.click();
+        await button("关闭路线预览").click();
+        await card.waitFor();
+      }
+      await search.fill("正在搜索");
+      await button("登录账号").click();
+      await button("关闭登录").waitFor();
+      await checkLogin(".workspace-route-panels");
+      await button("关闭登录").click();
+      assert.equal(await page.getByRole("searchbox").inputValue(),"正在搜索");
+      await button("返回上级").click();
+      const catalogStyle = width <= 760 ? await mobilePanelStyle(page) : null;
+      await button("新建规划").click();
+      const guidance = page.locator(".route-point-guidance p:visible");
+      const preference = page.getByRole("combobox", {name:/路线偏好/});
+      const checkGuidance = async expected => {
+        await guidance.waitFor();
+        assert.equal(await guidance.innerText(),expected);
+        assert(await guidance.evaluate(el => el.offsetHeight <= 21 && el.scrollWidth <= el.clientWidth));
+        assert.equal(await page.locator(".workspace-endpoints:visible, .address-list__hint:visible").count(),0);
+        assert.equal(await page.getByText("选择起点和终点后自动保存").count(),0);
+      };
+      await checkGuidance(width <= 760 ? "搜索地点选择起点" : "双击地图选择起点，或搜索地点");
+      if (catalogStyle) {
+        assert.deepEqual(await mobilePanelStyle(page), catalogStyle, "目录和规划页应共用面板、标题和搜索样式");
+        assert(await page.locator(".workspace-task-sheet").evaluate(el => el.getBoundingClientRect().top > innerHeight - 240));
+      }
+      if (width === 390) {
+        await page.locator("[data-created]").dblclick({position:{x:190,y:130}});
+        await checkGuidance("搜索地点选择起点");
+      }
+      for (const word of ["甲","乙"]) {
+        if (width === 1366 && word === "乙") {
+          await page.evaluate(() => {
+            const original = Storage.prototype.setItem;
+            Storage.prototype.setItem = function(key,value) {
+              if (key.startsWith("roadbook.route-plan.v1.")) {
+                Storage.prototype.setItem = original;
+                throw new DOMException("模拟存储空间不足", "QuotaExceededError");
+              }
+              return original.call(this,key,value);
+            };
+          });
+        }
+        assert.equal(await preference.count(),0);
+        assert.equal(await page.locator(".workspace-add-place:visible, .route-plan-append:visible, .address-row__drag:visible").count(),0);
+        await button("打开全局搜索").click();
+        await page.getByRole("searchbox").fill(word);
+        await page.locator(".search-place-result").first().click();
+        assert.equal(await page.evaluate(() => localStorage.getItem("roadbook.route-plan-catalog.v1")),null);
+        await page.locator(".workspace-confirm-place").click();
+        await button("打开全局搜索").waitFor();
+        if (word === "甲") {
+          await checkGuidance(width <= 760 ? "搜索地点选择终点" : "双击地图选择终点");
+          await button("甲的更多操作").click();
+          await button("替换起点").click();
+          await search.waitFor();
+          await page.waitForFunction(() => document.activeElement?.getAttribute("type") === "search");
+          await button("返回上级").click();
+        }
+      }
+      await checkGuidance(width <= 760 ? "搜索添加途经点，长按拖拽排序" : "双击地图添加途经点，长按拖拽排序");
+      if (width === 1366) {
+        await button("重试暂存").click();
+        await button("重试暂存").waitFor({state:"hidden"});
+      }
+      await button("乙的更多操作").click();
+      await button("替换终点").waitFor();
+      await page.keyboard.press("Escape");
+      await preference.click();
+      await page.getByRole("option", {name:"不走高速"}).click();
+      await page.getByRole("combobox", {name:"路线偏好，当前不走高速"}).waitFor();
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1") ?? "[]").length === 1);
+      if (width <= 760) await verifyStickySearch(page);
+      if (width === 390) await verifyTouchEditing(page);
+      await checkPanel(".workspace-route-panels");
+      assert(await map.evaluate(el => el.isConnected && el.dataset.created === "1"));
+      if (width > 760) {
+        await button("乙的更多操作").click();
+        await button("删除乙").click();
+        await page.getByText("删除整条路线？").waitFor();
+        await button("取消").click();
+        await button("乙的更多操作").waitFor();
+      }
+      await page.goBack();
+      await button("新建规划").waitFor();
+      if (width > 760) {
+        await page.getByRole("button", {name:/加载路线/}).first().click();
+        await button("乙的更多操作").click();
+        await button("删除乙").click();
+        await button("删除").click();
+        await button("新建规划").waitFor();
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1"))),[]);
+      }
+      if (width === 1366) {
+        await button("新建规划").click();
+        const canvas = page.locator("[data-created]");
+        await canvas.dblclick({position:{x:600,y:300}});
+        await page.locator(".address-row").first().waitFor();
+        await checkGuidance("双击地图选择终点");
+        await canvas.dblclick({position:{x:850,y:340}});
+        await page.locator(".address-row").nth(1).waitFor();
+        await checkGuidance("双击地图添加途经点，长按拖拽排序");
+        await page.locator(".address-row__more").first().click();
+        await button("替换起点").click();
+        await search.fill("新起点");
+        await page.locator(".search-place-result").first().click();
+        await page.locator(".workspace-confirm-place").click();
+        await button("新起点的更多操作").waitFor();
+        assert.equal(await page.locator(".address-row").count(),2);
+        const rows = page.locator(".address-row__select");
+        const from = await rows.first().boundingBox(), to = await rows.last().boundingBox();
+        await page.mouse.move(from.x+40,from.y+24);
+        await page.mouse.down();
+        await page.locator(".address-sequence.is-dragging").waitFor();
+        await page.mouse.move(to.x+40,to.y+28,{steps:12});
+        await page.mouse.up();
+        await page.locator(".address-sequence:last-of-type").getByText("新起点",{exact:true}).waitFor();
+      }
+      await page.goto("http://localhost/?r="+"a".repeat(64)+"&plan=private");
+      await button("登录后查看").waitFor();
+      await button("登录后查看").click();
+      await button("关闭登录").waitFor();
+      await checkLogin('section[aria-label="分享路线"]');
+      await button("关闭登录").click();
+      await button("登录后查看").waitFor();
+      assert(!requests.some(path => /shared-routes|route-plans|map\/route/.test(path)));
+      account = {id:"receiver", displayName:"接收者"};
+      await page.reload();
+      await button("保存到我的路线").waitFor();
+      await checkPanel('section[aria-label="分享路线"]');
+      assert(!requests.includes("/api/shared-routes/fork"));
+      assert(!requests.includes("/api/route-plans"));
+      await button("保存到我的路线").click();
+      await page.locator(".address-row__more").first().waitFor();
+      assert.equal(new URL(page.url()).search,"");
+      assert.equal(requests.filter(path => path === "/api/shared-routes/fork").length,1);
+      await button("分享").click();
+      await button("生成分享链接").waitFor();
+      await checkPanel(".workspace-task-sheet__body");
+      await button("生成分享链接").click();
+      await page.getByLabel("分享链接",{exact:true}).waitFor();
+      assert.equal(await page.getByLabel("分享链接",{exact:true}).inputValue(),"http://localhost/?r="+"b".repeat(64));
+      await button("关闭").click();
+      if (width > 760) {
+        await page.keyboard.press("Control+k");
+        await search.waitFor();
+        const avatar = await button("账号：接收者").boundingBox();
+        assert(avatar && avatar.width === 44 && avatar.height === 44);
+        await button("返回上级").click();
+      }
+      await button("账号：接收者").click();
+      await button("退出登录").click();
+      await button("登录账号").waitFor();
+      assert.equal(await page.getByText("合成路线",{exact:true}).count(),0);
+      if (width === 390) await verifyMobileCatalog(page);
+      assert.deepEqual(errors,[]);
+      console.log(width, "目录、搜索、建档、地图复用、返回、匿名邀请、只读、副本、再次分享和退出通过");
+    } catch(e) {
+      console.log(width, errors.slice(0,3), (await page.locator("body").innerText()).slice(0,200));
+      throw e;
+    } finally { await page.close(); }
+  }
+} finally { await browser.close(); }
+
+async function verifyStickySearch(page) {
+  const body = page.locator(".workspace-task-sheet__body");
+  // 按实际坐标点击，避免定位器自动滚动而错过点位盖住搜索栏的情况。
+  for (const name of ["登录账号", "打开全局搜索"]) {
+    const offset = await body.evaluate(el => {
+      const row = el.querySelector(".address-row");
+      el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top + 12;
+      return el.scrollTop;
+    });
+    assert(offset > 0);
+    const target = page.getByRole("button", {name, exact:true});
+    const {x,y} = await target.evaluate(button => {
+      const box = button.getBoundingClientRect();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      const row = document.querySelector(".address-row").getBoundingClientRect();
+      if (y < row.top || y > row.bottom) throw new Error(`吸顶栏点击位置 ${y} 未落在地址行 ${row.top}–${row.bottom}`);
+      if (!button.contains(document.elementFromPoint(x,y))) throw new Error("地址行拦截了吸顶栏点击");
+      return {x,y};
+    });
+    await page.mouse.click(x,y);
+    const login = name === "登录账号";
+    await (login ? page.getByRole("dialog", {name:"登录 Roadbook"}) : page.getByRole("searchbox")).waitFor();
+    await page.getByRole("button", {name:login ? "关闭登录" : "返回上级", exact:true}).click();
+    await target.waitFor();
+    await page.locator('.workspace-task-sheet[data-page="planning"]').waitFor();
+    await page.waitForFunction(top => Math.abs(document.querySelector(".workspace-task-sheet__body").scrollTop - top) < 2, offset);
+  }
+}
+
+async function verifyTouchEditing(page) {
+  const sheet = page.locator(".workspace-task-sheet");
+  await sheet.locator(".workspace-task-sheet__handle").press("ArrowUp");
+  // 切换偏好会滚动正文，展开后等滚动位置复位再读取触控坐标。
+  await page.waitForFunction(() => document.querySelector(".workspace-task-sheet__body").scrollTop === 0);
+  const rows = page.locator(".address-row__select");
+  const first = await rows.first().boundingBox(), last = await rows.last().boundingBox();
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => session.send("Input.dispatchTouchEvent", {
+    type, touchPoints: type === "touchEnd" ? [] : [{x, y}],
+  });
+  await touch("touchStart",first.x+70,first.y+24);
+  await page.locator(".address-sequence.is-dragging").waitFor();
+  await touch("touchMove",last.x+70,last.y+32);
+  await page.waitForFunction(() => document.querySelector(".address-sequence.is-dragging")?.style.transform.includes("translate"));
+  await touch("touchEnd");
+  await rows.first().getByText("乙",{exact:true}).waitFor();
+  assert.equal(await sheet.getAttribute("data-detent"), "expanded");
+  await page.waitForFunction(() => !document.querySelector(".address-sequence[style*='translate']"));
+  await touch("touchStart",first.x+130,first.y+24);
+  await touch("touchMove",first.x+36,first.y+24);
+  await touch("touchEnd");
+  await page.getByRole("alertdialog").getByRole("button", {name:"取消"}).click();
+  assert.equal(await rows.count(),2);
+  await session.detach();
+}
+
+async function verifyMobileCatalog(page) {
+  // 仅在本地模拟浏览器中构造长目录，左滑后取消，不提交删除。
+  await page.addInitScript(() => {
+    const plans = Array.from({length: 13}, (_, i) => {
+      const date = new Date();
+      date.setDate(date.getDate() - Math.floor(i / 2));
+      date.setHours(20 - i, 30, 0, 0);
+      return {id: "catalog-" + i, name: i ? "模拟路线 " + i : "天府广场到成都大熊猫繁育研究基地的长路线名称",
+        updatedAt: date.toISOString(), schemaVersion: 1, controlPointCount: 4, loadable: true};
+    });
+    localStorage.setItem("roadbook.route-plan-catalog.v1", JSON.stringify(plans));
+  });
+  await page.goto("http://localhost/");
+  const sheet = page.locator('.workspace-task-sheet[data-page="catalog"]');
+  const rows = sheet.locator(".plan-row");
+  await sheet.locator(".workspace-task-sheet__navigation .plan-selector__count").filter({hasText: /^13$/}).waitFor();
+  const create = page.getByRole("button", {name: "新建规划", exact: true});
+  const handle = sheet.locator(".workspace-task-sheet__handle");
+  assert.equal(await rows.count(), 13);
+  assert.equal(await create.count(), 1);
+  for (const width of [320, 760, 440]) {
+    await page.setViewportSize({width, height: 844});
+    const title = await sheet.locator("h1").boundingBox();
+    const action = await create.boundingBox();
+    const search = await sheet.locator(".global-search__toolbar").boundingBox();
+    const first = await rows.first().boundingBox();
+    assert(title && action && search && first);
+    assert(title.x + title.width <= action.x && Math.abs(title.y + title.height / 2 - action.y - action.height / 2) < 1);
+    assert(action.height >= 44 && action.y + action.height <= search.y && action.x + action.width <= width - 10);
+    assert(first.y - search.y - search.height < 50, "搜索后不应有空操作行");
+    assert(await sheet.locator(".workspace-task-sheet__body").evaluate(node => node.scrollWidth === node.clientWidth));
+  }
+  await handle.press("ArrowDown");
+  assert.equal(await sheet.getAttribute("data-detent"), "compact");
+  assert(!await create.isVisible());
+  await handle.press("ArrowUp");
+  await handle.press("ArrowUp");
+  assert.equal(await sheet.getAttribute("data-detent"), "expanded");
+  await rows.last().scrollIntoViewIfNeeded();
+  await sheet.locator(".workspace-task-sheet__body").evaluate(node => { node.scrollTop = 0; });
+  const box = await rows.first().boundingBox();
+  assert(box);
+  const x = box.x + box.width - 24, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y, {steps: 8});
+  await page.mouse.up();
+  await page.getByRole("alertdialog").getByRole("button", {name:"取消"}).click();
+  assert.equal(await rows.count(), 13);
+  await create.click();
+  await page.getByText("搜索地点选择起点", {exact:true}).waitFor();
+  await page.getByRole("button", {name:"返回上一级"}).click();
+  await rows.first().waitFor();
+  assert.equal(await rows.count(), 13);
+
+  // 使用独立的模拟定位结果，不申请设备权限。
+  await page.goto("http://localhost/?testOrigin=precise");
+  await create.click();
+  await page.getByText("从天府广场出发", {exact:true}).waitFor();
+  await page.getByText("搜索地点选择终点", {exact:true}).waitFor();
+  await page.getByRole("button", {name:"更换起点"}).click();
+  await page.getByRole("searchbox").fill("甲");
+  await page.locator(".search-place-result").first().click();
+  await page.locator(".workspace-confirm-place").click();
+  await page.getByRole("button", {name:"甲的更多操作"}).waitFor();
+  assert.equal(await page.locator(".address-row").count(),1);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1")).length), 13);
+}
+
+async function mobilePanelStyle(page) {
+  const panel = page.locator(".workspace-task-sheet");
+  await panel.locator(".workspace-task-sheet__navigation h1").waitFor();
+  // 搜索收起时 React 会复用工具栏节点，等高度、颜色过渡结束后比较最终布局。
+  await panel.locator(".global-search__toolbar").evaluate(async bar => {
+    await Promise.allSettled(bar.getAnimations({subtree:true})
+      .filter(animation => animation instanceof CSSTransition).map(animation => animation.finished));
+  });
+  return panel.evaluate(sheet => {
+    const title = getComputedStyle(sheet.querySelector("h1"));
+    const bar = sheet.querySelector(".global-search__toolbar");
+    const input = getComputedStyle(bar.querySelector(".global-search__trigger span"));
+    const account = bar.querySelector("button[aria-label='登录账号']");
+    return {
+      surface: getComputedStyle(sheet, "::before").backgroundImage,
+      title: [title.fontSize, title.fontWeight, title.lineHeight],
+      bar: [bar.offsetHeight, getComputedStyle(bar).backgroundColor, getComputedStyle(bar).boxShadow],
+      input: [input.fontSize, input.fontWeight, input.color],
+      account: [account.offsetWidth, account.offsetHeight],
+    };
+  });
+}

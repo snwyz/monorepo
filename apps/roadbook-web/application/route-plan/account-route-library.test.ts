@@ -70,7 +70,11 @@ it("新建空白不上传，连续编辑合并，重复分享复用回执，切�
   const { library, save } = setup();
   const empty = createRoutePlan(plan.id);
   library.register(empty, "amap");
-  library.stage(empty, "amap", false);
+  expect(library.owns(empty.id)).toBe(false);
+  expect(() => library.stage(empty, "amap", false)).toThrow();
+  expect(() => library.adopt({ ...plan, controlPoints: plan.controlPoints.slice(0,1) }, "amap", false)).toThrow();
+  expect(localStorage.length).toBe(0);
+  library.register(plan, "amap");
   await vi.advanceTimersByTimeAsync(1200);
   expect(save).not.toHaveBeenCalled();
   library.stage({ ...plan, name: "临时" }, "amap", false);
@@ -91,7 +95,7 @@ it("保存时继续编辑，按版本串行提交，分享等待最新修订", a
   const { library, save } = setup();
   const first = Promise.withResolvers<{id: string; version: number}>();
   save.mockReturnValueOnce(first.promise);
-  library.register(createRoutePlan(plan.id), "amap");
+  library.register(plan, "amap");
   const pending = library.publish(plan, "amap", false);
   const latest = library.publish({ ...plan, name: "最新" }, "amap", false);
   expect(save).toHaveBeenCalledTimes(1);
@@ -104,7 +108,7 @@ it("保存时继续编辑，按版本串行提交，分享等待最新修订", a
 
 it("断网丢失新建回执，重载后用原幂等键重试，后续修改不重复新建", async () => {
   const { library, save, stop } = setup();
-  library.register(createRoutePlan(plan.id), "amap");
+  library.register(plan, "amap");
   save.mockRejectedValueOnce(new Error("断网"));
   await expect(library.publish(plan, "amap", false)).rejects.toThrow("断网");
   expect(library.issue(plan.id)).toBe("retry");
@@ -160,4 +164,26 @@ it("刷新后保留版本冲突，自动重连不会覆盖云端", async () => {
   expect(next.library.issue(plan.id)).toBe("conflict");
   expect((await next.library.open(plan.id)).plan.name).toBe("离线编辑");
   expect(next.save).not.toHaveBeenCalled();
+});
+
+it("删除等待在途创建回执，期间拒绝新写入，迟到目录不复活路线", async () => {
+  const { library, api, save, list } = setup();
+  const first = Promise.withResolvers<{id:string;version:number}>();
+  const page = Promise.withResolvers<{plans:typeof remote[];before:null}>();
+  save.mockReturnValueOnce(first.promise);
+  const remove = vi.spyOn(api, "remove").mockResolvedValue(remote);
+  library.register(plan,"amap");
+  const writing = library.publish(plan,"amap",false);
+  const deleting = library.remove(plan.id);
+  expect(remove).not.toHaveBeenCalled();
+  expect(() => library.stage(plan,"amap",false)).toThrow();
+  list.mockReturnValueOnce(page.promise);
+  const refresh = library.refresh();
+  first.resolve(remote);
+  await Promise.all([writing,deleting]);
+  page.resolve({plans:[remote],before:null});
+  await refresh;
+  expect(remove).toHaveBeenCalledWith(remote.id,remote.version);
+  expect(library.catalog([])).toHaveLength(0);
+  expect(localStorage.length).toBe(0);
 });

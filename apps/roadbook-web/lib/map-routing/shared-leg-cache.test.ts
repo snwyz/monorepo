@@ -13,7 +13,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks();
 const points = [{id:"a", latitude:30,longitude:104},{id:"b",latitude:30.01,longitude:104.01}];
 const token = "a".repeat(64);
 const headers = { "x-route-share": token };
-it.each(["amap","tencent"])("%s 浏览器命中、跨访客共享、过期重算，令牌不进入 URL", async provider => {
+it.each(["amap","tencent"])("%s 浏览器逐次鉴权、服务端复用、过期重算，令牌不进入 URL", async provider => {
   vi.useFakeTimers();
   vi.stubGlobal("window", {setTimeout,clearTimeout});
   vi.mocked(requestAmapWebService).mockResolvedValue({ok:true,data:{status:"1",sensitive:"discard",route:{paths:[
@@ -49,11 +49,11 @@ it.each(["amap","tencent"])("%s 浏览器命中、跨访客共享、过期重算
   };
   const first = adapter();
   await run(first); await run(first);
-  expect(reads).toBe(1);
+  expect(reads).toBe(2);
   await vi.advanceTimersByTimeAsync(1200000);
   const second = adapter();
   await run(second);
-  expect(reads).toBe(2);
+  expect(reads).toBe(3);
   expect(service).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(600001);
   await run(second);
@@ -68,4 +68,20 @@ it("撤销链接拒绝算路，浏览器无法通过通用代理写入内部缓�
   const forged = new Request("http://localhost/api/internal/route-leg-cache",{method:"POST",body:"{}"});
   expect((await createRouteBackendProxy()(forged)).status).toBe(404);
   expect(transport).toHaveBeenCalledTimes(1);
+});
+
+it.each([401, 404])("旁路算路后再次验证，失权 %i 不返回道路，只转交会话", async status => {
+  const transport = vi.fn().mockResolvedValueOnce(Response.json({status:"bypass"}))
+    .mockResolvedValueOnce(Response.json({}, {status}));
+  vi.stubGlobal("fetch",transport);
+  vi.mocked(requestAmapWebService).mockResolvedValue({ok:true,data:{status:"1",route:{paths:[]}}});
+  const cookie = "rb_session=" + "b".repeat(43);
+  const req = new NextRequest("http://localhost/api/amap/route?from=30,104&to=30.01,104.01&mode=driving", {
+    headers:{...headers,cookie:cookie+"; rb_login=private; unrelated=private"},
+  });
+  const result = await amap(req);
+  expect(result.status).toBe(status);
+  expect(await result.json()).not.toHaveProperty("route");
+  for (const [,init] of transport.mock.calls) expect(new Headers(init.headers).get("cookie")).toBe(cookie);
+  expect(transport).toHaveBeenCalledTimes(2);
 });

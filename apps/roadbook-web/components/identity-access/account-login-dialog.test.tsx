@@ -26,7 +26,7 @@ describe("真实登录面板交互", () => {
     vi.spyOn(authBrowserClient, "verify").mockResolvedValue({ account });
     const complete = vi.fn();
     render(<AccountLoginDialog onClose={vi.fn()} onAuthenticated={complete} />);
-    fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "a@example.com" } });
+    fireEvent.change(await screen.findByLabelText("邮箱"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
     await screen.findByText("验证码已发送，请查收邮件。");
     const code = await screen.findByLabelText("邮箱验证码");
@@ -40,7 +40,7 @@ describe("真实登录面板交互", () => {
     vi.spyOn(authBrowserClient, "verify").mockRejectedValue(new LoginRequestError("invalid-code", "验证码不正确，请检查后再试。"));
     const complete = vi.fn();
     render(<AccountLoginDialog onClose={vi.fn()} onAuthenticated={complete} />);
-    fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "a@example.com" } });
+    fireEvent.change(await screen.findByLabelText("邮箱"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
     await screen.findByText("验证码已发送，请查收邮件。");
     fireEvent.change(await screen.findByLabelText("邮箱验证码"), { target: { value: "123456" } });
@@ -63,7 +63,7 @@ describe("真实登录面板交互", () => {
   it("发送结果未知时不声称邮件已送达", async () => {
     vi.mocked(authBrowserClient.send).mockResolvedValue({ challengeId: "challenge", expiresAt: Date.now() + 300000, resendAt: Date.now() + 60000, deliveryStatus: "unknown" });
     render(<AccountLoginDialog onClose={vi.fn()} onAuthenticated={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "a@example.com" } });
+    fireEvent.change(await screen.findByLabelText("邮箱"), { target: { value: "a@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("发送结果尚未确认");
     expect(screen.getByLabelText("邮箱验证码")).toBeEnabled();

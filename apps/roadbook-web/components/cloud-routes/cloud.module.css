@@ -18,9 +18,9 @@
   position: absolute;
   z-index: 12;
   top: 16px;
-  right: 16px;
+  left: 16px;
   width: 324px;
-  max-height: calc(100dvh - 32px);
+  max-height: var(--workspace-panel-height, calc(100dvh - 32px));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 14px;
@@ -62,7 +62,13 @@
   background: var(--rb-color-ink);
   color: var(--rb-color-surface);
 }
-.publication { max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.publication {
+  display: grid; gap: 14px; padding: 20px; background: var(--rb-color-surface); color: var(--rb-color-ink);
+  font-size: 14px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.publication h2 { font-size: 20px; font-weight: 600; }
+.publication > button { min-height: 44px; border-radius: 12px; }
+.publication > button:last-child { background: var(--rb-color-surface-subtle); }
 .publication .panel {
   position: static;
   padding: 0;

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { cloudClient, HistoryEntry, Link, Saved } from "@/infrastructure/route-plan/cloud-routes";
 import styles from "./cloud.module.css";
 
-export function VersionActions({ page, api, saved, run, onOpen }: {
+export function VersionActions({ page, api, saved, run, onOpen, isCurrent }: {
+  isCurrent?: () => boolean;
   page: "history" | "share"; api: ReturnType<typeof cloudClient>; saved: Saved;
   run: (task: () => Promise<void>) => Promise<void>; onOpen: (next: Saved) => void;
 }) {
@@ -41,10 +42,11 @@ export function VersionActions({ page, api, saved, run, onOpen }: {
   </>;
   return <>
     <h1>分享版本 V{version}</h1>
-    <p>拿到链接的人都能查看本版的地点和地址。道路会重新计算，可能发生变化。请先确认没有不想公开的位置。</p>
+    <p>持有链接的人登录后可查看本版的地点和地址。道路会重新计算，可能发生变化。请先确认没有不想公开的位置。</p>
     {saved.content.controlPoints.length >= 2 ? <>
       <label><input type="checkbox" checked={allow} onChange={e => setAllow(e.target.checked)} /> 允许他人保存独立副本</label>
       <button className={styles.primary} onClick={() => run(async () => {
+        if (isCurrent && !isCurrent()) throw new Error("路线已变化，请返回后重新确认分享版本");
         const result = await api.share(id, version, allow);
         if (!result.token || !result.shareId) throw new Error("未获取到分享链接");
         setGenerated({ id: result.shareId, url: location.origin + "/?r=" + result.token });
@@ -63,6 +65,7 @@ export function VersionActions({ page, api, saved, run, onOpen }: {
     {links.map(link => <div className={styles.line} key={link.id}>
       <strong>V{link.version} · {link.allowFork ? "可保存" : "仅查看"}<small>{new Date(link.createdAt).toLocaleString("zh-CN")}</small></strong>
       <button onClick={() => run(async () => {
+        if (!window.confirm("撤销 V" + link.version + " 于 " + new Date(link.createdAt).toLocaleString("zh-CN") + " 生成的这条链接？已保存的副本不受影响。")) return;
         await api.revoke(link.id);
         if (generated?.id === link.id) setGenerated(undefined);
         setNote("已取消分享"); setRefresh(n => n + 1);

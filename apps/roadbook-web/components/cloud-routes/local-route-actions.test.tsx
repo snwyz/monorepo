@@ -45,7 +45,7 @@ it("原有草稿分享前先取得确认，取消不会上传", async () => {
 });
 
 it("同步白名单快照后等待确认生成固定版本链接", async () => {
-  library.register(createRoutePlan(plan.id), "tencent");
+  library.register(plan, "tencent");
   request.mockResolvedValueOnce(response({ id: "remote", version: 1 }))
     .mockResolvedValueOnce(response({ shares: [], before: null }));
   render(ui(false));
@@ -67,7 +67,7 @@ it("同步白名单快照后等待确认生成固定版本链接", async () => {
 });
 
 it("断网时禁止生成链接，重试沿用同一幂等键", async () => {
-  library.register(createRoutePlan(plan.id), "tencent");
+  library.register(plan, "tencent");
   request.mockRejectedValueOnce(new TypeError("网络中断"))
     .mockResolvedValueOnce(response({ id: "remote", version: 1 })).mockResolvedValueOnce(response({ shares: [], before: null }));
   render(ui(false));

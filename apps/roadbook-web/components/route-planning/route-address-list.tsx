@@ -18,18 +18,18 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { RouteLegTravelModes, RouteTravelMode, WebMapProvider } from "@roadbook/map/web";
-import { CloudSunIcon, GripVerticalIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { CloudSunIcon, Ellipsis, GripVerticalIcon, Replace } from "lucide-react";
+import { type CSSProperties, type ReactNode, useRef } from "react";
 
-import { ChevronDownIcon, CloseIcon, NavigationIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { NavigationIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { useMobileSwipeRemoval } from "@/components/ui/use-mobile-swipe-removal";
-import type { ControlPoint } from "@/domain/route-planning/model";
+import { type ControlPoint } from "@/domain/route-planning/model";
 import { createMapNavigationUri } from "@/lib/map-navigation/map-navigation-uri";
 import { getRouteLegTravelMode, routeTravelModeLabels } from "@/domain/route-planning/route-leg-travel-mode";
 import { RouteTravelModeIcon } from "./route-travel-mode-icon";
 
 interface RouteAddressListProps {
-  strategyControl?: ReactNode;
   routeActions?: ReactNode;
   provider: WebMapProvider;
   controlPoints: ControlPoint[];
@@ -45,6 +45,7 @@ interface RouteAddressListProps {
   onAppendWaypoint: () => void;
   addWaypointDisabledReason?: string;
   onReorder: (activeId: string, overId: string) => void;
+  onReplaceEndpoint: (index: number) => void;
   onRemove: (id: string) => void;
 }
 
@@ -64,6 +65,7 @@ interface SortableAddressSequenceProps {
   onSelectRouteLeg: (id: string) => void;
   onAddWaypoint: (fromId: string, toId: string) => void;
   addWaypointDisabledReason?: string;
+  onReplaceEndpoint: (index: number) => void;
   onRemove: (id: string) => void;
 }
 
@@ -83,6 +85,7 @@ function SortableAddressSequence({
   onSelectRouteLeg,
   onAddWaypoint,
   addWaypointDisabledReason,
+  onReplaceEndpoint,
   onRemove,
 }: SortableAddressSequenceProps) {
   const {
@@ -93,6 +96,8 @@ function SortableAddressSequence({
     transition,
     isDragging,
   } = useSortable({ id: point.id });
+  const endpoint = index === 0 ? "起点" : index === controlPointCount - 1 ? "终点" : null;
+  const openingSearch = useRef(false);
   const legId = nextPoint ? `${point.id}:${nextPoint.id}` : null;
   const isUnresolved = point.address === "未识别地址" || point.address === "地址解析中…";
   const verticalTransform = transform ? { ...transform, x: 0 } : null;
@@ -150,14 +155,14 @@ function SortableAddressSequence({
             {...listeners}
             onClick={handleSelectClick}
             aria-pressed={isSelected}
-            title="点击定位，长按拖拽排序"
+            title={controlPointCount > 1 ? "点击定位，长按拖拽排序" : "点击定位"}
           >
             <span className="point-number">{index + 1}</span>
             <span className="address-row__copy">
               <span className="address-row__title"><strong>{point.name}</strong></span>
               <small>{point.address}</small>
             </span>
-            <span className="address-row__drag" aria-hidden="true"><GripVerticalIcon /></span>
+            {controlPointCount > 1 && <span className="address-row__drag" aria-hidden="true"><GripVerticalIcon /></span>}
           </button>
           <button
             type="button"
@@ -182,16 +187,37 @@ function SortableAddressSequence({
           >
             <NavigationIcon />
           </a>
-          <button
-            type="button"
-            className="address-row__delete"
-            title={isPending ? "取消本次选点" : "删除点位"}
-            aria-label={`${isPending ? "取消" : "删除"}${point.name}`}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => onRemove(point.id)}
-          >
-            <CloseIcon />
-          </button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="address-row__more" title="更多操作" aria-label={`${point.name}的更多操作`}
+                onPointerDown={(event) => event.stopPropagation()}>
+                <Ellipsis size={18} aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent placement="bottomRight" className="route-point-menu" aria-label="点位操作"
+              onPointerDown={(event) => event.stopPropagation()}
+              onCloseAutoFocus={(event) => {
+                if (openingSearch.current) event.preventDefault();
+                openingSearch.current = false;
+              }}>
+              {endpoint && !isPending && (
+                <PopoverClose asChild>
+                  <button type="button" onClick={() => {
+                    openingSearch.current = true;
+                    onReplaceEndpoint(index);
+                  }}>
+                    <Replace size={16} aria-hidden="true" />替换{endpoint}
+                  </button>
+                </PopoverClose>
+              )}
+              <PopoverClose asChild>
+                <button type="button" className="route-point-menu__remove"
+                  aria-label={`${isPending ? "取消" : "删除"}${point.name}`} onClick={() => onRemove(point.id)}>
+                  <TrashIcon />{isPending ? "取消本次选点" : "删除点位"}
+                </button>
+              </PopoverClose>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
       {controlPointCount > 1 && nextPoint && legId ? (
@@ -222,7 +248,6 @@ function SortableAddressSequence({
 }
 
 export function RouteAddressList({
-  strategyControl,
   routeActions,
   provider,
   controlPoints,
@@ -237,10 +262,10 @@ export function RouteAddressList({
   onAddWaypoint,
   addWaypointDisabledReason,
   onReorder,
+  onReplaceEndpoint,
   onRemove,
   onAppendWaypoint,
 }: RouteAddressListProps) {
-  const [collapsed, setCollapsed] = useState(true);
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: {
@@ -265,25 +290,7 @@ export function RouteAddressList({
   };
 
   return (
-    <aside data-glass="desktop" className={`address-list widget${controlPoints.length === 0 ? " is-empty" : ""}${collapsed ? " is-collapsed" : ""}`} aria-label="路线顺序">
-      <header className="widget-title address-list__header address-list__header--desktop">
-        <div><small>路线顺序</small></div>
-        {strategyControl}
-        <span className="count-badge">{controlPoints.length}/20</span>
-      </header>
-      <button
-        type="button"
-        className="widget-title address-list__header address-list__toggle"
-        aria-expanded={!collapsed}
-        aria-label={`${collapsed ? "展开" : "收起"}路线顺序`}
-        onClick={() => setCollapsed((value) => !value)}
-      >
-        <span><small>路线顺序</small></span>
-        <span className="address-list__toggle-summary">
-          <span className="count-badge">{controlPoints.length}/20</span>
-          <ChevronDownIcon className={collapsed ? undefined : "is-rotated"} />
-        </span>
-      </button>
+    <aside data-glass="desktop" className="address-list widget" aria-label="路线顺序">
       {routeActions}
       <DndContext
         sensors={sensors}
@@ -316,18 +323,18 @@ export function RouteAddressList({
                   onSelectRouteLeg={onSelectRouteLeg}
                   onAddWaypoint={onAddWaypoint}
                   addWaypointDisabledReason={addWaypointDisabledReason}
+                  onReplaceEndpoint={onReplaceEndpoint}
                   onRemove={onRemove}
                 />
               );
             })}
-            <button type="button" className="route-plan-append" onClick={onAppendWaypoint}
+            {controlPoints.length >= 2 && <button type="button" className="route-plan-append" onClick={onAppendWaypoint}
               disabled={Boolean(addWaypointDisabledReason)} title={addWaypointDisabledReason}>
               <PlusIcon />添加途经点
-            </button>
+            </button>}
           </div>
         </SortableContext>
       </DndContext>
-      <footer className="address-list__hint">点击点位可定位；长按拖拽即可调整顺序，首项自动作为起点。</footer>
     </aside>
   );
 }

@@ -48,6 +48,10 @@ it("登录后新建并编辑自动上传，退出后目录和地图都不显示�
   const { result, rerender, unmount } = renderHook(useWorkspace, { initialProps: { owner: "a" } });
   await act(async () => { await result.current.workspace.addPlaceCandidate(point); });
   await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+  expect(writes()).toHaveLength(0);
+  expect(localStorage.length).toBe(0);
+  await act(async () => { await result.current.workspace.addPlaceCandidate({ ...point, coordinate: { ...point.coordinate, longitude: 105 } }); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
   expect(writes()).toHaveLength(1);
   expect(writes()[0][0]).toBe("/api/route-plans");
   expect(result.current.routes.catalog).toHaveLength(2);
@@ -61,6 +65,10 @@ it("登录后新建并编辑自动上传，退出后目录和地图都不显示�
 it("游客编辑与普通登录不上传，打开其他设备路线恢复地图、往返意图和版本", async () => {
   const { result, rerender, unmount } = renderHook(useWorkspace, { initialProps: { owner: undefined as string | undefined } });
   await act(async () => { await result.current.workspace.addPlaceCandidate(point); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+  expect(writes()).toHaveLength(0);
+  expect(localStorage.length).toBe(0);
+  await act(async () => { await result.current.workspace.addPlaceCandidate({ ...point, coordinate: { ...point.coordinate, longitude: 105 } }); });
   await act(async () => { await vi.advanceTimersByTimeAsync(500); });
   await act(async () => { rerender({ owner: "a" }); });
   await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
@@ -112,4 +120,60 @@ it("游客点顶部分享，登录后只同步当前路线，生成链接仍需�
   expect(writes().map(([url]) => url)).toEqual(["/api/route-plans"]);
   view.unmount();
   login.owner = "";
+});
+
+it.each(["a", undefined])("14 条路线反复空白、单点和重复地点退出均不建档，归属 %s", async owner => {
+  const rows = Array.from({length:14}, (_,index) => ({...remote, id:"test-"+index, schemaVersion:1, controlPointCount:2}));
+  if (owner) fetchRoute.mockResolvedValueOnce(Response.json({plans:rows,before:null}));
+  else localStorage.setItem("roadbook.route-plan-catalog.v1", JSON.stringify(rows));
+  const { result, unmount } = renderHook(useWorkspace,{initialProps:{ owner }});
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(result.current.routes.catalog).toHaveLength(14);
+  for (let i=0; i<3; i++) {
+    act(() => { result.current.workspace.createPlan(false); });
+    act(() => { result.current.workspace.leavePlan(); });
+    act(() => { result.current.workspace.createPlan(false); });
+    act(() => { result.current.workspace.addPlaceCandidate(point); result.current.workspace.addPlaceCandidate(point); });
+    expect(result.current.workspace.activePlan?.controlPoints).toHaveLength(1);
+    expect(result.current.workspace.canUndo).toBe(false);
+    act(() => { result.current.workspace.leavePlan(); });
+  }
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  expect(result.current.routes.catalog).toHaveLength(14);
+  expect(writes()).toHaveLength(0);
+  expect(localStorage.length).toBe(owner ? 0 : 1);
+  unmount();
+});
+
+it("精确定位仅提供候选，目的地确认后一次建档，删除最后一段不能写单点", async () => {
+  const { result } = renderHook(useWorkspace, {initialProps:{ owner:"a" }});
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  adapter.resolveCurrentLocation.mockResolvedValueOnce({ approximate:false, coordinate:{ latitude:30, longitude:103 } });
+  await act(async () => { result.current.workspace.createPlan(); });
+  expect(result.current.workspace.candidateOrigin?.longitude).toBe(103);
+  expect(result.current.workspace.activePlan?.controlPoints).toHaveLength(0);
+  expect(localStorage.length).toBe(0);
+  act(() => { result.current.workspace.addPlaceCandidate(point); });
+  const points = result.current.workspace.activePlan!.controlPoints;
+  expect(points.map(p => p.longitude)).toEqual([103,104]);
+  act(() => { result.current.workspace.removeControlPoint(points[0].id); });
+  expect(result.current.workspace.activePlan!.controlPoints).toEqual(points);
+  await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+  expect(writes()).toHaveLength(1);
+});
+
+it("手选起点优先于迟到定位，普通登录不接管临时草稿", async () => {
+  const { result, rerender } = renderHook(useWorkspace, {initialProps:{ owner:undefined as string | undefined }});
+  const location = Promise.withResolvers<unknown>();
+  adapter.resolveCurrentLocation.mockReturnValueOnce(location.promise);
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  act(() => { result.current.workspace.createPlan(); });
+  act(() => { result.current.workspace.addPlaceCandidate(point, false); });
+  await act(async () => { location.resolve({approximate:false,coordinate:{ latitude:25,longitude:103 }}); });
+  await act(async () => { rerender({owner:"a"}); });
+  act(() => { result.current.workspace.addPlaceCandidate({ ...point, coordinate:{latitude:30, longitude:105} }); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(result.current.workspace.activePlan?.controlPoints.map(p => p.longitude)).toEqual([104,105]);
+  expect(result.current.workspace.catalog).toHaveLength(1);
+  expect(writes()).toHaveLength(0);
 });

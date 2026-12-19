@@ -1,51 +1,94 @@
-import { useMemo, type ReactNode } from "react";
-import { RouteMap } from "@/components/route-presentation/route-map";
-import { draftFrom, useCloudMap, useCloudTrajectory } from "@/hooks/use-cloud-trajectory";
-import type { Saved } from "@/infrastructure/route-plan/cloud-routes";
-import { RoutePoints } from "./cloud-route-points";
-import styles from "./cloud.module.css";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useAccountAccess } from "@/components/identity-access/account-entry";
+import { cloudClient, type Preview } from "@/infrastructure/route-plan/cloud-routes";
+import type { useRoutePlanningWorkspace } from "@/hooks/use-route-planning-workspace";
+import { useCloudTrajectory } from "@/hooks/use-cloud-trajectory";
+import { createRoutePlan } from "@/domain/route-planning/model";
 
 export function openRouteWorkspace(planId?: string) {
   window.history.replaceState(null, "", planId ? "/?plan=" + encodeURIComponent(planId) : "/");
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 
-const noop = () => {};
-interface Props {
-  initial: Saved;
-  shareToken: string;
-  children?: ReactNode;
-}
-
-export function SharedRoutePreview({ initial, shareToken, children }: Props) {
-  const plan = useMemo(() => draftFrom(initial), [initial]);
-  const round = initial.content.scope === "round-trip";
-  const provider = initial.content.provider;
-  const map = useCloudMap(provider);
-  const geometry = useCloudTrajectory(plan, round, map, provider, shareToken);
-  const { route } = geometry;
-  return <main className="planning-workspace">
-    <RouteMap providerControl={null} mobileOcclusion={typeof window === "undefined" ? 0 : window.innerHeight * 0.5}
-      adapter={map.adapter} provider={map.provider} controlPoints={plan.controlPoints} route={route}
-      selectedControlPointId={null} selectedRouteLegId={null} routeUpdating={geometry.pending}
-      focusControlPointRequest={null} fitRoutePlanRequest={{ planId: plan.id, sequence: 1 }}
-      featuredRouteId={null} featuredRoads={[]} featuredControlPoints={[]} featuredMarkers={[]} featuredFocusRequest={null}
-      chargingStations={[]} chargingFocusRequest={null} onSelectChargingStation={noop}
-      onDoubleClick={noop} onClearRouteLegSelection={noop} onSelectControlPoint={noop} onSelectRouteLeg={noop}
-      onSelectFeaturedControlPoint={noop} onSelectFeaturedMarker={noop} onInsertRouteLegControlPoint={noop} />
-    <aside className={styles.panel} data-glass="desktop" aria-label="分享路线">
-      <fieldset>
-        <div className={styles.line}>
-          <button type="button" onClick={() => openRouteWorkspace()}>返回地图</button>
-          <small>只读分享 · V{initial.version}</small>
-        </div>
-        <h1>{plan.name}</h1>
-        {route && <p><strong>{(route.distanceMeters / 1000).toFixed(1)} 公里</strong> · 约 {route.durationMinutes} 分钟 · {round ? "往返" : "单程"}</p>}
-        {map.status === "unavailable" && <p role="alert">地图加载失败，仍可查看和保存地点。</p>}
-        {geometry.error ? <button onClick={geometry.retry}>{geometry.error}</button> : geometry.pending && map.adapter && <p>正在计算路线…</p>}
-        {children}
-        <RoutePoints plan={plan} round={round} route={route} />
-      </fieldset>
-    </aside>
-  </main>;
+type Access = { preview?: Preview; error?: string; denied?: number };
+export function useSharedRoute(token: string | null, workspace: ReturnType<typeof useRoutePlanningWorkspace>) {
+  const { account, refresh, checking } = useAccountAccess();
+  const owner = account?.id;
+  const api = useMemo(() => cloudClient(owner, token), [owner, token]);
+  const [epoch, setEpoch] = useState(0);
+  const [hidden, setHidden] = useState(false);
+  const access = useMemo(() => ({ api, owner, token, epoch, hidden }), [api, owner, token, epoch, hidden]);
+  const [state, setState] = useState<Access & { access: typeof access }>();
+  const [completed, setCompleted] = useState<{ api: typeof api; id: string }>();
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const eligible = Boolean(token && owner && !hidden && !checking);
+  const current = eligible && state?.access === access ? state : undefined;
+  const preview = current?.preview;
+  const active = useRef(access);
+  useLayoutEffect(() => {
+    active.current = access;
+    return () => { active.current = { ...access }; };
+  }, [access]);
+  if (state && state.access !== access) setState(undefined);
+  const deny = useCallback((status: number) => {
+    if (active.current !== access) return;
+    setState({ access, denied: status, error: status === 404 ? "分享路线不可用" : "请重新验证登录状态" });
+    if (status === 401 || status === 403) void refresh();
+  }, [access, refresh]);
+  useEffect(() => {
+    if (token === null) return;
+    const hide = () => flushSync(() => setHidden(true));
+    const show = () => { setHidden(false); setEpoch(n => n + 1); };
+    const visibility = () => document.hidden ? hide() : show();
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", show);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", show);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [token]);
+  const { setMapProvider, mapProvider, adapter } = workspace;
+  useEffect(() => {
+    if (!eligible || document.hidden) return;
+    let live = true;
+    void api.preview().then(value => {
+      if (!live || active.current !== access) return;
+      setState({ access, preview: value });
+    }).catch(e => {
+      if (!live) return;
+      if ([401,403,404].includes(e.status)) deny(e.status);
+      else setState({ access, error: "读取分享失败，请重试" });
+    });
+    return () => { live = false; };
+  }, [access, api, eligible, deny]);
+  useEffect(() => {
+    if (preview && mapProvider !== preview.content.provider) setMapProvider(preview.content.provider);
+  }, [preview, mapProvider, setMapProvider]);
+  const geometry = useCloudTrajectory(preview, token, preview?.content.provider === mapProvider ? adapter : null, deny);
+  const plan = useMemo(() => preview && ({ ...createRoutePlan("preview"), ...preview.content }), [preview]);
+  // 已确认副本后只允许打开原回执，不因为切后台或读取失败再次创建。
+  useEffect(() => {
+    if (completed?.api === api && !hidden) openRouteWorkspace(completed.id);
+  }, [api, completed, hidden]);
+  if (completed && completed.api !== api) setCompleted(undefined);
+  async function fork() {
+    if (completed || !preview?.allowFork || lock.current || active.current !== access) return;
+    lock.current = true;
+    setBusy(true);
+    try {
+      const saved = await api.fork();
+      if (active.current.api === api) setCompleted({ api, id: saved.id });
+    } catch (e) {
+      if (active.current !== access) return;
+      const status = (e as { status?: number }).status;
+      if (status && [401,403,404].includes(status)) deny(status);
+      else setState({ access, preview, error: "保存失败，请重试" });
+    } finally { lock.current = false; setBusy(false); }
+  }
+  return { preview, plan, geometry, busy, fork, error: token === "" ? "分享路线不可用" : current?.error,
+    retry: () => setEpoch(n => n + 1) };
 }

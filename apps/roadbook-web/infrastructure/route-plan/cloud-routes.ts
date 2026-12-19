@@ -18,8 +18,11 @@ export class CloudRouteError extends Error {
 
 export function cloudClient(actor: string | undefined, token: string | null) {
   const pending = new Map<string,string>();
+  let retryAt = 0;
   async function request<T>(path: string, method = "GET", body?: object, requestKey?: string): Promise<T> {
+    if (retryAt > Date.now()) throw new CloudRouteError("请求频繁，请稍后重试", 429);
     const headers = new Headers();
+    if (actor) headers.set("X-Route-Actor", actor);
     if (path.startsWith("shared-routes")) {
       if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new Error("分享链接无效");
       headers.set("X-Route-Share", token);
@@ -30,7 +33,6 @@ export function cloudClient(actor: string | undefined, token: string | null) {
       if (!actor) throw new Error("请先登录");
       const { csrf } = await authBrowserClient.context();
       headers.set("X-Auth-CSRF", csrf);
-      headers.set("X-Route-Actor", actor);
       headers.set("Content-Type", "application/json");
       const key = requestKey ?? pending.get(identity) ?? crypto.randomUUID();
       if (!requestKey) pending.set(identity, key);
@@ -38,6 +40,13 @@ export function cloudClient(actor: string | undefined, token: string | null) {
     }
     const response = await fetch("/api/" + path, { method, headers, body: payload, credentials: "same-origin",
       cache: "no-store", referrerPolicy: "no-referrer", redirect: "error", signal: AbortSignal.timeout(18000) });
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      if (Number.isFinite(seconds) && seconds > 0) retryAt = Date.now() + seconds * 1000;
+    }
+    if (response.status === 401 && actor && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("roadbook-session-expired", { detail: actor }));
+    }
     const data = await response.json();
     if (!response.ok) throw new CloudRouteError(data.message ?? "云端请求失败，请重试", response.status);
     pending.delete(identity);

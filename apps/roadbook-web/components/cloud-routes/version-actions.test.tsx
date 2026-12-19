@@ -17,7 +17,11 @@ it("创建固定版本的仅查看链接，取消后清除令牌", async () => {
   expect(await screen.findByLabelText("分享链接")).toHaveValue(location.origin + "/?r=" + "a".repeat(64));
   expect(share).toHaveBeenCalledWith("plan",3,false);
   links.mockResolvedValue({shares:[],before:null});
+  const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
   fireEvent.click(await screen.findByText("取消分享"));
+  expect(revoke).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("取消分享"));
+  confirm.mockRestore();
   expect(await screen.findByText("已取消分享")).toBeInTheDocument();
   expect(revoke).toHaveBeenCalledWith("s");
   expect(screen.queryByLabelText("分享链接")).toBeNull();

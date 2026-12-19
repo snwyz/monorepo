@@ -52,9 +52,23 @@ export function EmailField({ value, onChange }: EmailFieldProps) {
   }, [open, suggestions.length]);
 
   useLayoutEffect(() => {
-    if (!open || !list.current) return;
-    if (active === -1) list.current.scrollTop = 0;
-    else list.current.children[active]?.scrollIntoView?.({ block: "nearest" });
+    const menu = list.current;
+    if (!open || !menu) return;
+    const option = menu.children[active];
+    if (!(option instanceof HTMLElement)) {
+      menu.scrollTop = 0;
+      return;
+    }
+    // 只滚动建议列表，避免外层登录表单滚动后反过来改变列表高度。
+    const reveal = () => {
+      const bottom = option.offsetTop + option.offsetHeight;
+      if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
+      else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+    };
+    reveal();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(reveal) : null;
+    observer?.observe(menu);
+    return () => observer?.disconnect();
   }, [active, open, value]);
 
   function show(visible: boolean) {

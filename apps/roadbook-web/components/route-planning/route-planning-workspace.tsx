@@ -1,5 +1,8 @@
 "use client";
 
+import { useSharedRoute } from "@/components/cloud-routes/route-editor";
+import { useWorkspaceNavigation } from "@/hooks/use-workspace-navigation";
+import { acceptsPlace, type SearchIntent } from "@/domain/map-search/search-intent";
 import { AccountAccessProvider, AccountEntry, useAccountAccess } from "@/components/identity-access/account-entry";
 
 import {
@@ -14,6 +17,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { RoutePointGuidance } from "./route-point-guidance";
 import { ArrowUpRight, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PlaceCandidate, MapCoordinate } from "@roadbook/map/web";
@@ -23,7 +27,7 @@ import { ElevationPanel } from "@/components/elevation-analysis/elevation-panel"
 import { FeaturedRouteModeBadge } from "@/components/featured-driving-route/featured-route-mode-badge";
 import { MapProviderSwitch } from "@/components/map-provider/map-provider-switch";
 import { GlobalSearch, type GlobalSearchHandle } from "@/components/map-search/global-search";
-import { RoutePlanSelector } from "@/components/route-plan-catalog/route-plan-selector";
+import { RoutePlanCreateButton, RoutePlanSelector } from "@/components/route-plan-catalog/route-plan-selector";
 import { getRouteLegTravelMode } from "@/domain/route-planning/route-leg-travel-mode";
 import { RouteMetricsPanel } from "@/components/route-metrics/route-metrics-panel";
 import { RouteChargingEntry } from "@/components/route-charging/route-charging-entry";
@@ -32,7 +36,7 @@ import { RouteCalculationFeedback } from "@/components/route-planning/route-calc
 import { AlertIcon, ChevronDownIcon, LayersIcon } from "@/components/ui/icons";
 import { appToast } from "@/components/ui/toast-store";
 import type { FeaturedDrivingRoute } from "@/domain/featured-driving-route/model";
-import { formatPlanDisplayName, ROUTE_PLAN_CONTROL_POINT_LIMIT } from "@/domain/route-planning/model";
+import { hasRouteLeg, formatPlanDisplayName, ROUTE_PLAN_CONTROL_POINT_LIMIT } from "@/domain/route-planning/model";
 import { useFeaturedDrivingRouteAtlas } from "@/hooks/use-featured-driving-route-atlas";
 import { useRoutePublication } from "@/components/cloud-routes/use-route-publication";
 import { useUnifiedRoutes } from "@/hooks/use-unified-routes";
@@ -73,19 +77,21 @@ function subscribeToLocation(change: () => void) {
 }
 
 export function RoutePlanningWorkspace() {
-  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
+  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => null);
+  if (query === null) return <main className="planning-workspace" aria-busy="true" />;
   const params = new URLSearchParams(query);
-  const cloud = params.has("r");
-  return <AccountAccessProvider>{cloud
-    ? <Suspense fallback={<main className="planning-workspace" aria-busy="true" />}><CloudWorkspace token={params.get("r")} /></Suspense>
-    : <PlanningWorkspaceContent initialPlanId={params.get("plan")} />}</AccountAccessProvider>;
+  return <AccountAccessProvider><PlanningWorkspaceContent token={params.get("r")}
+    initialPlanId={params.has("r") ? null : params.get("plan")} /></AccountAccessProvider>;
 }
 
-function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | null }) {
-  const { account } = useAccountAccess();
+function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: string | null; token: string | null }) {
+  const { account, loginPanel, loginInSheet, cancel, checking, error, refresh } = useAccountAccess();
+  const sharing = token !== null;
   const workspace = useRoutePlanningWorkspace();
-  const routes = useUnifiedRoutes(workspace, account?.id);
+  const shared = useSharedRoute(token, workspace);
+  const routes = useUnifiedRoutes(workspace, sharing ? undefined : account?.id);
   const { library, catalog } = routes;
+  const countReady = workspace.catalogReady && !workspace.catalogError && !checking && !error && !routes.status?.loading && !routes.status?.listError;
   useEffect(() => {
     if (workspace.draftStatus === "failed") {
       appToast.fail("本机暂存失败，最新编辑仍保留。请返回当前规划重试暂存后，再切换路线。");
@@ -98,13 +104,31 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchPreviewOpen, setSearchPreviewOpen] = useState(false);
   const [mapOcclusion, setMapOcclusion] = useState(0);
-  const [business, setBusiness] = useState<"discovery" | "catalog" | "planning" | "guide">("discovery");
+  const [business, setBusiness] = useState<"catalog" | "planning" | "guide">("catalog");
   const revealRoute = useCallback(() => setBusiness("planning"), []);
   const searchRef = useRef<GlobalSearchHandle>(null);
-  const [insertionTarget, setInsertionTarget] = useState<{
-    planId: string; fromId: string; toId: string; label: string;
-  } | null>(null);
-  const cancelInsertion = useCallback(() => setInsertionTarget(null), []);
+  const [intent, setIntent] = useState<SearchIntent>();
+  const [results, setResults] = useState<PlaceCandidate[]>([]);
+  const [candidate, setCandidate] = useState<PlaceCandidate | null>(null);
+  const cancelInsertion = useCallback(() => { setIntent(undefined); setCandidate(null); }, []);
+  const [searchEpoch, setSearchEpoch] = useState(0);
+  const [mapEpoch, setMapEpoch] = useState(0);
+  const [showedShare, setShowedShare] = useState(false);
+  if (showedShare !== Boolean(shared.plan)) {
+    setShowedShare(Boolean(shared.plan));
+    // 切换普通任务复用地图，失权、退出预览时同时销毁受保护的镜头和图层。
+    if (showedShare && !initialPlanId) setMapEpoch(n => n + 1);
+  }
+  const [previousOwner, setPreviousOwner] = useState(account?.id);
+  if (previousOwner !== account?.id) {
+    setPreviousOwner(account?.id);
+    if (previousOwner) {
+      setSearchEpoch(n => n + 1);
+      setMapEpoch(n => n + 1);
+      setSearchOpen(false); setResults([]); setIntent(undefined); setCandidate(null); setBusiness("catalog");
+    }
+  }
+  if (business === "planning" && !workspace.activePlan) setBusiness("catalog");
   const featuredAtlas = useFeaturedDrivingRouteAtlas(workspace.adapter);
   const {
     activeRoute: activeFeaturedRoute,
@@ -145,13 +169,31 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
       : null;
   }, [points, weatherTargetId]);
   const isFeaturedMode = Boolean(activeFeaturedRoute);
+  const active = workspace.activePlan;
+  const temporary = Boolean(active && points.length < 2);
+  const defaultIntent = (): SearchIntent => activeFeaturedRoute ? { kind: "featured", routeId: activeFeaturedRoute.id }
+    : business === "planning" && active ? { kind: "append", planId: active.id, lastId: points.at(-1)?.id, useOrigin: Boolean(workspace.candidateOrigin),
+      label: !points.length ? workspace.candidateOrigin ? "从当前位置出发，选择终点" : "选择起点" : points.length === 1 ? "选择终点" : "追加途经点" }
+    : { kind: "browse" };
+  const searchIntent = intent ?? defaultIntent();
+  function changeSearch(open: boolean) {
+    if (open && !searchOpen) setIntent(previous => previous ?? defaultIntent());
+    setSearchOpen(open);
+  }
+  const openEndpoint = (index: number) => {
+    if (!active) return;
+    const point = points[index];
+    if (point) setIntent({ kind: "replace", planId: active.id, pointId: point.id, label: index === 0 ? "替换起点" : "替换终点" });
+    else if (index === 0) setIntent({ kind: "append", planId: active.id, label: "选择起点" });
+    searchRef.current?.open();
+  };
   const isWeatherForecastOpen = !isFeaturedMode && Boolean(weatherTarget);
   const controlPointLimitReached =
     points.length >= ROUTE_PLAN_CONTROL_POINT_LIMIT;
   const controlPointLimitMessage = `当前点位已满（${points.length}/${ROUTE_PLAN_CONTROL_POINT_LIMIT}），请先删除一个点位`;
   const searchDisabledReason = isFeaturedMode && markerLimitReached
     ? `我的标记已满（${featuredRouteMarkers.length}/20），请先删除一个标记`
-    : !isFeaturedMode && controlPointLimitReached
+    : !isFeaturedMode && controlPointLimitReached && searchIntent.kind !== "replace" && searchIntent.kind !== "browse"
       ? controlPointLimitMessage
     : workspace.mapStatus !== "ready"
       ? "地图服务连接后可搜索"
@@ -181,6 +223,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
   const deleteCandidate = points.find(
     (point) => point.id === deleteCandidateId,
   );
+  const entireRoute = Boolean(deleteCandidate && !temporary && !hasRouteLeg(points.filter(p => p.id !== deleteCandidateId)));
   const featuredRoads = useMemo(
     () => activeFeaturedRoute?.roads.map((road) => ({ ...road })) ?? [],
     [activeFeaturedRoute],
@@ -233,11 +276,12 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
         appToast.info("已添加到我的标记，不会改变黄金大环线");
         return;
       }
+      if (business === "catalog" && !workspace.createPlan(false)) return;
       void addCoordinateToPlan(coordinate);
       revealRoute();
     },
     [
-      addCoordinateToPlan,
+      business, workspace, addCoordinateToPlan,
       revealRoute,
       activeFeaturedRoute,
       addCoordinateMarker,
@@ -247,6 +291,9 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
 
   const selectSearchPlace = useCallback(
     (candidate: PlaceCandidate) => {
+      if (!acceptsPlace(searchIntent, workspace.activePlan, activeFeaturedRoute?.id)) {
+        appToast.info("目标已改变，请重新选择"); return;
+      }
       setWeatherTargetId(null);
       if (activeFeaturedRoute) {
         setBusiness("guide");
@@ -256,28 +303,34 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
         }
         return;
       }
-      if (insertionTarget) {
-        if (!workspace.insertPlaceCandidate(insertionTarget, candidate)) {
+      if (searchIntent.kind === "replace") {
+        if (!workspace.replacePlace(searchIntent.planId, searchIntent.pointId, candidate)) appToast.info("请选择不同的地点");
+        return;
+      }
+      if (searchIntent.kind === "browse" && !workspace.createPlan(false)) return;
+      if (searchIntent.kind === "insert") {
+        if (!workspace.insertPlaceCandidate(searchIntent, candidate)) {
           appToast.info("路线已变化或点位已满，请重新选择插入位置");
         }
-        setInsertionTarget(null);
+        cancelInsertion();
         revealRoute();
         return;
       }
-      void workspace.addPlaceCandidate(candidate);
+      if (!workspace.addPlaceCandidate(candidate, searchIntent.kind === "append" && Boolean(searchIntent.useOrigin))) {
+        appToast.info("请选择与起点不同的地点"); return;
+      }
       revealRoute();
     },
-    [activeFeaturedRoute, addPlaceMarker, insertionTarget, revealRoute, workspace],
+    [activeFeaturedRoute, addPlaceMarker, searchIntent, cancelInsertion, revealRoute, workspace],
   );
 
   const loadFeaturedRoute = useCallback(async (route: FeaturedDrivingRoute) => {
     const loadedRoute = await featuredRouteRepository.loadById(route.id);
     if (!loadedRoute) throw new Error("热门路线不存在或已下线");
     setWeatherTargetId(null);
-    workspace.clearRouteLegSelection();
     openFeaturedRoute(loadedRoute);
     setBusiness("guide");
-  }, [openFeaturedRoute, workspace]);
+  }, [openFeaturedRoute]);
 
   const createPlan = useCallback(() => {
     routes.cancelOpen();
@@ -300,6 +353,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
 
   const openInitial = useEffectEvent((id: string) => {
     if (!workspace.activePlan && library?.isAccountRoute(id)) void loadPlan(id);
+    else if (!workspace.activePlan) appToast.fail("这条路线已不可用，请从我的路线重新选择");
   });
   useLayoutEffect(() => {
     if (!initialPlanId || !library) return;
@@ -344,15 +398,16 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
 
   const confirmControlPointRemoval = useCallback(() => {
     if (!deleteCandidateId) return;
-    removeControlPointFromPlan(deleteCandidateId);
+    if (entireRoute && active) void routes.remove(active.id);
+    else removeControlPointFromPlan(deleteCandidateId);
     setWeatherTargetId((current) => current === deleteCandidateId ? null : current);
     setDeleteCandidateId(null);
-  }, [deleteCandidateId, removeControlPointFromPlan]);
+  }, [deleteCandidateId, removeControlPointFromPlan, entireRoute, active, routes]);
 
   useEffect(() => {
     const removableControlPointId =
       workspace.pendingControlPointId ?? workspace.selectedControlPointId;
-    if (!removableControlPointId || deleteCandidateId) return;
+    if (sharing || loginPanel || searchOpen || business !== "planning" || !removableControlPointId || deleteCandidateId) return;
     const requestRemovalWithKeyboard = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isEditing =
@@ -363,7 +418,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
       const deleteSelectedPoint = ["Delete", "Backspace"].includes(event.key);
       const cancelPendingPoint =
         event.key === "Escape" && workspace.pendingControlPointId;
-      if (isEditing || (!deleteSelectedPoint && !cancelPendingPoint)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]') || isEditing || (!deleteSelectedPoint && !cancelPendingPoint)) return;
       event.preventDefault();
       requestControlPointRemoval(removableControlPointId);
     };
@@ -371,14 +426,14 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
     return () =>
       window.removeEventListener("keydown", requestRemovalWithKeyboard);
   }, [
-    deleteCandidateId,
+    deleteCandidateId, sharing, loginPanel, searchOpen, business,
     requestControlPointRemoval,
     workspace.pendingControlPointId,
     workspace.selectedControlPointId,
   ]);
 
   useEffect(() => {
-    if (!workspace.selectedRouteLegId) return;
+    if (searchOpen || loginPanel || sharing || !workspace.selectedRouteLegId) return;
     const clearRouteSelectionWithKeyboard = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isEditing =
@@ -396,7 +451,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
     window.addEventListener("keydown", clearRouteSelectionWithKeyboard);
     return () =>
       window.removeEventListener("keydown", clearRouteSelectionWithKeyboard);
-  }, [clearRouteLegSelection, workspace.selectedRouteLegId]);
+  }, [clearRouteLegSelection, workspace.selectedRouteLegId, searchOpen, loginPanel, sharing]);
 
   const selectedLeg = workspace.route?.legs.find((leg) => leg.id === workspace.selectedRouteLegId);
   const [chargingEnabled, setChargingEnabled] = useState(false);
@@ -456,28 +511,47 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
   const guideDetail = business === "guide" && Boolean(featuredPlace);
   const publication = useRoutePublication(workspace, library, revealRoute);
   const shareButton = !isFeaturedMode && publication.shareButton;
-  const routeTitle = workspace.activePlan ? formatPlanDisplayName(catalog.find((plan) => plan.id === workspace.activePlan?.id) ?? workspace.activePlan) : "路线规划";
+  const routeTitle = temporary ? "新建路线" : workspace.activePlan ? formatPlanDisplayName(catalog.find((plan) => plan.id === workspace.activePlan?.id) ?? workspace.activePlan) : "路线规划";
   const desktopCatalogOpen = business === "catalog" || (!workspace.activePlan && !isFeaturedMode);
   const desktopPanelPage = desktopCatalogOpen ? "catalog" : isFeaturedMode ? "guide" : weatherTarget ? "place" : selectedChargingStation ? "charging" : selectedLeg ? "leg" : "planning";
   const pageKey = searchOpen ? (searchPreviewOpen ? "search-preview" : "search") : planningDetail ? (weatherTarget ? `place:${weatherTarget.id}` : selectedChargingStation ? `charging:${selectedChargingStation.id}` : `leg:${selectedLeg?.id}`) : guideDetail ? `guide-place:${featuredPlace?.id}` : business;
-  const title = business === "discovery" ? "" : business === "catalog" ? (
-    <>我的路线 {catalog.length > 0 && <span className="plan-selector__count">{catalog.length}</span>}</>
+  const title = business === "catalog" ? (
+    <>我的路线 {countReady && catalog.length > 0 && <span className="plan-selector__count">{catalog.length}</span>}</>
   ) : business === "guide" ? (featuredPlace?.name ?? activeFeaturedRoute?.name ?? "路线指南") : weatherTarget?.name ?? selectedChargingStation?.name ?? (selectedLeg ? `路段 ${workspace.route!.legs.indexOf(selectedLeg) + 1}` : routeTitle);
   const returnToParent = () => {
     if (planningDetail) { setWeatherTargetId(null); charging.selectStation(null); workspace.clearRouteLegSelection(); }
     else if (guideDetail) clearFeaturedSelection();
-    else setBusiness("discovery");
+    else if (isFeaturedMode) { closeFeaturedRoute(); setBusiness(active ? "planning" : "catalog"); }
+    else {
+      if (active && !workspace.flushDraft(active.id)) { appToast.fail("暂存失败，请重试后再返回目录"); return; }
+      if (temporary) workspace.leavePlan();
+      setBusiness("catalog");
+    }
   };
+  const depth = sharing ? 0 : Number(business !== "catalog") + Number(planningDetail || guideDetail) + Number(searchOpen);
+  useWorkspaceNavigation(depth + Number(Boolean(loginPanel)) + Number(Boolean(publication.dialog)), () => {
+    if (loginPanel) cancel();
+    else if (publication.dialog) publication.closeAction();
+    else if (searchOpen) searchRef.current?.close();
+    else returnToParent();
+  });
+  const searchPoints = useMemo(() => results.map(item => ({ ...item.coordinate, name: item.name, address: item.address, id: item.id })), [results]);
+  const previewing = searchOpen && searchPoints.length > 0;
+  const focusCandidate = useMemo(() => candidate ? { id: candidate.id, sequence: 1 } : null, [candidate]);
+  const publicationPanel = !sharing && publication.dialog;
+  const taskReplaced = loginInSheet || Boolean(publicationPanel);
+  const readOnly = sharing || searchOpen || taskReplaced;
+  const displayPoints = sharing ? shared.plan?.controlPoints ?? [] : previewing ? searchPoints : isFeaturedMode ? [] : points;
+  const noop = () => {};
 
   return (
     <main
       className={`planning-workspace${isWeatherForecastOpen ? " is-weather-forecast-open" : ""}`}
     >
-      <AccountEntry placement="mobile" />
-      {publication.dialog}
       <RouteMap
+        key={mapEpoch}
         elevationHandle={elevationMapRef}
-        providerControl={
+        providerControl={sharing || taskReplaced ? null :
           <MapProviderSwitch
             provider={workspace.mapProvider}
             loading={workspace.mapStatus === "loading"}
@@ -487,32 +561,35 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
         mobileOcclusion={mapOcclusion}
         adapter={workspace.adapter}
         provider={workspace.mapProvider}
-        controlPoints={isFeaturedMode ? [] : points}
-        route={isFeaturedMode ? null : workspace.route}
-        selectedControlPointId={isFeaturedMode ? null : workspace.selectedControlPointId}
-        selectedRouteLegId={isFeaturedMode ? null : workspace.selectedRouteLegId}
-        routeUpdating={!isFeaturedMode && workspace.routeStatus !== "ready"}
-        focusControlPointRequest={isFeaturedMode ? null : workspace.mapFocusRequest}
-        fitRoutePlanRequest={isFeaturedMode ? null : workspace.fitRoutePlanRequest}
-        featuredRouteId={activeFeaturedRoute?.id ?? null}
-        featuredRoads={featuredRoads}
-        featuredControlPoints={featuredControlPoints}
-        featuredMarkers={featuredMarkers}
-        featuredFocusRequest={featuredFocusRequest}
-        chargingStations={chargingMarkers}
-        chargingFocusRequest={chargingFocusRequest}
-        onSelectChargingStation={selectChargingStation}
-        onDoubleClick={addCoordinate}
-        onClearRouteLegSelection={() => { charging.selectStation(null); clearMapContextSelection(); }}
-        onSelectControlPoint={(id) => { charging.selectStation(null); selectMapControlPoint(id); }}
-        onSelectRouteLeg={(id) => { charging.selectStation(null); workspace.selectRouteLeg(id); setWeatherTargetId(null); revealRoute(); }}
-        onSelectFeaturedControlPoint={(id) => { selectFeaturedControlPoint(id); setBusiness("guide"); }}
-        onSelectFeaturedMarker={(id) => { selectFeaturedMarker(id); setBusiness("guide"); }}
-        onInsertRouteLegControlPoint={workspace.insertRouteLegControlPoint}
+        controlPoints={displayPoints}
+        route={sharing ? shared.geometry.route : previewing || isFeaturedMode ? null : workspace.route}
+        selectedControlPointId={!sharing && previewing ? candidate?.id ?? null : readOnly || isFeaturedMode ? null : workspace.selectedControlPointId}
+        selectedRouteLegId={readOnly || isFeaturedMode ? null : workspace.selectedRouteLegId}
+        routeUpdating={sharing ? shared.geometry.pending : !isFeaturedMode && workspace.routeStatus !== "ready"}
+        focusControlPointRequest={!sharing && previewing ? focusCandidate : sharing || isFeaturedMode ? null : workspace.mapFocusRequest}
+        fitRoutePlanRequest={sharing ? shared.plan ? { planId: "preview", sequence: 1 } : null : isFeaturedMode ? null : workspace.fitRoutePlanRequest}
+        featuredRouteId={sharing ? null : activeFeaturedRoute?.id ?? null}
+        featuredRoads={sharing ? [] : featuredRoads}
+        featuredControlPoints={sharing ? [] : featuredControlPoints}
+        featuredMarkers={sharing ? [] : featuredMarkers}
+        featuredFocusRequest={sharing ? null : featuredFocusRequest}
+        chargingStations={sharing ? [] : chargingMarkers}
+        chargingFocusRequest={sharing ? null : chargingFocusRequest}
+        onSelectChargingStation={readOnly ? noop : selectChargingStation}
+        onDoubleClick={readOnly ? noop : addCoordinate}
+        onClearRouteLegSelection={readOnly ? noop : () => { charging.selectStation(null); clearMapContextSelection(); }}
+        onSelectControlPoint={!sharing && previewing ? id => {
+          const item = results.find(row => row.id === id);
+          if (item) searchRef.current?.preview(item);
+        } : readOnly ? noop : (id) => { charging.selectStation(null); selectMapControlPoint(id); }}
+        onSelectRouteLeg={readOnly ? noop : (id) => { charging.selectStation(null); workspace.selectRouteLeg(id); setWeatherTargetId(null); revealRoute(); }}
+        onSelectFeaturedControlPoint={readOnly ? noop : (id) => { selectFeaturedControlPoint(id); setBusiness("guide"); }}
+        onSelectFeaturedMarker={readOnly ? noop : (id) => { selectFeaturedMarker(id); setBusiness("guide"); }}
+        onInsertRouteLegControlPoint={readOnly ? noop : workspace.insertRouteLegControlPoint}
       />
 
 
-      {!isFeaturedMode && workspace.routeStatus === "updating" && points.length >= 2 ? (
+      {!sharing && !isFeaturedMode && workspace.routeStatus === "updating" && points.length >= 2 ? (
         <RouteCalculationFeedback controlPointCount={points.length} onCancel={workspace.cancelRouteCalculation} />
       ) : null}
 
@@ -528,22 +605,38 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
         </section>
       ) : null}
 
-      <WorkspaceTaskSheet pageKey={pageKey} title={title} searchOpen={searchOpen}
-        headerAction={business === "planning" && !planningDetail ? shareButton : undefined}
-        onBack={business === "discovery" ? undefined : returnToParent} onOcclusionChange={setMapOcclusion}>
+      <WorkspaceTaskSheet pageKey={loginInSheet ? "login" : sharing ? "shared" : publicationPanel ? "publication" : pageKey}
+        title={sharing || taskReplaced ? null : title} searchOpen={searchOpen}
+        fitMedium={temporary && pageKey === "planning" && !sharing && !taskReplaced && !searchOpen}
+        onDismissContent={loginInSheet ? cancel : undefined}
+        headerAction={business === "catalog"
+          ? <RoutePlanCreateButton onCreate={createPlan} />
+          : business === "planning" && !planningDetail ? shareButton : undefined}
+        onBack={business === "catalog" ? undefined : returnToParent} onOcclusionChange={setMapOcclusion}>
+        {loginPanel}
+        {!loginInSheet && publicationPanel}
+        <div hidden={taskReplaced} className="workspace-current-task">
+        {sharing ? <Suspense fallback={<p role="status">正在检查分享访问权限…</p>}><CloudWorkspace access={shared} /></Suspense> : <>
+        <div data-glass="desktop" className={`workspace-route-panels${!isFeaturedMode && selectedChargingStation ? " is-charging" : ""}`} data-view={desktopPanelPage}>
         <div className="workspace-topbar">
-          <WorkspaceSheetPage active={searchOpen || business === "discovery"}>
+          <WorkspaceSheetPage active={searchOpen || !planningDetail && !guideDetail}>
           <GlobalSearch
+            key={searchEpoch}
             ref={searchRef}
+            onCandidate={setCandidate}
+            onResults={setResults}
+            catalog={searchIntent.kind === "browse" ? catalog.map(p => ({ id:p.id, name:formatPlanDisplayName(p) })) : []}
+            onOpenPlan={loadPlan}
+            confirmLabel={searchIntent.kind === "browse" ? "从这里出发" : searchIntent.kind === "replace" ? searchIntent.label : searchIntent.kind === "featured" ? "添加我的标记" : "确认添加"}
             toolbarAction={<AccountEntry placement="toolbar" />}
-            onOpenChange={setSearchOpen}
+            onOpenChange={changeSearch}
             onPreviewChange={setSearchPreviewOpen}
-            insertionLabel={insertionTarget?.label}
+            insertionLabel={"label" in searchIntent ? searchIntent.label : undefined}
             onClose={cancelInsertion}
             placeholder={searchPlaceholder}
             placeSearchDisabled={Boolean(searchDisabledReason)}
             placeSearchDisabledReason={searchDisabledReason}
-            featuredRoutes={insertionTarget ? [] : featuredRoutes}
+            featuredRoutes={searchIntent.kind === "insert" || searchIntent.kind === "replace" ? [] : featuredRoutes}
             categories={featuredCategories}
             onSearchPlaces={workspace.searchPlaces}
             onSelectPlace={selectSearchPlace}
@@ -554,23 +647,9 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
           {activeFeaturedRoute ? (
             <FeaturedRouteModeBadge
               routeName={activeFeaturedRoute.name}
-              onExit={() => { closeFeaturedRoute(); setBusiness("discovery"); }}
+              onExit={() => { closeFeaturedRoute(); setBusiness(active ? "planning" : "catalog"); }}
             />
-          ) : workspace.activePlan ? (
-            <Suspense fallback={<div data-glass="desktop" className="strategy-selector widget workspace-section-loading workspace-mobile-only" role="status">正在加载…</div>}>
-              <RouteStrategySelector
-              strategy={workspace.activePlan.strategy}
-              routeStatus={workspace.routeStatus}
-              draftStatus={workspace.draftStatus}
-              syncStatus={library?.syncStatus(workspace.activePlan.id)}
-              onRetrySave={workspace.retrySave}
-              error={workspace.routeError}
-              canUndo={workspace.canUndo}
-              onStrategyChange={workspace.setStrategy}
-              onUndo={workspace.undo}
-            />
-            </Suspense>
-          ) : (
+          ) : workspace.activePlan ? null : (
             <div data-glass="desktop" className="workspace-mode widget">
               <LayersIcon />
               <span>地图工作台</span>
@@ -579,36 +658,31 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
           </WorkspaceSheetPage>
         </div>
 
-        <WorkspaceSheetPage active={!searchOpen && business === "discovery"} mobileOnly>
-          <div className="workspace-discovery">
-            <h2>你的路线</h2>
-            <div className="workspace-discovery__actions">
-              <button data-glass="inset" type="button" onClick={() => setBusiness("catalog")}><strong>我的路线</strong><small>{catalog.length} 条 · 最近编辑</small></button>
-              <button data-glass="inset" type="button" onClick={() => void createPlan()}><strong>＋ 新建规划</strong><small>从一个地点开始</small></button>
-            </div>
-            {workspace.activePlan ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => { closeFeaturedRoute(); revealRoute(); }}>继续编辑 · {routeTitle}<span>›</span></button> : null}
-            {activeFeaturedRoute ? <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => setBusiness("guide")}>继续浏览 · {activeFeaturedRoute.name}<span>›</span></button> : null}
-            <h2>路线指南</h2>
-            <button type="button" data-glass="inset" className="workspace-discovery__resume" onClick={() => searchRef.current?.open()}>探索热门自驾路线<span>›</span></button>
-          </div>
-        </WorkspaceSheetPage>
-        <div data-glass="desktop" className={`workspace-route-panels${!isFeaturedMode && selectedChargingStation ? " is-charging" : ""}`} data-view={desktopPanelPage}>
+          {error && <button type="button" onClick={refresh}>{error} · 重试</button>}
           <WorkspaceSheetPage active={!searchOpen && business === "catalog"} desktopActive>
           <RoutePlanSelector
+            countReady={countReady}
             catalog={catalog}
             isAccountRoute={id => Boolean(library?.isAccountRoute(id))}
             syncIssue={id => library?.issue(id)}
             headerAction={shareButton}
             onSync={publication.onSync}
             onHistory={publication.onHistory}
-            catalogStatus={routes.status?.listError
+            catalogStatus={workspace.catalogError
+              ? <button type="button" className="route-sync-issue" onClick={workspace.retryCatalog}>本机目录读取失败 · 重试</button>
+              : checking || error ? <p role="status">{error || "正在检查会话…"}</p>
+              : routes.status?.listError
               ? <button type="button" className="route-sync-issue" onClick={() => void library?.refresh()}>路线列表更新失败 · 重试</button>
               : routes.status?.loading && !catalog.length ? <p role="status" className="empty-list">正在读取路线…</p> : null}
             catalogReady={workspace.catalogReady}
-            activePlan={workspace.activePlan}
+            activePlan={temporary ? null : workspace.activePlan}
             open={desktopCatalogOpen}
-            onOpenChange={(open) => { routes.cancelOpen(); setBusiness(open ? "catalog" : isFeaturedMode ? "guide" : "planning"); }}
-            contextLabel={activeFeaturedRoute?.name}
+            onOpenChange={(open) => {
+              routes.cancelOpen();
+              if (open) returnToParent();
+              else setBusiness(isFeaturedMode ? "guide" : "planning");
+            }}
+            contextLabel={temporary ? "新建路线" : activeFeaturedRoute?.name}
             resumeLabel={isFeaturedMode ? "返回路线指南" : workspace.activePlan ? "返回当前规划" : undefined}
             onCreate={createPlan}
             onLoad={loadPlan}
@@ -668,69 +742,80 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
         </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && business === "planning" && !planningDetail} desktopActive={desktopPanelPage === "planning"}>
         {!isFeaturedMode && workspace.activePlan ? (
-          <Suspense fallback={<div data-glass="desktop" className={`address-list widget workspace-section-loading${points.length === 0 ? " is-empty" : ""}`} style={{ height: points.length * 112 + 96 }} role="status">正在加载…</div>}>
-            <RouteAddressList
-              routeActions={<>
-                {publication.issueButton}
-                {points.length >= 2 ? <RouteChargingEntry
-                  disabled={!chargingEnabled && (workspace.routeStatus !== "ready" || !workspace.route?.legs.length)}
-                  enabled={chargingEnabled} status={chargingStatus} error={Boolean(charging.error)} onRetry={charging.retry}
-                  onToggle={() => { setChargingEnabled(!chargingEnabled); charging.selectStation(null); }}
-                /> : null}
-              </>}
-              strategyControl={(
-                <Suspense fallback={<span className="address-list__strategy-loading">路线策略…</span>}>
-                  <RouteStrategySelector
-                    compact
-                    strategy={workspace.activePlan.strategy}
-                    routeStatus={workspace.routeStatus}
-                    draftStatus={workspace.draftStatus}
-                    onRetrySave={workspace.retrySave}
-                    error={workspace.routeError}
-                    canUndo={workspace.canUndo}
-                    onStrategyChange={workspace.setStrategy}
-                    onUndo={workspace.undo}
-                  />
-                </Suspense>
-              )}
-              provider={workspace.mapProvider}
-              controlPoints={points}
-              includeReturn={workspace.route?.scope === "round-trip"}
-              legTravelModes={workspace.activePlan?.legTravelModes}
-              selectedControlPointId={workspace.selectedControlPointId}
-              selectedRouteLegId={workspace.selectedRouteLegId}
-              pendingControlPointId={workspace.pendingControlPointId}
-              onSelectControlPoint={(id) => {
-                if (window.matchMedia("(max-width: 760px)").matches) {
-                  selectControlPoint(id);
-                  setWeatherTargetId(null);
-                } else {
-                  selectMapControlPoint(id);
-                }
-              }}
-              onShowWeather={selectMapControlPoint}
-              onSelectRouteLeg={(id) => { charging.selectStation(null); workspace.selectRouteLeg(id); setWeatherTargetId(null); }}
-              addWaypointDisabledReason={searchDisabledReason}
-              onAppendWaypoint={() => searchRef.current?.open()}
-              onAddWaypoint={(fromId, toId) => {
-                if (!workspace.activePlan || searchDisabledReason) return;
-                const from = points.find((point) => point.id === fromId);
-                const to = points.find((point) => point.id === toId);
-                if (!from || !to) return;
-                setWeatherTargetId(null);
-                setInsertionTarget({
-                  planId: workspace.activePlan.id, fromId, toId,
-                  label: `正在添加途经点：${from.name} → ${to.name}`,
-                });
-                searchRef.current?.open();
-              }}
-              onReorder={workspace.reorderControlPoint}
-              onRemove={requestControlPointRemoval}
+          <>
+            <RoutePointGuidance
+              pointCount={points.length}
+              atLimit={controlPointLimitReached}
+              originAddress={workspace.candidateOrigin?.address}
+              onChangeOrigin={() => openEndpoint(0)}
             />
-          </Suspense>
+            {points.length > 0 && <Suspense fallback={<div className="workspace-section-loading" style={{ height: points.length * 112 - 48 }} role="status">正在加载…</div>}>
+              <RouteAddressList
+                routeActions={<>
+                  {publication.issueButton}
+                  {points.length >= 2 ? <RouteChargingEntry
+                    disabled={!chargingEnabled && (workspace.routeStatus !== "ready" || !workspace.route?.legs.length)}
+                    enabled={chargingEnabled} status={chargingStatus} error={Boolean(charging.error)} onRetry={charging.retry}
+                    onToggle={() => { setChargingEnabled(!chargingEnabled); charging.selectStation(null); }}
+                  /> : null}
+                </>}
+                onReplaceEndpoint={openEndpoint}
+                provider={workspace.mapProvider}
+                controlPoints={points}
+                includeReturn={workspace.route?.scope === "round-trip"}
+                legTravelModes={workspace.activePlan?.legTravelModes}
+                selectedControlPointId={workspace.selectedControlPointId}
+                selectedRouteLegId={workspace.selectedRouteLegId}
+                pendingControlPointId={workspace.pendingControlPointId}
+                onSelectControlPoint={(id) => {
+                  if (window.matchMedia("(max-width: 760px)").matches) {
+                    selectControlPoint(id);
+                    setWeatherTargetId(null);
+                  } else {
+                    selectMapControlPoint(id);
+                  }
+                }}
+                onShowWeather={selectMapControlPoint}
+                onSelectRouteLeg={(id) => { charging.selectStation(null); workspace.selectRouteLeg(id); setWeatherTargetId(null); }}
+                addWaypointDisabledReason={searchDisabledReason}
+                onAppendWaypoint={() => searchRef.current?.open()}
+                onAddWaypoint={(fromId, toId) => {
+                  if (!workspace.activePlan || searchDisabledReason) return;
+                  const from = points.find((point) => point.id === fromId);
+                  const to = points.find((point) => point.id === toId);
+                  if (!from || !to) return;
+                  setWeatherTargetId(null);
+                  setIntent({ kind: "insert",
+                    planId: workspace.activePlan.id, fromId, toId,
+                    label: `正在添加途经点：${from.name} → ${to.name}`,
+                  });
+                  searchRef.current?.open();
+                }}
+                onReorder={workspace.reorderControlPoint}
+                onRemove={requestControlPointRemoval}
+              />
+            </Suspense>}
+            {points.length >= 2 && (
+              <button type="button" className="workspace-add-place workspace-mobile-only" onClick={() => searchRef.current?.open()} disabled={Boolean(searchDisabledReason)}>＋ 添加途经点</button>
+            )}
+            {(points.length >= 2 || workspace.draftStatus === "failed" || workspace.canUndo) && (
+              <Suspense fallback={<div className="route-preferences" />}>
+                <RouteStrategySelector
+                  pointCount={points.length}
+                  strategy={workspace.activePlan.strategy}
+                  draftStatus={workspace.draftStatus}
+                  syncStatus={library?.syncStatus(workspace.activePlan.id)}
+                  onRetrySave={workspace.retrySave}
+                  canUndo={workspace.canUndo}
+                  onStrategyChange={workspace.setStrategy}
+                  onUndo={workspace.undo}
+                  onSync={publication.onSync}
+                  signedIn={Boolean(account)}
+                />
+              </Suspense>
+            )}
+          </>
         ) : null}
-
-          <button type="button" className="workspace-add-place workspace-mobile-only" onClick={() => searchRef.current?.open()} disabled={Boolean(searchDisabledReason)}>＋ 添加途经点</button>
         </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && business === "planning" && !weatherTarget} desktopActive={desktopPanelPage === "planning" || desktopPanelPage === "leg"}>
         {selectedLeg && workspace.activePlan ? (
@@ -746,11 +831,11 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
             />
           </Suspense>
         ) : null}
-        {!isFeaturedMode && points.length >= 2 && !workspace.route ? (
+        {!isFeaturedMode && points.length >= 2 && (!workspace.route || workspace.routeStatus === "failed") ? (
           <aside data-glass="desktop" className="route-metrics widget workspace-metrics-loading" aria-label="路线摘要" role="status">
             <div className="workspace-metrics-loading__header">
               <strong>{workspace.routeStatus === "cancelled" ? "已取消路线生成" : workspace.routeStatus === "failed" ? "路线暂不可用" : "正在计算路线"}</strong>
-              {workspace.routeStatus === "cancelled" ? (
+              {workspace.routeStatus === "cancelled" || workspace.routeStatus === "failed" ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -764,10 +849,10 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
                 </Button>
               ) : null}
             </div>
-            <span>{workspace.routeStatus === "cancelled" ? "控制点已保留，可点击再次生成。" : workspace.routeStatus === "failed" ? "可继续调整途经点，或切换路线策略重试。" : "预计里程与用时将在这里显示"}</span>
+            <span>{workspace.routeStatus === "cancelled" ? "控制点已保留，可点击再次生成。" : workspace.routeStatus === "failed" ? workspace.routeError ?? "可调整途经点或路线偏好后重试。" : "预计里程与用时将在这里显示"}</span>
           </aside>
         ) : null}
-        {!isFeaturedMode && workspace.route ? (
+        {!isFeaturedMode && workspace.route && workspace.routeStatus !== "failed" ? (
           <RouteMetricsPanel
             route={workspace.route}
             provider={workspace.mapProvider}
@@ -781,9 +866,6 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
           />
         ) : null}
 
-        {!isFeaturedMode && workspace.activePlan && points.length === 0 ? (
-          <p className="workspace-route-empty">搜索地点，添加路线起点。</p>
-        ) : null}
         </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && business === "guide" && !guideDetail} desktopActive={desktopPanelPage === "guide"}>
           <button type="button" className="workspace-add-place workspace-mobile-only" onClick={() => searchRef.current?.open()} disabled={Boolean(searchDisabledReason)}>＋ 添加我的标记</button>
@@ -799,7 +881,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
               onSelectMarker={selectFeaturedMarker}
               onRemoveMarker={removeFeaturedMarker}
               onClearMarkers={clearFeaturedMarkers}
-              onExit={() => { closeFeaturedRoute(); setBusiness("discovery"); }}
+              onExit={() => { closeFeaturedRoute(); setBusiness(active ? "planning" : "catalog"); }}
             />
           </Suspense>
         ) : null}
@@ -817,6 +899,7 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
           <Suspense fallback={null}>
             <ControlPointDeleteConfirmation
               open={Boolean(deleteCandidate)}
+              entireRoute={entireRoute}
               pointName={deleteCandidate?.name ?? null}
               onOpenChange={(open) => {
                 if (!open) setDeleteCandidateId(null);
@@ -826,8 +909,10 @@ function PlanningWorkspaceContent({ initialPlanId }: { initialPlanId: string | n
           </Suspense>
         ) : null}
 
+        </>}
+        </div>
       </WorkspaceTaskSheet>
-      {!isFeaturedMode ? <ElevationPanel
+      {!sharing && !isFeaturedMode ? <ElevationPanel
         route={workspace.routeStatus === "ready" ? workspace.route : null}
         points={points}
         planId={workspace.activePlan?.id ?? null}

@@ -1,6 +1,6 @@
 /* 同一业务树在桌面保留浮动布局，H5 由任务面板统一承载。 */
 .workspace-task-sheet, .workspace-task-sheet__body, .workspace-weather-slot { display: contents; }
-.workspace-task-sheet__handle, .workspace-task-sheet__navigation, .workspace-route-empty { display: none; }
+.workspace-task-sheet__handle, .workspace-task-sheet__navigation { display: none; }
 .plan-selector__menu:not(.is-open) { display: none; }
 .workspace-weather-loading { position: absolute; z-index: 8; top: 88px; left: 50%; width: 440px; min-height: 210px; transform: translateX(-50%); padding: 24px; border-radius: 18px; background: var(--rb-color-surface); }
 
@@ -44,9 +44,23 @@
   .workspace-task-sheet__handle span { width: 44px; height: 5px; border-radius: 999px; background: #b7b5b0; }
   .workspace-task-sheet__handle:disabled { cursor: default; }
   .workspace-task-sheet__body {
+    /* 返回时必须先应用实际高度和内边距，避免滚动位置被上一页的可滚动范围截断。 */
+    transition-property: none;
     display: flex; flex-direction: column; gap: 16px; height: calc(var(--sheet-visible) - var(--sheet-drag) - 28px - var(--sheet-title-height, 0px));
     flex: 0 0 auto; min-height: 0; padding: 0 14px 20px; overflow-x: hidden; overflow-y: auto;
     overscroll-behavior-y: contain; scroll-padding-top: 72px;
+  }
+  .workspace-task-sheet[data-fit-medium] .workspace-task-sheet__body {
+    height: auto; max-height: calc(var(--sheet-height) - 28px - var(--sheet-title-height, 0px));
+  }
+  /* 临时面板从底部自然撑开。外层负责安全区，单一的内容滚动区留给表单。 */
+  .workspace-task-sheet[data-detent="content"] {
+    height: auto; max-height: var(--sheet-height);
+    transform: translate3d(0, var(--sheet-drag), 0);
+  }
+  .workspace-task-sheet[data-detent="content"]::before { height: 100%; }
+  .workspace-task-sheet[data-detent="content"] .workspace-task-sheet__body {
+    height: auto; flex: 0 1 auto; overflow: hidden; padding-bottom: 16px;
   }
   .workspace-task-sheet .workspace-topbar { display: contents; pointer-events: auto; }
   .workspace-task-sheet .workspace-topbar::after { display: none; }
@@ -56,6 +70,14 @@
     position: sticky; top: 0; inset-inline: auto; order: 0; width: 100%; max-width: none;
     height: auto; min-height: 52px; flex: 0 0 auto; z-index: 3; transition: none;
     background: transparent;
+  }
+  /* 滚动时列表和摘要仍保留桌面层级，吸顶栏需覆盖整行及工具栏圆角。 */
+  .workspace-task-sheet[data-search-open="false"] .global-search {
+    z-index: 8;
+  }
+  .workspace-task-sheet[data-search-open="false"] .global-search::before {
+    content: ""; position: absolute; inset: 0 -14px -8px; z-index: -1;
+    background: #fcfcfd;
   }
   .workspace-task-sheet .global-search__header { height: 52px; }
   .workspace-task-sheet .global-search__toolbar, .workspace-task-sheet .global-search__bar {
@@ -79,25 +101,46 @@
   .workspace-task-sheet__navigation .plan-selector__count { vertical-align: middle; letter-spacing: normal; }
   .workspace-task-sheet__navigation small { font-size: 11px; color: var(--rb-color-muted); }
   .workspace-task-sheet__navigation button { flex: none; min-height: 44px; border: 0; padding: 0 8px; border-radius: 12px; background: transparent; color: var(--rb-color-text); font-size: 12px; }
-  .workspace-task-sheet .plan-selector { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; order: 2; width: 100%; min-height: 0; background: transparent; border: 0; box-shadow: none; }
-  .workspace-task-sheet .plan-selector__header { display: contents; }
-  .workspace-task-sheet .plan-selector__trigger, .workspace-task-sheet .plan-selector__heading { display: none; }
-  .workspace-task-sheet .plan-selector__menu { display: contents; position: static; width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; animation: none; }
-  .workspace-task-sheet .plan-selector__list { grid-column: 1 / -1; max-height: none; overflow: visible; }
-  .workspace-task-sheet .plan-selector__actions { grid-column: 1; grid-row: 1; min-width: 0; min-height: 44px; }
-  .workspace-task-sheet .plan-selector__rename-panel { grid-column: 1 / -1; margin-bottom: 0; }
+  /* 目录操作归入标题栏，正文只按需显示继续编辑与管理操作。 */
+  .workspace-task-sheet:is([data-page="catalog"], [data-page="planning"]) .workspace-task-sheet__navigation h1 {
+    font-size: 22px; font-weight: 600;
+  }
+  .workspace-task-sheet[data-page="catalog"] .workspace-task-sheet__navigation h1 {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .workspace-task-sheet[data-page="catalog"] .plan-selector__count {
+    min-width: 22px; height: 20px; padding-inline: 6px; border-radius: 7px;
+    color: #565d65; font-size: 12px; line-height: 20px; font-weight: 500;
+  }
+  .workspace-task-sheet .workspace-task-sheet__navigation .plan-selector__create {
+    width: auto; height: 44px; padding-inline: 14px; border-radius: 22px;
+    display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 14px;
+  }
+  .workspace-task-sheet[data-detent="compact"] .workspace-task-sheet__navigation .plan-selector__create { visibility: hidden; }
+  .workspace-task-sheet .workspace-task-sheet__navigation .plan-selector__create svg { width: 16px; height: 16px; }
+  .workspace-route-panels:is([data-view="catalog"], [data-view="planning"]) .global-search__trigger > span {
+    font-size: 16px; color: #565d65; font-weight: 400;
+  }
+  .workspace-task-sheet .plan-selector {
+    display: flex; flex-direction: column; flex: none; gap: 8px; order: 2;
+    width: 100%; min-height: 0; background: transparent; border: 0; box-shadow: none;
+  }
+  .workspace-task-sheet .plan-selector__header { display: none; }
+  .workspace-task-sheet .plan-selector__menu { display: contents; }
+  .workspace-task-sheet .plan-selector__list { max-height: none; overflow: visible; }
+  .workspace-task-sheet .plan-selector__actions { min-width: 0; min-height: 44px; }
+  .workspace-task-sheet .plan-selector__rename-panel { margin-bottom: 0; }
   .workspace-task-sheet .plan-selector__resume { flex: 1; min-width: 0; min-height: 44px; border: 0; padding: 0 6px; border-radius: 12px; background: var(--glass-control-fill); color: var(--rb-color-text-strong); text-align: left; display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
   .workspace-task-sheet .plan-selector__resume svg { width: 16px; height: 16px; transform: rotate(90deg); }
   .workspace-task-sheet .plan-date-group { padding: 0; border: 0; }
-  .workspace-task-sheet .plan-date-group h3 { margin: 10px 4px; font-size: 12px; }
-  .workspace-task-sheet .plan-row-shell { border-radius: 16px; background: transparent; }
-  .workspace-task-sheet .plan-row { min-height: 76px; padding: 12px; border-radius: 16px; }
-  .workspace-task-sheet .plan-row__copy strong { font-size: 16px; line-height: 24px; }
-  .workspace-task-sheet .plan-selector__create { grid-column: 2; grid-row: 1; margin: 0; background: var(--glass-control-fill); }
+  .workspace-task-sheet .plan-date-group + .plan-date-group { margin-top: 12px; }
+  .workspace-task-sheet .plan-date-group h3 { margin: 4px 4px 2px; color: #60666e; font-size: 13px; line-height: 20px; }
+  .workspace-task-sheet .plan-row-shell { border-radius: 12px; background: transparent; }
+  .workspace-task-sheet .plan-row { min-height: 66px; padding: 9px 4px; border-radius: 12px; }
+  .workspace-task-sheet .plan-row__copy strong { font-size: 16px; line-height: 22px; }
+  .workspace-task-sheet .plan-row__copy small { font-size: 13px; line-height: 18px; color: #60666e; }
+  .workspace-task-sheet .plan-row:not(.is-active) .plan-row__trailing { display: none; }
   .workspace-task-sheet .plan-selector__management-trigger { width: 44px; height: 44px; }
-  .workspace-task-sheet .strategy-selector { display: flex; position: static; order: 5; width: 100%; flex-wrap: wrap; justify-content: space-between; min-height: 52px; box-shadow: none; border: 0; padding: 8px; border-radius: 16px; }
-  .workspace-task-sheet .strategy-selector__divider { display: none; }
-  .workspace-task-sheet .route-feedback { max-width: 100%; }
   .workspace-task-sheet .route-metrics, .workspace-task-sheet .route-metrics.is-leg-selected {
     display: block; position: static; order: 2; width: 100%; max-height: none; overflow: visible; flex: 0 0 auto;
     border: 0; border-radius: 18px; box-shadow: none;
@@ -105,21 +148,17 @@
   .workspace-task-sheet .route-metrics .widget-title { min-height: 48px; padding: 12px 16px; }
   .workspace-task-sheet .metric-grid strong { font-size: 23px; }
   .workspace-task-sheet .route-metrics footer { font-size: 10px; }
-  .workspace-task-sheet .address-list, .workspace-task-sheet .address-list.is-collapsed {
+  .workspace-task-sheet .address-list {
     display: block; position: static; order: 4; width: 100%; max-height: none; flex: 0 0 auto;
     overflow: visible; border: 0; border-radius: 18px; box-shadow: none;
   }
   .workspace-task-sheet .address-list .address-list__body { display: block; max-height: none; overflow: visible; }
-  .workspace-task-sheet .address-list .address-list__toggle { display: none; }
-  .workspace-task-sheet .address-list .address-list__header--desktop { display: none; }
   .workspace-task-sheet .address-row { min-height: 68px; padding-block: 10px; }
   .workspace-task-sheet .address-row strong { font-size: 16px; }
-  .workspace-task-sheet .address-list__hint { display: block; padding: 12px; font-size: 11px; }
   .workspace-task-sheet .featured-route-panel { position: static; order: 3; width: 100%; max-height: none; flex: 0 0 auto; box-shadow: none; border: 0; border-radius: 18px; }
   .workspace-task-sheet .featured-route-panel__body { max-height: none; }
   .workspace-task-sheet .workspace-weather-slot { display: block; order: 2; }
   .workspace-task-sheet .workspace-weather-loading { position: static; width: 100%; transform: none; min-height: 210px; }
-  .workspace-task-sheet .workspace-route-empty { display: block; order: 4; margin: 0; padding: 24px 16px; border-radius: 18px; background: transparent; color: var(--rb-color-muted); line-height: 1.8; }
   .planning-workspace .map-controls { left: max(14px, env(safe-area-inset-left)); right: auto; bottom: calc(var(--sheet-bottom) + var(--sheet-visible) + 30px); transform: translateY(var(--sheet-drag)); transition: transform 260ms var(--rb-ease); }
   .planning-workspace:has(.workspace-task-sheet[data-detent="expanded"]) .map-controls { visibility: hidden; pointer-events: none; }
   .planning-workspace .map-attribution { left: 14px; bottom: calc(var(--sheet-bottom) + var(--sheet-visible) + 6px); transform: translateY(var(--sheet-drag)); }
@@ -161,7 +200,6 @@
 @media (max-width: 760px) {
   .workspace-task-sheet .route-metrics > .widget-title { display: none; }
   .workspace-task-sheet .metric-grid svg { display: none; }
-  .workspace-task-sheet .strategy-selector.workspace-section-loading { min-height: 52px; }
   .workspace-task-sheet .workspace-metrics-loading { display: flex; }
 }
 
@@ -197,10 +235,7 @@
   .workspace-task-sheet .address-row { background: transparent; padding-inline: 6px; }
   .workspace-task-sheet .address-row__select { padding-left: 0; }
   .workspace-task-sheet .address-row__copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .workspace-task-sheet .address-list__hint { padding: 12px 0; }
   .workspace-task-sheet .leg-row { min-height: 40px; }
-  .workspace-task-sheet .strategy-selector { order: 3; padding: 0; background: transparent; border-radius: 0; }
-  .workspace-task-sheet .strategy-selector label > span { display: none; }
   .workspace-task-sheet .route-metrics { order: 2; height: 96px; min-height: 96px; border-radius: 0; background: transparent; }
   .workspace-task-sheet .route-metrics .metric-grid { height: 68px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 20px; padding: 0; border: 0; }
   .workspace-task-sheet .metric-grid__item { padding: 0; border: 0; min-height: 0; background: transparent; }
@@ -209,7 +244,6 @@
   .workspace-task-sheet .metric-grid__item strong { font-size: 26px; line-height: 34px; white-space: nowrap; }
   .workspace-task-sheet .route-metrics footer { height: 28px; padding: 4px 0 8px; border: 0; background: transparent; font-size: 10px; line-height: 16px; }
   .workspace-task-sheet .workspace-metrics-loading { height: 96px; min-height: 96px; padding: 0; }
-  .workspace-task-sheet .workspace-route-empty { background: transparent; padding: 16px 0; }
   .workspace-task-sheet .workspace-add-place { order: 4; min-height: 48px; flex-shrink: 0; border: 0; border-radius: 14px; background: var(--glass-control-fill); color: var(--rb-color-text-strong); font-size: 16px; text-align: left; padding: 12px; }
   .workspace-task-sheet .featured-route-panel { background: transparent; border-radius: 0; }
   .workspace-task-sheet .featured-route-panel__header { display: none; }
@@ -250,9 +284,6 @@
   .workspace-task-sheet input, .workspace-task-sheet textarea { user-select: text; }
   .workspace-task-sheet .address-row { background: transparent; }
   .workspace-task-sheet .leg-row { background: transparent; }
-  .workspace-task-sheet .strategy-selector { order: 5; height: auto; min-height: 76px; flex-shrink: 0; gap: 6px; }
-  .workspace-task-sheet .strategy-selector .route-feedback { order: 3; width: 100%; }
-  .workspace-task-sheet .strategy-selector__select-trigger { width: 184px; }
   .workspace-task-sheet .metric-grid__item > span { display: flex; }
 }
 @media (max-width: 760px) {
@@ -267,3 +298,45 @@
 
 .workspace-metrics-loading__header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 .workspace-metrics-loading__retry { flex-shrink: 0; padding-inline: 10px; font-size: 12px; color: var(--rb-color-text-strong); }
+
+.workspace-current-task:not([hidden]) { display: contents; }
+.workspace-current-task[hidden] { display: none; }
+.workspace-confirm-place {
+  min-height: 44px; padding: 6px 10px; border-radius: 12px; background: var(--rb-color-surface-subtle);
+  color: var(--rb-color-text-strong); font-size: 13px; font-weight: 550;
+}
+@media (max-width: 760px) {
+  .workspace-task-sheet[data-page="planning"] .workspace-task-sheet__navigation button:last-child {
+    width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+    --glass-control-fill: rgb(44 54 67 / 6%);
+  }
+}
+.workspace-confirm-place { position: sticky; top: 0; z-index: 1; width: 100%; background: var(--rb-color-ink); color: var(--rb-color-surface); }
+.search-place-result[aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (min-width: 761px) {
+  .workspace-route-panels .workspace-topbar { display: contents; }
+  .workspace-route-panels .workspace-topbar::after, .workspace-route-panels .global-search-overlay { display: none; }
+  .workspace-route-panels .workspace-topbar .global-search { width: 100%; flex: none; padding: 6px 8px; height: 58px; transition: none; }
+  .workspace-route-panels .global-search__toolbar { box-shadow: none; border-radius: 15px; }
+  .workspace-route-panels .global-search__trigger { padding: 0 10px; gap: 6px; }
+  .workspace-route-panels .global-search__trigger > span { font-size: 14px; }
+  .workspace-task-sheet[data-search-open="true"] .workspace-route-panels > :not(.workspace-topbar) { display: none; }
+  .workspace-task-sheet[data-search-open="true"] .workspace-route-panels .global-search {
+    display: flex; flex-direction: column; height: auto; min-height: 0; flex: 1 1 auto;
+  }
+  .workspace-route-panels .global-search__header { flex: none; height: 46px; }
+  .workspace-route-panels .global-search__panel {
+    position: static; max-height: calc(100dvh - 140px); min-height: 0; width: 100%;
+    padding: 12px 4px; border: 0; box-shadow: none; background: transparent; overflow-x: hidden;
+  }
+  .workspace-task-sheet[data-page="publication"] .workspace-task-sheet__body {
+    position: absolute; top: 16px; left: 16px; width: min(404px, calc(100vw - 32px)); z-index: 72;
+    display: block; max-height: var(--workspace-panel-height); overflow: auto; border-radius: 22px;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-current-task > section[aria-label="分享路线"] {
+    position: static; height: auto; max-height: none; width: 100%; padding: 0 4px; overflow: visible;
+    box-shadow: none; background: transparent;
+  }
+}

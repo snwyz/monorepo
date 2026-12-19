@@ -8,7 +8,7 @@ const password = "test-only-long-password";
 const account = { id: "synthetic-user", displayName: "旅行者" };
 
 // 仅在测试浏览器中接管网络，不加载外部地图、邮件或 Google。
-async function openLogin(page: Page, googleClientId: string | null = null) {
+async function openWorkspace(page: Page, googleClientId: string | null = null) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/*", route => {
     const request = route.request();
@@ -35,6 +35,10 @@ async function openLogin(page: Page, googleClientId: string | null = null) {
   const session = page.waitForResponse("**/api/auth/session");
   await page.goto("http://localhost:3000/", { waitUntil: "domcontentloaded" });
   await session;
+}
+
+async function openLogin(page: Page, googleClientId: string | null = null) {
+  await openWorkspace(page, googleClientId);
   await page.getByRole("button", { name: "登录账号" }).click();
   const panel = page.getByRole("dialog", { name: "登录 Roadbook" });
   await expect(panel.getByRole("radio", { name: "验证码登录" })).toBeChecked();
@@ -43,7 +47,7 @@ async function openLogin(page: Page, googleClientId: string | null = null) {
 }
 
 async function checkWidth(page: Page) {
-  const metrics = await page.locator("dialog[open] > section").evaluate(node => {
+  const metrics = await page.getByRole("dialog", { name: "登录 Roadbook" }).locator("section").first().evaluate(node => {
     const box = node.getBoundingClientRect();
     return { left: box.left, right: box.right - innerWidth, overflow: node.scrollWidth - node.clientWidth, bottom: box.bottom - innerHeight };
   });
@@ -52,6 +56,131 @@ async function checkWidth(page: Page) {
   expect(metrics.overflow).toBeLessThanOrEqual(1);
   expect(metrics.bottom).toBeLessThanOrEqual(1);
 }
+
+test("桌面登录对话框在视口居中，保留搜索并隔离背景交互", async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  await openWorkspace(page);
+  await page.getByRole("button", { name: "打开全局搜索" }).click();
+  const search = page.locator('input[type="search"]');
+  await search.fill("成都");
+  const entry = page.locator('button[aria-label="登录账号"]:visible');
+  const before = await entry.boundingBox();
+  await entry.click();
+  const dialog = page.getByRole("dialog", { name: "登录 Roadbook" });
+  await expect(dialog.getByLabel("邮箱", { exact: true })).toBeFocused();
+  await expect(search).toBeVisible();
+  expect(await entry.boundingBox()).toEqual(before);
+  expect(await dialog.evaluate(node => node.matches(":modal"))).toBe(true);
+  await search.evaluate(node => node.focus());
+  await expect(search).not.toBeFocused();
+
+  for (const size of [{ width: 1280, height: 800 }, { width: 900, height: 410 }]) {
+    await page.setViewportSize(size);
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    expect(Math.abs(box!.x * 2 + box!.width - size.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(box!.y * 2 + box!.height - size.height)).toBeLessThanOrEqual(2);
+    expect(box!.height).toBeLessThanOrEqual(size.height - 32);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(search).toHaveValue("成都");
+  await expect(entry).toBeFocused();
+  await entry.click();
+  await dialog.getByRole("button", { name: "关闭登录" }).click();
+  await expect(entry).toBeFocused();
+  await expect(search).toHaveValue("成都");
+});
+
+test("登录跨越桌面与底部面板断点时保留表单，返回只关登录", async ({ page, isMobile }) => {
+  test.skip(isMobile);
+  const dialog = await openLogin(page);
+  await page.setViewportSize({ width: 760, height: 820 });
+  await expect(page.locator('.workspace-task-sheet[data-page="login"]')).toBeVisible();
+  await expect(page.locator("dialog:modal")).toHaveCount(0);
+  await expect(dialog.getByLabel("邮箱", { exact: true })).toHaveValue(email);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.locator("dialog:modal")).toHaveCount(1);
+  await expect(dialog.getByLabel("邮箱", { exact: true })).toHaveValue(email);
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "登录账号" })).toBeVisible();
+});
+
+test("手机登录共用单层面板，表单决定高度，下拉恢复搜索", async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await page.setViewportSize({width: 440, height: 960});
+  await openWorkspace(page);
+  const sheet = page.locator(".workspace-task-sheet");
+  const entry = page.getByRole("button", {name: "登录账号"});
+  const dialog = page.getByRole("dialog", {name: "登录 Roadbook"});
+  await expect(sheet).toHaveAttribute("data-detent", "medium");
+  await entry.click();
+  await expect(dialog.getByRole("heading", {name:"登录"})).toBeVisible();
+  await expect(sheet).toHaveAttribute("data-detent", "content");
+  await expect(sheet.getByRole("button", {name:"返回原面板"})).toHaveCount(1);
+  await expect(dialog.locator("[data-glass]")).toHaveCount(0);
+  const measure = () => sheet.evaluate(node => {
+    const form = node.querySelector("dialog section")!.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    return { top: box.top, height: box.height, blank: box.bottom - form.bottom, bottom: innerHeight - box.bottom };
+  });
+  const initial = await measure();
+  expect(initial.top).toBeGreaterThan(300);
+  expect(initial.bottom).toBeCloseTo(12, 0);
+  expect(initial.blank).toBeLessThanOrEqual(20);
+  await dialog.getByRole("radio", {name:"密码登录"}).check();
+  await dialog.getByText("忘记密码？").click();
+  await expect(dialog.getByRole("heading", {name:"忘记密码"})).toBeVisible();
+  await expect.poll(async () => (await measure()).height).toBeLessThan(initial.height);
+  expect((await measure()).blank).toBeLessThanOrEqual(20);
+  await dialog.getByRole("button", {name:"关闭登录"}).click();
+  await expect(sheet).toHaveAttribute("data-detent", "medium");
+  await expect(entry).toBeFocused();
+
+  await page.getByRole("button", {name: "打开全局搜索"}).click();
+  const search = page.getByRole("searchbox");
+  await search.fill("成都");
+  await entry.click();
+  await expect(dialog.getByRole("heading", {name:"登录"})).toBeVisible();
+  const handle = await sheet.getByRole("button", {name:"返回原面板"}).boundingBox();
+  expect(handle).not.toBeNull();
+  const x = handle!.x + handle!.width / 2;
+  await page.mouse.move(x, handle!.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(x, handle!.y + 120, {steps: 8});
+  await page.mouse.up();
+  await expect(dialog).toHaveCount(0);
+  await expect(search).toHaveValue("成都");
+  await expect(sheet).toHaveAttribute("data-detent", "expanded");
+  await page.getByRole("button", {name:"返回上级"}).click();
+  await expect(sheet).toHaveAttribute("data-detent", "medium");
+});
+
+test("手机登录模拟软键盘缩小可视区，当前输入框始终可见", async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  const dialog = await openLogin(page);
+  const field = dialog.getByLabel("邮箱验证码");
+  await field.focus();
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Object.defineProperty(viewport, "height", {configurable:true, value:280});
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(async () => dialog.evaluate(node => node.getBoundingClientRect().bottom)).toBeLessThanOrEqual(280);
+  await expect.poll(async () => field.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const form = node.closest("section")!.getBoundingClientRect();
+    return box.top >= form.top && box.bottom <= form.bottom;
+  })).toBe(true);
+  await page.evaluate(() => {
+    const viewport = window.visualViewport!;
+    Reflect.deleteProperty(viewport, "height");
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(async () => dialog.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(380);
+  await expect(dialog.getByLabel("邮箱", {exact:true})).toHaveValue(email);
+});
 
 test("登录面板底部仅保留居中的 Google 图标，加载不移动表单", async ({ page }) => {
   let release!: () => void;

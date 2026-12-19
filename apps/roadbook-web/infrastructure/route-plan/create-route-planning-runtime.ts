@@ -9,16 +9,17 @@ import { LocalRoutePlanRepository } from "./local-route-plan-repository";
 // 装配只连接能力，不承载编辑、保存或算路规则。
 export function createRoutePlanningRuntime() {
   const repository = new LocalRoutePlanRepository();
+  let planningOwner: AccountRouteLibrary | undefined;
   let library: AccountRouteLibrary | undefined;
   const persistence = createRoutePlanPersistence({
     list: () => repository.list(), load: id => repository.load(id),
     delete: id => repository.delete(id), clearAll: () => repository.clearAll(),
     save(plan) {
       if (library?.owns(plan.id)) {
-        library.stage(plan, map.state.getState().provider, actor.getSnapshot().context.wantsReturn);
+        library.stage(plan, plan.provider!, Boolean(plan.includeReturn));
       } else repository.save(plan);
     },
-  });
+  }, 360, plan => ({ ...plan, provider: map.state.getState().provider, includeReturn: actor.getSnapshot().context.wantsReturn }));
   const session = createRoutePlanSession(repository, persistence);
   const map = createMapConnection((provider) => provider === "amap"
     ? AmapWebAdapter.create({ key: process.env.NEXT_PUBLIC_AMAP_KEY ?? "" })
@@ -33,12 +34,22 @@ export function createRoutePlanningRuntime() {
   };
   return {
     session, persistence, map, calculation,
+    beginPlanning(plan: Parameters<typeof session.beginPlanning>[0]) {
+      const owner = library;
+      if (!session.beginPlanning(plan, first => {
+        if (owner) owner.register(first, map.state.getState().provider);
+        planningOwner = undefined;
+      })) return false;
+      planningOwner = owner;
+      return true;
+    },
     get library() { return library; },
     bindLibrary(next: AccountRouteLibrary) {
       library = next;
       return () => {
         const plan = session.state.getState().activePlan;
-        if (plan && next.owns(plan.id)) {
+        if (plan && (next.owns(plan.id) || planningOwner === next && plan.controlPoints.length < 2)) {
+          planningOwner = undefined;
           persistence.flush(plan.id);
           persistence.discard(plan.id);
           session.reset();
@@ -49,7 +60,7 @@ export function createRoutePlanningRuntime() {
     },
     saveSettings() {
       const plan = session.state.getState().activePlan;
-      if (plan && library?.owns(plan.id)) persistence.schedule(plan);
+      if (plan) persistence.schedule(plan);
     },
     async exportRoutes() {
       const { exportLocalRoutes } = await import("@/application/route-plan/route-plan-archive");
@@ -77,7 +88,7 @@ export function createRoutePlanningRuntime() {
         const { activePlan, activation } = session.state.getState();
         const { provider, adapter, status } = map.state.getState();
         actor.send({ type: "INPUT", input: { plan: activePlan, activation, provider, adapter, connection: status,
-          restoreReturn: activePlan ? library?.wantsReturn(activePlan.id) : false } });
+          restoreReturn: activePlan ? library?.owns(activePlan.id) ? library.wantsReturn(activePlan.id) : activePlan.includeReturn : false } });
       };
       const unsubscribePlan = session.state.subscribe((next, previous) => {
         if (next.activePlan !== previous.activePlan || next.activation !== previous.activation) syncInput();

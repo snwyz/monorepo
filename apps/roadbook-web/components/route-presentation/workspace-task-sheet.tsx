@@ -11,12 +11,16 @@ interface WorkspaceTaskSheetProps {
   title: ReactNode;
   headerAction?: ReactNode;
   searchOpen: boolean;
+  fitMedium?: boolean;
   onBack?: () => void;
+  /** 临时内容按自身高度展示，下拉退出后恢复原档位。 */
+  onDismissContent?: () => void;
   onOcclusionChange: (height: number) => void;
 }
 
 /** 业务自行提供页面；容器只管理高度、滚动和手势，不判断路线领域状态。 */
-export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, searchOpen, onBack, onOcclusionChange }: WorkspaceTaskSheetProps) {
+export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, searchOpen, fitMedium = false, onBack, onDismissContent, onOcclusionChange }: WorkspaceTaskSheetProps) {
+  const fitContent = Boolean(onDismissContent);
   const sheetRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [detent, setDetent] = useState<WorkspaceSheetDetent>("medium");
@@ -42,11 +46,16 @@ export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, sea
     const sheet = sheetRef.current;
     const workspace = sheet?.closest<HTMLElement>(".planning-workspace");
     const keyboard = Number.parseFloat(workspace?.style.getPropertyValue("--sheet-keyboard") ?? "0") || 0;
-    return getSheetDetentHeights(
+    const sizes = getSheetDetentHeights(
       (workspace?.clientHeight ?? window.innerHeight) - keyboard,
       sheet?.offsetHeight ?? window.innerHeight - 24,
     );
-  }, []);
+    const body = bodyRef.current;
+    if (fitMedium && body) {
+      sizes.medium = Math.max(sizes.compact, Math.min(sizes.medium, body.offsetTop + body.offsetHeight + 2));
+    }
+    return sizes;
+  }, [fitMedium]);
   const workspaceElement = () => sheetRef.current?.closest<HTMLElement>(".planning-workspace");
   const syncGeometry = useCallback(() => {
     const sheet = sheetRef.current;
@@ -54,17 +63,29 @@ export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, sea
     if (!sheet || !workspace) return;
     if (!window.matchMedia("(max-width: 760px)").matches) { onOcclusionChange(0); return; }
     const viewport = window.visualViewport;
-    const editing = document.activeElement instanceof HTMLElement && document.activeElement.matches("input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), [contenteditable=true]");
+    const focused = document.activeElement;
+    const editing = focused instanceof HTMLElement && focused.matches("input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled]), [contenteditable=true]");
     const keyboard = getSheetKeyboardInset(workspace.clientHeight, viewport, editing);
     workspace.style.setProperty("--sheet-keyboard", `${keyboard}px`);
     workspace.style.setProperty("--sheet-viewport-top", `${keyboard ? viewport?.offsetTop ?? 0 : 0}px`);
-    const sizes = measurements();
-    workspace.style.setProperty("--sheet-visible", `${sizes[detent]}px`);
-    workspace.style.setProperty("--sheet-drag", "0px");
-    onOcclusionChange(sizes[detent] + (Number.parseFloat(getComputedStyle(sheet).bottom) || 0));
-  }, [detent, measurements, onOcclusionChange]);
+    const height = fitContent ? sheet.offsetHeight : measurements()[detent];
+    workspace.style.setProperty("--sheet-visible", `${height}px`);
+    if (!gesture.current?.moved) workspace.style.setProperty("--sheet-drag", "0px");
+    if (fitContent && editing && sheet.contains(focused)) {
+      focused.scrollIntoView({ block: "nearest" });
+    }
+    onOcclusionChange(height + (Number.parseFloat(getComputedStyle(sheet).bottom) || 0));
+  }, [detent, fitContent, measurements, onOcclusionChange]);
 
-  useLayoutEffect(() => { syncGeometry(); }, [syncGeometry]);
+  useLayoutEffect(() => {
+    syncGeometry();
+    const target = fitContent ? sheetRef.current : fitMedium ? bodyRef.current : null;
+    if (!target) return;
+    // 表单切换、错误提示和异步内容会改变高度，地图避让跟随实际尺寸。
+    const observer = new ResizeObserver(syncGeometry);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [fitContent, fitMedium, syncGeometry]);
   useEffect(() => {
     const workspace = sheetRef.current?.closest<HTMLElement>(".planning-workspace");
     let frame = 0;
@@ -95,14 +116,15 @@ export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, sea
   }, [syncGeometry]);
 
   const begin = useEffectEvent((x: number, y: number, target: HTMLElement) => {
+    suppressClick.current = false;
     if (!window.matchMedia("(max-width: 760px)").matches || target.closest("input, textarea, select, [contenteditable=true], [data-sheet-gesture-ignore]")) return;
     cancelAnimationFrame(inertiaFrame.current);
     const sizes = measurements();
     const body = bodyRef.current;
     const headerHeight = sheetRef.current?.querySelector(".workspace-task-sheet__navigation")?.getBoundingClientRect().height ?? 0;
     const maxScroll = Math.max(0, (body?.scrollHeight ?? 0) - (sizes.expanded - 28 - headerHeight));
-    gesture.current = { scrollTop: body?.scrollTop ?? 0, maxScroll, x, y, lastY: y, lastTime: performance.now(), velocity: 0, height: sizes[detent], startHeight: sizes[detent], moved: false, axis: null, sizes };
-    suppressClick.current = false;
+    const height = fitContent ? sizes.expanded : sizes[detent];
+    gesture.current = { scrollTop: body?.scrollTop ?? 0, maxScroll, x, y, lastY: y, lastTime: performance.now(), velocity: 0, height, startHeight: height, moved: false, axis: null, sizes };
   });
   const move = useEffectEvent((x: number, y: number, event: Event) => {
     const current = gesture.current;
@@ -134,6 +156,11 @@ export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, sea
     workspaceElement()?.removeAttribute("data-sheet-dragging");
     if (current.moved) {
       const distance = current.startHeight - current.height;
+      if (onDismissContent) {
+        workspaceElement()?.style.setProperty("--sheet-drag", "0px");
+        if (!cancelled && distance > 90) onDismissContent();
+        return;
+      }
       const velocity = performance.now() - current.lastTime < 100 ? current.velocity : 0;
       const next = cancelled ? detent : settleSheetDetent(current.sizes, detent, distance, 10000, velocity);
       workspaceElement()?.style.setProperty("--sheet-visible", `${current.sizes[next]}px`);
@@ -190,11 +217,14 @@ export function WorkspaceTaskSheet({ children, pageKey, title, headerAction, sea
   }, [pageKey]);
 
   return (
-    <section ref={sheetRef} data-glass="sheet" className="workspace-task-sheet" data-detent={detent} data-search-open={searchOpen} data-page={pageKey} aria-label="地图任务面板"
+    <section ref={sheetRef} data-glass="sheet" className="workspace-task-sheet" data-detent={fitContent ? "content" : detent} data-fit-medium={fitMedium || undefined} data-search-open={searchOpen} data-page={pageKey} aria-label="地图任务面板"
       onClickCapture={(event) => { scrollPositions.current[pageKey] = bodyRef.current?.scrollTop ?? 0; if (suppressClick.current) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
-      <button type="button" className="workspace-task-sheet__handle" aria-label="调整面板高度，方向键上移或下移" aria-controls="workspace-task-content" aria-expanded={detent !== "compact"}
-        onClick={() => setDetent(detent === "compact" ? "medium" : "compact")}
+      <button type="button" className="workspace-task-sheet__handle"
+        aria-label={fitContent ? "返回原面板" : "调整面板高度，方向键上移或下移"}
+        aria-controls="workspace-task-content" aria-expanded={fitContent ? undefined : detent !== "compact"}
+        onClick={onDismissContent ?? (() => setDetent(detent === "compact" ? "medium" : "compact"))}
         onKeyDown={(event) => {
+          if (fitContent) return;
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
             setDetent(detents[Math.max(0, Math.min(2, detents.indexOf(detent) + (event.key === "ArrowUp" ? 1 : -1)))]!);

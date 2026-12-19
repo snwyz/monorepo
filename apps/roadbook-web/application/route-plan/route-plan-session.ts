@@ -1,3 +1,4 @@
+import { hasRouteLeg } from "@/domain/route-planning/model";
 import { createStore } from "zustand/vanilla";
 import { reviseRoutePlan, type RoutePlan, type RoutePlanSummary } from "@/domain/route-planning/model";
 import type { RoutePlanRepository } from "@/domain/route-planning/repository";
@@ -11,21 +12,27 @@ interface RoutePlanSessionState {
   history: RoutePlan[];
   catalog: RoutePlanSummary[];
   catalogReady: boolean;
+  catalogError: boolean;
   activation: number;
 }
 
 export function createRoutePlanSession(repository: RoutePlanRepository, persistence: RoutePlanPersistence) {
+  let register: ((plan: RoutePlan) => void) | undefined;
   let capturedRoute: PublishedRouteContext["route"] | null = null;
   const state = createStore<RoutePlanSessionState>(() => ({
-    activePlan: null, history: [], catalog: [], catalogReady: false, activation: 0,
+    activePlan: null, history: [], catalog: [], catalogReady: false, catalogError: false, activation: 0,
   }));
-  const refreshCatalog = () => state.setState({ catalog: repository.list(), catalogReady: true });
+  const refreshCatalog = () => {
+    try { state.setState({ catalog: repository.list(), catalogReady: true, catalogError: false }); }
+    catch { state.setState({ catalogReady: true, catalogError: true }); }
+  };
   const handoff = () => {
     const current = state.getState().activePlan;
     return !current || persistence.flush(current.id);
   };
   const activate = (plan: RoutePlan, save: boolean) => {
     if (!handoff()) return false;
+    register = undefined;
     state.setState((current) => ({ activePlan: plan, history: [], activation: current.activation + 1 }));
     if (save) persistence.schedule(plan);
     return true;
@@ -38,11 +45,21 @@ export function createRoutePlanSession(repository: RoutePlanRepository, persiste
     const next = reviseRoutePlan(activePlan, () => changed);
     next.legTravelModes = normalizeRouteLegTravelModes(next);
     next.thumbnail = getRoutePlanThumbnail(next);
-    state.setState({ activePlan: next, history: recordHistory ? [...history.slice(-19), activePlan] : history });
+    const wasSaved = hasRouteLeg(activePlan.controlPoints);
+    if (!hasRouteLeg(next.controlPoints)) {
+      if (wasSaved || next.controlPoints.length > 1) return null;
+      state.setState({ activePlan: next });
+      return next;
+    }
+    if (!wasSaved) {
+      register?.(next);
+      register = undefined;
+    }
+    state.setState({ activePlan: next, history: recordHistory && wasSaved ? [...history.slice(-19), activePlan] : history });
     persistence.schedule(next);
     return next;
   };
-  const reset = () => state.setState((current) => ({ activePlan: null, history: [], activation: current.activation + 1 }));
+  const reset = () => { register = undefined; state.setState((current) => ({ activePlan: null, history: [], activation: current.activation + 1 })); };
   return {
     state, refreshCatalog, edit, reset,
     open: (plan: RoutePlan) => activate(plan, false),
@@ -60,7 +77,12 @@ export function createRoutePlanSession(repository: RoutePlanRepository, persiste
       state.setState({ activePlan: next });
       persistence.schedule(next);
     },
-    create: (plan: RoutePlan) => activate(plan, true),
+    beginPlanning(plan: RoutePlan, onFirstLeg?: (plan: RoutePlan) => void) {
+      if (!activate(plan, false)) return false;
+      register = onFirstLeg;
+      return true;
+    },
+    create: (plan: RoutePlan) => hasRouteLeg(plan.controlPoints) && activate(plan, true),
     load(id: string) {
       // 同一活动方案重新加载也不能读回尚未暂存的旧内容。
       if (state.getState().activePlan?.id === id && !handoff()) return null;

@@ -1,3 +1,4 @@
+import { hasRouteLeg } from "@/domain/route-planning/model";
 import { normalizeRoutePlanStrategy } from "@/domain/route-planning/model";
 import { normalizeRouteLegTravelModes } from "@/domain/route-planning/route-leg-travel-mode";
 import type {
@@ -38,22 +39,17 @@ function isSummary(value: unknown): value is RoutePlanSummary {
 
 export class LocalRoutePlanRepository implements RoutePlanRepository {
   list(): RoutePlanSummary[] {
-    try {
-      const raw = window.localStorage.getItem(CATALOG_KEY);
-      if (!raw) return [];
-      const parsed: unknown = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      return parsed
-        .filter(isSummary)
-        .map((summary) => ({
-          ...summary,
-          thumbnail: isRoutePlanThumbnail(summary.thumbnail) ? summary.thumbnail : undefined,
-          loadable: summary.loadable !== false,
-        }))
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-    } catch {
-      return [];
-    }
+    const raw = window.localStorage.getItem(CATALOG_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(isSummary)) throw new Error("本机路线目录无法读取");
+    return parsed
+      .map((summary) => ({
+        ...summary,
+        thumbnail: isRoutePlanThumbnail(summary.thumbnail) ? summary.thumbnail : undefined,
+        loadable: summary.loadable !== false,
+      }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   load(id: string): RoutePlan | null {
@@ -72,6 +68,8 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
   }
 
   save(plan: RoutePlan) {
+    if (!hasRouteLeg(plan.controlPoints)) throw new Error("请先选择两个不同地点");
+    const catalog = this.list().filter((item) => item.id !== plan.id);
     const thumbnail = getRoutePlanThumbnail(plan);
     window.localStorage.setItem(`${SNAPSHOT_PREFIX}${plan.id}`, JSON.stringify({ ...plan, thumbnail }));
     const summary: RoutePlanSummary = {
@@ -87,7 +85,6 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
       loadable: true,
       thumbnail,
     };
-    const catalog = this.list().filter((item) => item.id !== plan.id);
     window.localStorage.setItem(CATALOG_KEY, JSON.stringify([summary, ...catalog]));
   }
 
@@ -100,6 +97,7 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
   }
 
   importPlanCopies(plans: RoutePlan[]): void {
+    if (plans.some(plan => !hasRouteLeg(plan.controlPoints))) throw new Error("导入路线需要至少一个有效路段");
     // 先验证既有目录，避免损坏目录被 list() 的空列表降级覆盖。
     this.readArchivePlans();
     const catalog = this.list();

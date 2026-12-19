@@ -378,7 +378,7 @@ test("地址补全失败保留坐标；离开后重载同一方案也拒绝旧�
   assert.equal(workspace.current.activePlan.controlPoints[5].latitude, 33);
 });
 
-test("重载同一空方案时隔离旧定位批次，只写入当前起点", async (t) => {
+test("重载同一空方案时隔离旧定位批次，只保留当前候选起点", async (t) => {
   const workspace = setup();
   t.after(() => workspace.dispose());
   await settle();
@@ -393,8 +393,8 @@ test("重载同一空方案时隔离旧定位批次，只写入当前起点", as
   assert.equal(workspace.current.activePlan.controlPoints.length, 0);
   locations[1]({ approximate: false, coordinate: { latitude: 30, longitude: 110 } });
   await settle();
-  assert.equal(workspace.current.activePlan.controlPoints.length, 1);
-  assert.equal(workspace.current.activePlan.controlPoints[0].latitude, 30);
+  assert.equal(workspace.current.activePlan.controlPoints.length, 0);
+  assert.equal(workspace.current.candidateOrigin.latitude, 30);
 });
 
 test("取消与重试隔离迟到响应，供应商切换保留方案待保存内容", async (t) => {

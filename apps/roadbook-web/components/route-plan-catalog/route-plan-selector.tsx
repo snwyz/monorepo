@@ -24,6 +24,7 @@ const RoutePlanDeleteConfirmation = lazy(() =>
 
 interface RoutePlanSelectorProps {
   catalog: RoutePlanSummary[];
+  countReady?: boolean;
   catalogReady: boolean;
   activePlan: RoutePlan | null;
   open: boolean;
@@ -161,6 +162,14 @@ function RoutePlanRow({ plan, issue, isActive, onLoad, onLoaded, onRequestDelete
   );
 }
 
+export function RoutePlanCreateButton({ onCreate }: { onCreate: () => void }) {
+  return (
+    <Button type="button" variant="secondary" className="plan-selector__create" onClick={onCreate}>
+      <PlusIcon />新建规划
+    </Button>
+  );
+}
+
 export function RoutePlanSelector({
   catalog,
   catalogReady,
@@ -173,7 +182,7 @@ export function RoutePlanSelector({
   onLoad,
   onRename,
   onDelete,
-  headerAction, catalogStatus, onHistory, onSync, isAccountRoute, syncIssue,
+  countReady = true, headerAction, catalogStatus, onHistory, onSync, isAccountRoute, syncIssue,
 }: RoutePlanSelectorProps) {
   const catalogId = useId();
   const [deleteConfirmationLoaded, setDeleteConfirmationLoaded] = useState(false);
@@ -248,7 +257,7 @@ export function RoutePlanSelector({
             <span className="plan-selector__copy">
               <small className="plan-selector__eyebrow">
                 <span>我的路线</span>
-                {catalog.length > 0 ? <span className="plan-selector__count">{catalog.length}</span> : null}
+                {countReady && catalog.length > 0 ? <span className="plan-selector__count">{catalog.length}</span> : null}
               </small>
               <span className="plan-selector__title">
                 <strong title={contextLabel ?? activePlanLabel}>{contextLabel ?? activePlanLabel}</strong>
@@ -262,15 +271,13 @@ export function RoutePlanSelector({
             <span className="plan-selector__copy">
               <span className="plan-selector__title">
                 <strong>我的路线</strong>
-                {catalog.length > 0 ? <span className="plan-selector__count">{catalog.length}</span> : null}
+                {countReady && catalog.length > 0 ? <span className="plan-selector__count">{catalog.length}</span> : null}
               </span>
             </span>
           </div>
         )}
         {!open && headerAction}
-        <Button type="button" variant="secondary" className="plan-selector__create" onClick={() => { onCreate(); closeSelector(); }}>
-          <PlusIcon />新建规划
-        </Button>
+        {open && <RoutePlanCreateButton onCreate={() => { onCreate(); closeSelector(); }} />}
       </div>
       {(
         <div id={catalogId} data-glass="desktop" className={`plan-selector__menu${open ? " is-open" : ""}`}>

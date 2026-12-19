@@ -5,7 +5,7 @@ interface Leg {
   from: string; to: string; mode: string; policy: string | null;
 }
 type Entry = { status: "hit" | "miss" | "busy" | "bypass"; data?: unknown; ttlMs?: number; lease?: string };
-const headers = { "Cache-Control": "private, no-store", Vary: "X-Route-Share" };
+const headers = { "Cache-Control": "private, no-store", Vary: "Cookie, X-Route-Share" };
 const unavailable = (status: number) => Response.json({ message: "分享路线暂不可用" }, { status, headers });
 
 // 仅缓存适配器渲染所需的首选路径和指标，剔除供应商原始附加信息。
@@ -51,7 +51,7 @@ export async function withSharedLeg(request: Request, leg: Leg, calculate: () =>
       const response = await calculate();
       response.headers.set("X-Route-Cache-Ttl-Ms", "1800000");
       response.headers.set("Cache-Control","private, no-store");
-      response.headers.set("Vary","X-Route-Share");
+      response.headers.set("Vary","Cookie, X-Route-Share");
       if (entry.lease) {
         let data = null;
         try {
@@ -60,6 +60,10 @@ export async function withSharedLeg(request: Request, leg: Leg, calculate: () =>
         } catch { data = null; }
         const fill = await routeCacheGateway(request, { ...query, lease: entry.lease, data });
         if (!fill.ok) return unavailable(fill.status);
+      } else {
+        const check = await routeCacheGateway(request, { ...query, verifyOnly: true });
+        if (!check.ok) return unavailable(check.status);
+        if ((await check.json()).status !== "verified") return unavailable(503);
       }
       return response;
     }

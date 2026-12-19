@@ -56,7 +56,7 @@ export class RouteLegCache {
     }
   }
 }
-export interface RouteCacheScope { planId: string; cache?: RouteLegCache }
+export interface RouteCacheScope { planId: string; cache?: RouteLegCache; onDenied?: (status: number) => void }
 
 // 用请求发起时间扣除整段往返延迟，禁止共享命中在浏览器重新获得完整 TTL。
 export function sharedLegExpiry(response: Response, startedAt: number) {

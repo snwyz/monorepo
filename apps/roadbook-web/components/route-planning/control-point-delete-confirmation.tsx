@@ -13,6 +13,7 @@ import {
 
 interface ControlPointDeleteConfirmationProps {
   open: boolean;
+  entireRoute?: boolean;
   pointName: string | null;
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
@@ -20,7 +21,7 @@ interface ControlPointDeleteConfirmationProps {
 
 export function ControlPointDeleteConfirmation({
   open,
-  pointName,
+  pointName, entireRoute,
   onOpenChange,
   onConfirm,
 }: ControlPointDeleteConfirmationProps) {
@@ -28,9 +29,9 @@ export function ControlPointDeleteConfirmation({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>确认要删除此定位吗？</AlertDialogTitle>
+          <AlertDialogTitle>{entireRoute ? "删除整条路线？" : "确认要删除此定位吗？"}</AlertDialogTitle>
           <AlertDialogDescription>
-            {pointName ? `“${pointName}”` : "此定位"}删除后将重新规划路线。
+            {entireRoute ? "删除此点会移除最后一个路段。整条路线删除后无法恢复。" : (pointName || "此定位") + "删除后将重新规划路线。"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

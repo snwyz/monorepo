@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 
-const responseHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie", "X-Content-Type-Options": "nosniff" };
+const responseHeaders = { "Cache-Control": "private, no-store", Vary: "Cookie, X-Route-Share", "X-Content-Type-Options": "nosniff" };
 type FailureStage = "configuration" | "trusted-client-ip" | "request" | "transport";
 const transportCodes = new Set(["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ECONNRESET", "ENETUNREACH", "EHOSTUNREACH", "ETIMEDOUT", "CERT_HAS_EXPIRED", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]);
 const unavailable = (stage: FailureStage, error?: unknown) => {
@@ -25,6 +25,9 @@ export function createRouteBackendProxy(env: NodeJS.ProcessEnv = process.env, tr
 // 只允许地图代理在服务端构造缓存正文。此端点不在浏览器转发白名单中。
 export function routeCacheGateway(original: Request, body: unknown) {
   const headers = new Headers({ "content-type": "application/json" });
+  const sessions = (original.headers.get("cookie") ?? "").split(";")
+    .map(value => value.trim()).filter(value => /^(?:__Host-)?rb_session=[a-zA-Z0-9_-]{43}$/.test(value));
+  if (sessions.length) headers.set("cookie", sessions.join("; "));
   const ip = original.headers.get("x-vercel-forwarded-for");
   if (ip) headers.set("x-vercel-forwarded-for", ip);
   const internal = new Request(new URL("/api/internal/route-leg-cache", original.url), {

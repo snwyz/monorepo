@@ -64,12 +64,13 @@
 @media (forced-colors: active) {
   .accountMenu[data-glass] { border: 1px solid CanvasText; }
 }
-.loading { position: fixed; z-index: 80; top: 76px; left: 50%; transform: translateX(-50%); background: white; border-radius: 12px; padding: 10px; }
+.loading { margin: auto; width: fit-content; background: white; border-radius: 12px; padding: 10px; }
 .trigger[aria-expanded="true"] ~ .error { display: none; }
 .error { position: absolute; top: calc(100% + 8px); right: 0; width: 200px; padding: 10px; border-radius: 12px; background: #fff; color: #9a4839; font-size: 12px; }
-.dialog { padding: 0; border: 0; background: transparent; overflow: visible; width: min(404px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; color: var(--rb-color-text-strong); }
+.dialog { position: fixed; inset: 0; padding: 0; border: 0; background: transparent; overflow: visible; width: min(404px, calc(100vw - 32px)); max-width: none; max-height: calc(100% - 32px); margin: auto; color: var(--rb-color-text-strong); }
 .dialog::backdrop { background: #121b271f; }
-.dialog > section { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog > section { min-height: 0; overflow-y: auto; }
 .googleControl {
   display: grid; min-height: 44px; place-items: center;
   color: var(--rb-color-text); font-size: 13px; line-height: 18px;
@@ -85,6 +86,22 @@
   .trigger { justify-content: flex-start; gap: 7px; width: 80px; height: 40px; padding: 0 12px; border: 1px solid transparent; font-size: 12px; }
   .trigger svg { width: 17px; height: 17px; }
   .trigger:focus-visible { outline-offset: 3px; }
-  .dialog { width: 100%; max-width: 100%; max-height: min(94dvh, var(--visible-height, 94dvh)); margin: auto 0 var(--keyboard-height, 0px); }
-  .dialog > section { max-height: min(94dvh, var(--visible-height, 94dvh)); }
+  :global(.workspace-route-panels:is([data-view="catalog"], [data-view="planning"])) .toolbar .trigger {
+    width: 48px; height: 44px; padding: 0; justify-content: center;
+  }
+  :global(.workspace-route-panels:is([data-view="catalog"], [data-view="planning"])) .trigger > svg { width: 20px; height: 20px; }
+  :global(.workspace-route-panels:is([data-view="catalog"], [data-view="planning"])) .name,
+  :global(.workspace-route-panels:is([data-view="catalog"], [data-view="planning"])) .chevron { display: none; }
+  .dialog { position: static; width: 100%; height: auto; min-height: 0; max-height: none; margin: 0; }
+  .dialog .loading { display: grid; place-items: center; height: min(448px, 50dvh); background: transparent; }
+}
+
+:global(.workspace-task-sheet) .toolbar { display: flex; }
+
+@media (min-width: 761px) {
+  :global(.global-search__header) .toolbar { padding: 0; }
+  :global(.global-search__header) .toolbar::before,
+  :global(.global-search__header) .name,
+  :global(.global-search__header) .chevron { display: none; }
+  :global(.global-search__header) .toolbar .trigger { width: 44px; padding: 0; }
 }

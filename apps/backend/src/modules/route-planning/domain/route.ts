@@ -48,6 +48,7 @@ export function parseRoute(raw: unknown) {
   check(Array.isArray(input.controlPoints) && input.controlPoints.length <= 20);
   const controlPoints = input.controlPoints.map(point);
   check(new Set(controlPoints.map(p => p.id)).size === controlPoints.length);
+  check(controlPoints.some(p => p.latitude !== controlPoints[0].latitude || p.longitude !== controlPoints[0].longitude));
   const supplied = record(input.legTravelModes ?? {});
   const legTravelModes: Record<string, string> = {};
   if (controlPoints.length >= 2) controlPoints.forEach((p, i) => {

@@ -71,7 +71,7 @@ function getMapFitOptions(mobileOcclusion = 0): WebMapFitOptions {
     animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     padding: isMobile
       ? { top: 48, right: 96, bottom: Math.max(124, Math.min(mobileOcclusion, window.innerHeight * 0.56) + 20), left: 96 }
-      : { top: 96, right: 356, bottom: 96, left: 24 },
+      : { top: 96, right: 24, bottom: 96, left: 356 },
   };
 }
 
@@ -167,7 +167,7 @@ export function RouteMap({
     browse: (coordinate) => canvasRef.current?.setElevationPosition(coordinate),
     focus: (paths) => canvasRef.current?.fitCoordinates(paths.flat(), {
       ...getMapFitOptions(mobileOcclusionRef.current),
-      padding: { top: 96, right: 356, bottom: 352, left: 72 },
+      padding: { top: 96, right: 72, bottom: 352, left: 356 },
     }),
   }), []);
 
@@ -456,7 +456,7 @@ export function RouteMap({
       (controlPoint) => controlPoint.id === focusControlPointRequest.id,
     );
     if (!point) return;
-    canvasRef.current?.setCenter(point);
+    canvasRef.current?.focusCoordinate(point, getMapFitOptions(mobileOcclusionRef.current).padding!);
   }, [focusControlPointRequest]);
 
   useEffect(() => {
