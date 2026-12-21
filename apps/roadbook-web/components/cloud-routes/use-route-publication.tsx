@@ -7,6 +7,7 @@ import type { AccountRouteLibrary } from "@/application/route-plan/account-route
 import type { useRoutePlanningWorkspace } from "@/hooks/use-route-planning-workspace";
 import type { RouteAction } from "./local-route-actions";
 
+const RouteShareDialog = lazy(() => import("./route-share-dialog"));
 const LocalRouteActions = lazy(() => import("./local-route-actions"));
 
 export function useRoutePublication(
@@ -15,57 +16,66 @@ export function useRoutePublication(
   revealRoute: () => void,
 ) {
   const { account, showLogin } = useAccountAccess();
-  const [action, setAction] = useState<{ kind: RouteAction; owner: string; id: string; revision: number; consent: boolean }>();
+  const [action, setAction] = useState<{ kind: RouteAction | "share"; owner?: string; id: string; revision: number; resumeCopy?: boolean }>();
   const shareSource = useRef<HTMLButtonElement>(null);
   const current = workspace.activePlan;
-  const needsConsent = Boolean(current && current.controlPoints.length >= 2 && !library?.owns(current.id));
   const issue = current && library?.issue(current.id);
-  function requestAction(kind: RouteAction) {
+  function requestAction(kind: RouteAction | "share") {
     if (!current || !workspace.flushDraft(current.id)) return;
-    const id = current.id;
-    if (account) setAction({ kind, id, revision: current.revision, owner: account.id, consent: needsConsent });
-    else if (kind === "share" || kind === "sync") showLogin(shareSource, undefined, {
-      notice: kind === "sync" ? "登录后仅同步这条本机草稿，保留本机原稿。" : "登录后仅将当前路线加入账号并开启自动同步，再确认分享权限。",
-      resume: owner => setAction({ kind, owner, id, revision: current.revision, consent: false }),
+    if (account || kind === "share") {
+      setAction({ kind, id: current.id, revision: current.revision, owner: account?.id });
+    }
+  }
+  function loginToCopy() {
+    if (!current || !workspace.flushDraft(current.id)) return;
+    const { id, revision } = current;
+    setAction(undefined);
+    showLogin(shareSource, undefined, {
+      notice: "登录后将复制这条路线的分享链接。获得链接的人可查看地点和地址，登录后可保存。",
+      resume: owner => setAction({ kind: "share", owner, id, revision, resumeCopy: true }),
     });
   }
-  const visibleAction = current && account && action?.owner === account.id && action.id === current.id && action.revision === current.revision ? action
-    : undefined;
+  // 登录会为当前游客路线生成账号副本，分享续办仍须匹配原稿和修订。
+  const visibleAction = current && action && action.owner === account?.id && action.revision === current.revision
+    && (action.id === current.id || action.id === library?.sourceId(current.id)) ? action : undefined;
   const closeAction = () => { setAction(undefined); };
-  if (action && (action.owner !== account?.id || action.id !== current?.id || action.revision !== current?.revision)) setAction(undefined);
+  if (action && !visibleAction) setAction(undefined);
+  const sharing = visibleAction?.kind === "share";
+  const panelOpen = Boolean(visibleAction && !sharing);
   const shareButton = current && current.controlPoints.length >= 2 ? (
-    <button className="route-header-share" type="button" aria-label="分享" disabled={current.controlPoints.length < 2}
-      title={current.controlPoints.length < 2 ? "至少添加两个地点才能分享" : "分享路线"}
+    <button className="route-header-share" type="button" aria-label="分享" aria-haspopup="dialog" aria-expanded={sharing}
+      title="分享路线，获得链接的人可以查看地点和地址并保存路线"
       onClick={event => { shareSource.current = event.currentTarget; requestAction("share"); }}>
       <Share2 size={18} aria-hidden />
     </button>
   ) : null;
-  const dialog = library && current && visibleAction && (
+  const dialog = current && visibleAction && (!account || library?.owns(current.id)) && (
     <Suspense fallback={null}>
-      <LocalRouteActions key={library.owner + ":" + current.id + ":" + visibleAction.kind}
-        plan={current} provider={workspace.mapProvider} includeReturn={workspace.wantsReturn}
-        library={library} action={visibleAction.kind} consent={visibleAction.consent}
-        onClose={closeAction} onAdopt={() => {
-          if (!workspace.flushDraft(current.id)) throw new Error("请先重试本机暂存");
-          const item = library.adopt(current, workspace.mapProvider, workspace.wantsReturn);
-          if (!workspace.loadPlan(item.plan.id, item)) throw new Error("暂时无法切换路线");
-          if (visibleAction.kind === "share") {
-            setAction({ owner: library.owner, kind: "share", id: item.plan.id, revision: item.plan.revision, consent: false });
-          } else closeAction();
-        }} onRestore={saved => {
-          const restored = library.accept(current.id, saved);
-          workspace.loadPlan(current.id, restored);
-          closeAction();
-          revealRoute();
-        }} />
+      {visibleAction.kind === "share" ? (
+        <RouteShareDialog key={current.id + ":" + visibleAction.owner}
+          plan={current} provider={workspace.mapProvider} includeReturn={workspace.wantsReturn}
+          route={workspace.routeContext?.route ?? null}
+          onRetry={workspace.routeStatus === "failed" || workspace.routeStatus === "cancelled" ? workspace.retryRouteCalculation : undefined}
+          library={account ? library : undefined} resumeCopy={visibleAction.resumeCopy}
+          onLogin={loginToCopy} onClose={closeAction} />
+      ) : library && (
+        <LocalRouteActions key={library.owner + ":" + current.id + ":" + visibleAction.kind}
+          plan={current} provider={workspace.mapProvider} includeReturn={workspace.wantsReturn}
+          library={library} action={visibleAction.kind}
+          onClose={closeAction} onRestore={saved => {
+            const restored = library.accept(current.id, saved);
+            workspace.loadPlan(current.id, restored);
+            closeAction();
+            revealRoute();
+          }} />
+      )}
     </Suspense>
   );
   const issueButton = issue && <button type="button" className="route-sync-issue" onClick={() => requestAction("retry")}>
     {issue === "conflict" ? "云端版本已变化 · 处理" : "同步失败 · 重试"}
   </button>;
   return {
-    shareButton, dialog, issueButton, closeAction,
-    onSync: needsConsent && current?.controlPoints.length ? () => requestAction("sync") : undefined,
+    shareButton, dialog, panelOpen, sharing, issueButton, closeAction,
     onHistory: current && library?.bound(current.id) ? () => requestAction("history") : undefined,
   };
 }

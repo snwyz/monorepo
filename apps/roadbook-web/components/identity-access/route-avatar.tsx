@@ -1,9 +1,9 @@
 import styles from "./account-entry.module.css";
 
-// 用账号标识生成稳定的抽象折线，不读取用户的地点或路线记录。
-export function RouteAvatar({ accountId }: { accountId: string }) {
+// 用账号标识或公开别名生成稳定的抽象折线，不读取用户的地点或路线记录。
+export function RouteAvatar({ seedKey }: { seedKey: string }) {
   let seed = 0;
-  for (const char of accountId) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
+  for (const char of seedKey) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) >>> 0;
   const start = 19 + seed % 3;
   const end = 7 + (seed >>> 4) % 3;
   const firstBend = 9 + (seed >>> 8) % 4;

@@ -3,14 +3,18 @@ import { formatPlanDisplayName, type RoutePlan } from "@/domain/route-planning/m
 import { normalizeRouteLegTravelModes } from "@/domain/route-planning/route-leg-travel-mode";
 import type { Content, Saved } from "./cloud-routes";
 
-// 保存时取白名单快照。定位结果、缩略图、地图 SDK 对象与本机目录均不参与上传。
-export function publicationContent(plan: RoutePlan, provider: WebMapProvider, includeReturn: boolean): Content {
+export function publicationName(plan: RoutePlan) {
   const name = formatPlanDisplayName({
     name: plan.name, updatedAt: plan.updatedAt, startPointName: plan.controlPoints[0]?.name,
     lastControlPointName: plan.controlPoints[plan.controlPoints.length - 1]?.name,
   });
+  return name.length <= 200 ? name : "未命名路线";
+}
+
+// 保存时取白名单快照。定位结果、缩略图、地图 SDK 对象与本机目录均不参与上传。
+export function publicationContent(plan: RoutePlan, provider: WebMapProvider, includeReturn: boolean): Content {
   return {
-    name: name.length <= 200 ? name : "未命名路线", provider, strategy: plan.strategy,
+    name: publicationName(plan), provider, strategy: plan.strategy,
     scope: includeReturn && plan.controlPoints.length >= 2 ? "round-trip" : "one-way",
     controlPoints: plan.controlPoints.map(({ id, name, address, latitude, longitude }) => ({
       id, name, address, latitude: Number(latitude.toFixed(6)), longitude: Number(longitude.toFixed(6)),

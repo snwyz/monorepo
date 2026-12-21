@@ -11,7 +11,7 @@ vi.mock("@/lib/amap/amap-web-service", () => ({requestAmapWebService:vi.fn()}));
 vi.mock("@/lib/tencent-map/tencent-map-web-service", () => ({requestTencentMapWebService:vi.fn()}));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 const points = [{id:"a", latitude:30,longitude:104},{id:"b",latitude:30.01,longitude:104.01}];
-const token = "a".repeat(64);
+const token = "aB_0-zXY1234567890cdeQ";
 const headers = { "x-route-share": token };
 it.each([
   ["amap", "avoid-highway", "13"],

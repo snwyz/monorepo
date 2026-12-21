@@ -1,6 +1,7 @@
 import { purgeSharedLegs } from "../infrastructure/shared-leg-cache";
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
+import { isRouteShareCode } from "../domain/route-share-code";
 import { check, conflict, hash, missing, parseRoute, RouteError, uuid, version } from "../domain/route";
 import { commit, owned, shared, readContent, remove, replay, revoke, publish, save, type Actor, type Receipt } from "../infrastructure/route-repository";
 
@@ -13,19 +14,18 @@ export async function routes(ctx: Context, request: Request, body: Record<string
   const [root, id, action, extra] = pathname.slice(5).split("/");
   const method = request.method;
   const token = request.headers.get("x-route-share") ?? "";
+  if (method === "GET" && pathname === "/api/shared-routes") {
+    if (!isRouteShareCode(token)) throw missing();
+    const row = await shared(db, token);
+    const content = await readContent(db, row);
+    // 公开署名仅用于展示，独立于路线版本和链接，不传递账号资料或内部标识。
+    const sharerAlias = "旅行者 " + hash("roadbook:sharer:v1:" + row.sharer_id).slice(0, 6).toUpperCase();
+    return { content, version: row.version, allowFork: row.allow_fork, sharerAlias };
+  }
   if (!actor) throw new RouteError(401, "请先登录");
   if (extra !== undefined) throw missing();
-  const fork = root === "shared-routes" && id === "fork" && !action && method === "POST";
-  if (root === "shared-routes") {
-    if (!/^[a-f0-9]{64}$/.test(token)) throw missing();
-    if (!id && method === "GET") {
-      const row = await shared(db, token);
-      const content = await readContent(db, row);
-      // 分享只能得到这版的内容，不能发现作者、内部对象键和其他历史版本。
-      return { content, version: row.version, allowFork: row.allow_fork };
-    }
-    if (!fork) throw missing();
-  }
+  const fork = pathname === "/api/shared-routes/fork" && method === "POST";
+  if (root === "shared-routes" && (!fork || !isRouteShareCode(token))) throw missing();
   const user = actor.id;
   if (!fork && id && !uuid.test(id)) throw missing();
   const plans = root === "route-plans";
@@ -98,8 +98,8 @@ export async function routes(ctx: Context, request: Request, body: Record<string
   if (receipt) return present(receipt);
   const base = create || fork ? null : version(body.baseVersion);
   if (share) {
-    check(typeof body.allowFork === "boolean");
-    return present(await commit(db, op, tx => publish(tx, user, id, base!, body.allowFork === true, tokenFor)));
+    check(body.allowFork === undefined || body.allowFork === true);
+    return present(await commit(db, op, tx => publish(tx, user, id, base!, tokenFor)));
   }
   if (base !== null && (await owned(db, user, id)).version !== base) throw conflict();
   const source = fork ? await shared(db, token) : restore ? await owned(db, user, id, version(body.version)) : null;

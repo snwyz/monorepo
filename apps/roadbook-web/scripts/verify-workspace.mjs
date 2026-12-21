@@ -27,8 +27,12 @@ try {
     await page.route("**/*", route => {
       const url = new URL(route.request().url());
       if (url.origin !== "http://localhost") return route.abort();
-      if (url.pathname === "/") return route.fulfill({contentType:"text/html", body:
+      if (url.pathname === "/" || url.pathname.startsWith("/s/")) return route.fulfill({contentType:"text/html", body:
         `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="${style}"><body><script type="module" src="${entry}"></script>`});
+      if (["/shared-route-mobius.webp", "/shared-route-mobius.gif"].includes(url.pathname)) {
+        requests.push(url.pathname);
+        return route.fulfill({ path: "public" + url.pathname });
+      }
       if (url.pathname === "/featured-routes/golden-grand-loop.svg") {
         return route.fulfill({ path: "public/featured-routes/golden-grand-loop.svg", contentType: "image/svg+xml" });
       }
@@ -37,13 +41,17 @@ try {
       requests.push(url.pathname);
       if (url.pathname === "/api/auth/context") return route.fulfill({json:{ csrf:"csrf", nonce:"test", emailEnabled:true, googleClientId:null }});
       if (url.pathname === "/api/auth/session") return route.fulfill({json:{account}});
+      if (url.pathname === "/api/shared-routes") return route.fulfill({json:{version:3, content, allowFork:true, sharerAlias:"旅行者 A7D302"}});
+      if (url.pathname === "/api/auth/password/login") {
+        account = {id:"receiver", displayName:"接收者"};
+        return route.fulfill({json:{account}});
+      }
       if (account) {
-        if (url.pathname === "/api/shared-routes") return route.fulfill({json:{version:3, content, allowFork:true}});
         if (url.pathname === "/api/shared-routes/fork") return route.fulfill({json:copy});
         if (url.pathname === "/api/route-plans") return route.fulfill({json:{plans:[copy],before:null}});
         if (url.pathname === "/api/route-plans/copy") return route.fulfill({json:{...copy,content}});
         if (url.pathname === "/api/route-plans/copy/shares") return route.fulfill({json:route.request().method() === "GET"
-          ? {shares:[],before:null} : {id:"copy",version:1,shareId:"synthetic",token:"b".repeat(64)}});
+          ? {shares:[],before:null} : {id:"copy",version:1,shareId:"synthetic",token:"bB_0-zXY1234567890cdeQ"}});
         if (url.pathname === "/api/auth/logout") { account = null; return route.fulfill({json:{account:null}}); }
       }
       return route.abort();
@@ -160,6 +168,12 @@ try {
         await button("重试暂存").click();
         await button("重试暂存").waitFor({state:"hidden"});
       }
+      if (width === 390 || width === 1366) {
+        await button("分享").click();
+        await button("复制链接").click();
+        await button("关闭登录").click();
+        assert(!requests.some(path => path.endsWith("/shares")));
+      }
       await button("乙的更多操作").click();
       await button("替换终点").waitFor();
       await page.keyboard.press("Escape");
@@ -167,6 +181,8 @@ try {
       await page.getByRole("option", {name:"不走高速"}).click();
       await page.getByRole("combobox", {name:"路线偏好，当前不走高速"}).waitFor();
       await page.waitForFunction(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1") ?? "[]").length === 1);
+      await page.getByText("仅在当前浏览器保存 1 条路线，不支持跨设备同步。", {exact:true}).waitFor();
+      assert.equal(await page.getByText(/登录并同步|同步到账号|开启自动同步/).count(), 0);
       if (width <= 760) await verifyStickySearch(page);
       if (width === 390) await verifyTouchEditing(page);
       await checkPanel(".workspace-route-panels");
@@ -213,31 +229,90 @@ try {
         await page.mouse.up();
         await page.locator(".address-sequence:last-of-type").getByText("新起点",{exact:true}).waitFor();
       }
-      await page.goto("http://localhost/?r="+"a".repeat(64)+"&plan=private");
-      await button("登录后查看").waitFor();
-      await button("登录后查看").click();
+      await page.goto("http://localhost/s/aB_0-zXY1234567890cdeQ?plan=private");
+      await button("保存到我的路线").waitFor();
+      const sharedPanel = page.locator('section[aria-label="分享路线"]');
+      assert.equal(await sharedPanel.getByText("Roadbook", {exact:true}).count(), 0);
+      await sharedPanel.getByRole("button", {name:"返回地图"}).waitFor();
+      assert(await sharedPanel.evaluate(el => el.scrollWidth <= el.clientWidth));
+      await sharedPanel.getByText("共 2 站").waitFor();
+      const poster = sharedPanel.locator('img[src$="/shared-route-mobius.webp"]');
+      await poster.evaluate(img => img.decode());
+      const size = await poster.boundingBox();
+      const cover = await poster.locator("..").boundingBox();
+      const title = await sharedPanel.getByRole("heading", {name:"合成路线"}).boundingBox();
+      assert(cover && title && title.y > cover.y && title.y + title.height < cover.y + cover.height,
+        "路线标题应叠在渐隐的光轨背景上");
+      assert(await poster.locator("..").evaluate(node => getComputedStyle(node).maskImage.includes("linear-gradient")));
+      assert(!requests.includes("/shared-route-mobius.gif"), "减少动态效果时不应加载动图");
+      if (width === 390 || width === 1366) {
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        const motion = sharedPanel.locator('img[src$="/shared-route-mobius.gif"]');
+        await motion.evaluate(img => img.decode());
+        assert.deepEqual(await motion.boundingBox(), size);
+        await button("暂停封面动效").click();
+        assert.equal(await motion.count(), 0);
+        await button("播放封面动效").click();
+        await motion.waitFor();
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await motion.waitFor({ state: "detached" });
+      }
+      assert(await sharedPanel.evaluate(el => el.scrollWidth <= el.clientWidth));
+      const sharer = sharedPanel.getByText("旅行者 A7D302", {exact:true});
+      await sharer.waitFor();
+      assert(await sharer.evaluate(el => el.scrollWidth <= el.clientWidth));
+      await page.getByRole("heading", { name:"合成路线" }).waitFor();
+      await button("保存到我的路线").click();
       await button("关闭登录").waitFor();
       await checkLogin('section[aria-label="分享路线"]');
       await button("关闭登录").click();
-      await button("登录后查看").waitFor();
-      assert(!requests.some(path => /shared-routes|route-plans|map\/route/.test(path)));
-      account = {id:"receiver", displayName:"接收者"};
-      await page.reload();
       await button("保存到我的路线").waitFor();
+      assert(requests.includes("/api/shared-routes"));
+      assert(!requests.some(path => /shared-routes\/fork|route-plans/.test(path)));
       await checkPanel('section[aria-label="分享路线"]');
-      assert(!requests.includes("/api/shared-routes/fork"));
-      assert(!requests.includes("/api/route-plans"));
-      await button("保存到我的路线").click();
+      if (width === 390 || width === 1366) {
+        await button("保存到我的路线").click();
+        await page.getByRole("radio", {name:"密码登录"}).click();
+        await page.locator('input[type="email"]').fill("receiver@example.com");
+        await page.locator('input[type="password"]').fill("Example-Only-123");
+        await button("登录").click();
+      } else {
+        account = {id:"receiver", displayName:"接收者"};
+        await page.reload();
+        await button("保存到我的路线").waitFor();
+        assert(!requests.includes("/api/shared-routes/fork"));
+        assert(!requests.includes("/api/route-plans"));
+        await button("保存到我的路线").click();
+      }
       await page.locator(".address-row__more").first().waitFor();
+      await page.getByRole("combobox", {name:/路线偏好/}).waitFor();
+      assert.equal(await page.getByText(/跨设备同步|登录并同步|同步到账号|开启自动同步|正在同步/).count(), 0);
       assert.equal(new URL(page.url()).search,"");
       assert.equal(requests.filter(path => path === "/api/shared-routes/fork").length,1);
+      await page.evaluate(() => {
+        window.deliveries = [];
+        Object.defineProperty(navigator, "clipboard", {value:{ writeText: async url => window.deliveries.push(["copy", url]) }});
+        Object.defineProperty(navigator, "share", {value:async ({url}) => window.deliveries.push(["share", url])});
+      });
+      const shareDialog = page.getByRole("dialog", { name: "分享路线" });
       await button("分享").click();
-      await button("生成分享链接").waitFor();
-      await checkPanel(".workspace-task-sheet__body");
-      await button("生成分享链接").click();
-      await page.getByLabel("分享链接",{exact:true}).waitFor();
-      assert.equal(await page.getByLabel("分享链接",{exact:true}).inputValue(),"http://localhost/?r="+"b".repeat(64));
-      await button("关闭").click();
+      await shareDialog.getByRole("heading", {name:"合成路线"}).waitFor();
+      assert(await shareDialog.evaluate(el => el.matches(":modal") && el.scrollWidth <= el.clientWidth));
+      await shareDialog.getByText("共 2 站").waitFor();
+      await shareDialog.getByText(/^旅行者 [A-F0-9]{6}$/).waitFor();
+      assert(!requests.includes("/api/route-plans/copy/shares"));
+      assert.deepEqual(await page.evaluate(() => window.deliveries), []);
+      if (width <= 760) await button("关闭分享弹窗").click();
+      else await page.keyboard.press("Escape");
+      await shareDialog.waitFor({state:"detached"});
+      assert(!requests.includes("/api/route-plans/copy/shares"));
+      await button("分享").click();
+      await button("复制链接").click();
+      await shareDialog.waitFor({state:"detached"});
+      assert.deepEqual(await page.evaluate(() => window.deliveries), [["copy", "http://localhost/s/bB_0-zXY1234567890cdeQ"]]);
+      assert.equal(requests.filter(path => path === "/api/route-plans/copy/shares").length,1);
+      assert.equal(await button("生成分享链接").count(),0);
+      await page.locator(".address-row__more").first().waitFor();
       if (width > 760) {
         await page.keyboard.press("Control+k");
         await search.waitFor();
@@ -250,8 +325,29 @@ try {
       await button("登录账号").waitFor();
       assert.equal(await page.getByText("合成路线",{exact:true}).count(),0);
       if (width === 390) await verifyMobileCatalog(page);
+      if (width === 1366) {
+        await page.getByRole("button", {name:/加载路线/}).first().click();
+        await page.locator(".route-preferences__guest").waitFor();
+        const uploads = [];
+        await page.route("**/api/route-plans", route => {
+          if (route.request().method() !== "POST") return route.fallback();
+          uploads.push(route.request().postDataJSON());
+          return route.fulfill({json:{id:"active",version:1}});
+        });
+        await button("登录账号").click();
+        await page.getByRole("radio", {name:"密码登录"}).click();
+        await page.locator('input[type="email"]').fill("receiver@example.com");
+        await page.locator('input[type="password"]').fill("Example-Only-123");
+        await button("登录").click();
+        await page.locator(".route-preferences__guest").waitFor({state:"hidden"});
+        await page.waitForFunction(() => Object.keys(localStorage).some(key =>
+          key.startsWith("roadbook:account-routes:") && JSON.parse(localStorage.getItem(key)).remoteId === "active"));
+        assert.equal(uploads.length, 1);
+        assert.equal(uploads[0].content.controlPoints.length, 2);
+        assert.equal(await page.getByText(/跨设备同步|登录并同步|同步到账号|开启自动同步|正在同步/).count(), 0);
+      }
       assert.deepEqual(errors,[]);
-      console.log(width, "目录、搜索、建档、地图复用、返回、匿名邀请、只读、副本、再次分享和退出通过");
+      console.log(width, "目录、搜索、建档、地图复用、返回、游客查看、只读、副本、再次分享和退出通过");
     } catch(e) {
       console.log(width, errors.slice(0,3), (await page.locator("body").innerText()).slice(0,200));
       throw e;
@@ -316,17 +412,16 @@ async function verifyTouchEditing(page) {
 }
 
 async function verifyMobileCatalog(page) {
-  // 仅在本地模拟浏览器中构造长目录，左滑后取消，不提交删除。
-  await page.addInitScript(() => {
-    const plans = Array.from({length: 13}, (_, i) => {
-      const date = new Date();
-      date.setDate(date.getDate() - Math.floor(i / 2));
-      date.setHours(20 - i, 30, 0, 0);
-      return {id: "catalog-" + i, name: i ? "模拟路线 " + i : "天府广场到成都大熊猫繁育研究基地的长路线名称",
-        updatedAt: date.toISOString(), schemaVersion: 1, controlPointCount: 4, loadable: true};
-    });
-    localStorage.setItem("roadbook.route-plan-catalog.v1", JSON.stringify(plans));
+  // 用独立模拟账号验证长目录，游客只保留之前规划的一条路线。
+  const plans = Array.from({length: 12}, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - Math.floor(i / 2));
+    date.setHours(20 - i, 30, 0, 0);
+    return {id: "catalog-" + i, name: i ? "模拟路线 " + i : "天府广场到成都大熊猫繁育研究基地的长路线名称",
+      updatedAt: date.toISOString(), version: 1};
   });
+  await page.route("**/api/auth/session", route => route.fulfill({json:{account:{id:"catalog",displayName:"测试"}}}));
+  await page.route("**/api/route-plans?*", route => route.fulfill({json:{plans,before:null}}));
   await page.goto("http://localhost/");
   const sheet = page.locator('.workspace-task-sheet[data-page="catalog"]');
   const rows = sheet.locator(".plan-row");
@@ -381,7 +476,7 @@ async function verifyMobileCatalog(page) {
   await page.locator(".workspace-confirm-place").click();
   await page.getByRole("button", {name:"甲的更多操作"}).waitFor();
   assert.equal(await page.locator(".address-row").count(),1);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1")).length), 13);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1")).length), 1);
 }
 
 async function mobilePanelStyle(page) {

@@ -49,7 +49,8 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
         thumbnail: isRoutePlanThumbnail(summary.thumbnail) ? summary.thumbnail : undefined,
         loadable: summary.loadable !== false,
       }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 1);
   }
 
   load(id: string): RoutePlan | null {
@@ -69,9 +70,8 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
 
   save(plan: RoutePlan) {
     if (!hasRouteLeg(plan.controlPoints)) throw new Error("请先选择两个不同地点");
-    const catalog = this.list().filter((item) => item.id !== plan.id);
+    const [previous] = this.list();
     const thumbnail = getRoutePlanThumbnail(plan);
-    window.localStorage.setItem(`${SNAPSHOT_PREFIX}${plan.id}`, JSON.stringify({ ...plan, thumbnail }));
     const summary: RoutePlanSummary = {
       id: plan.id,
       name: plan.name,
@@ -85,7 +85,18 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
       loadable: true,
       thumbnail,
     };
-    window.localStorage.setItem(CATALOG_KEY, JSON.stringify([summary, ...catalog]));
+    // 新路线和目录都写入成功后，才替换上一次的游客草稿。
+    const key = SNAPSHOT_PREFIX + plan.id;
+    const prior = window.localStorage.getItem(key);
+    window.localStorage.setItem(key, JSON.stringify({ ...plan, thumbnail }));
+    try {
+      window.localStorage.setItem(CATALOG_KEY, JSON.stringify([summary]));
+    } catch (error) {
+      if (prior === null) window.localStorage.removeItem(key);
+      else window.localStorage.setItem(key, prior);
+      throw error;
+    }
+    if (previous && previous.id !== plan.id) window.localStorage.removeItem(SNAPSHOT_PREFIX + previous.id);
   }
 
   readArchivePlans(): RoutePlan[] {
@@ -97,24 +108,10 @@ export class LocalRoutePlanRepository implements RoutePlanRepository {
   }
 
   importPlanCopies(plans: RoutePlan[]): void {
-    if (plans.some(plan => !hasRouteLeg(plan.controlPoints))) throw new Error("导入路线需要至少一个有效路段");
-    // 先验证既有目录，避免损坏目录被 list() 的空列表降级覆盖。
-    this.readArchivePlans();
-    const catalog = this.list();
-    if (new Set(plans.map(plan => plan.id)).size !== plans.length || plans.some(plan => window.localStorage.getItem(`${SNAPSHOT_PREFIX}${plan.id}`) !== null || catalog.some(item => item.id === plan.id))) throw new Error("导入副本标识冲突，请重试");
-    const written: string[] = [];
-    try {
-      for (const plan of plans) {
-        const key = `${SNAPSHOT_PREFIX}${plan.id}`;
-        window.localStorage.setItem(key, JSON.stringify(plan)); written.push(key);
-      }
-      const summaries: RoutePlanSummary[] = plans.map(plan => ({ id: plan.id, name: plan.name, schemaVersion: 1, controlPointCount: plan.controlPoints.length, updatedAt: plan.updatedAt, loadable: true, startPointName: plan.controlPoints[0]?.name, lastControlPointName: plan.controlPoints.length > 1 ? plan.controlPoints[plan.controlPoints.length - 1]?.name : undefined }));
-      // 索引最后一次写入；失败只清理本次新副本，不覆盖原有方案。
-      window.localStorage.setItem(CATALOG_KEY, JSON.stringify([...summaries, ...catalog]));
-    } catch (error) {
-      for (const key of written) { try { window.localStorage.removeItem(key); } catch { /* 目录未提交，未完成副本不会出现在列表。 */ } }
-      throw error;
+    if (plans.length !== 1 || this.readArchivePlans().length) {
+      throw new Error("当前浏览器只能保留 1 条游客路线，请在空目录导入单条路线");
     }
+    this.save(plans[0]);
   }
 
   delete(id: string) {

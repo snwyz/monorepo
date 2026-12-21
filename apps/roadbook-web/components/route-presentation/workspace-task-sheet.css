@@ -335,8 +335,13 @@
   }
 }
 @media (max-width: 760px) {
+  .workspace-task-sheet[data-glass="sheet"][data-page="shared"]::before {
+    background: var(--rb-color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .workspace-task-sheet[data-page="shared"] .workspace-task-sheet__body { padding-inline: 0; }
   .workspace-current-task > section[aria-label="分享路线"] {
-    position: static; height: auto; max-height: none; width: 100%; padding: 0 4px; overflow: visible;
-    box-shadow: none; background: transparent;
+    position: relative; inset: auto; max-height: none; width: 100%; overflow: visible; border-radius: 0; box-shadow: none;
   }
 }

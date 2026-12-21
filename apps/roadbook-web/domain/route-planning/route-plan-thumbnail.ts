@@ -57,12 +57,21 @@ export function createRoutePlanThumbnail(
   inputIdentity: string,
   mapProvider: RoutePlanThumbnail["mapProvider"],
 ): RoutePlanThumbnail | undefined {
-  if (route.scope !== "one-way" || !route.legs.length || route.legs.length > 20) return undefined;
+  if (route.scope !== "one-way") return undefined;
+  const paths = projectRouteOutline(route.legs);
+  if (!paths) return undefined;
+  const thumbnail = { inputIdentity, mapProvider, paths };
+  return isRoutePlanThumbnail(thumbnail) ? thumbnail : undefined;
+}
+
+// 目录仅投影实际返回的单程道路。
+function projectRouteOutline(legs: DrivingRoute["legs"]): Point[][] | undefined {
+  if (!legs.length || legs.length > 20) return undefined;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   let previousLongitude: number | undefined;
   const projected: Point[][] = [];
-  for (const leg of route.legs) {
-    if (leg.path.length < 2) return undefined;
+  for (const leg of legs) {
+    if (!leg.path || leg.path.length < 2) return undefined;
     const path: Point[] = [];
     for (const coordinate of leg.path) {
       const { latitude, longitude } = coordinate;
@@ -91,7 +100,5 @@ export function createRoutePlanThumbnail(
     tolerance *= 1.5;
     paths = normalized.map((path) => simplify(path, tolerance));
   }
-  paths = paths.map((path) => path.map(([x, y]): Point => [Number(x.toFixed(1)), Number(y.toFixed(1))]));
-  const thumbnail = { inputIdentity, mapProvider, paths };
-  return isRoutePlanThumbnail(thumbnail) ? thumbnail : undefined;
+  return paths.map((path) => path.map(([x, y]): Point => [Number(x.toFixed(1)), Number(y.toFixed(1))]));
 }

@@ -133,6 +133,7 @@ export class AccountRouteLibrary {
   }
 
   owns(id: string) { return this.cache.has(id); }
+  sourceId(id: string) { return this.cache.get(id)?.source?.id; }
   issue(id: string) { return this.issues.get(id); }
   bound(id: string) { return Boolean(this.cache.get(id)?.remoteId); }
   syncStatus(id: string) {
@@ -161,7 +162,7 @@ export class AccountRouteLibrary {
     for (const [id, item] of this.cache) {
       const remote = item.remoteId && this.remote.get(item.remoteId);
       if (item.remoteId && !remote && !item.dirty && !loading && !listError) continue;
-      if (item.remoteId && item.version > 0 && item.source && result.get(item.source.id)?.updatedAt === item.source.updatedAt) result.delete(item.source.id);
+      if (item.source && result.get(item.source.id)?.updatedAt === item.source.updatedAt) result.delete(item.source.id);
       if (item.remoteId) linked.add(item.remoteId);
       const summary = summarize(item.plan);
       if (remote && !item.dirty) {
@@ -269,10 +270,12 @@ export class AccountRouteLibrary {
 
   // 在账号空间编辑独立副本。原草稿仍可在退出登录后读取，后续账号编辑不写回游客目录。
   adopt(guest: RoutePlan, provider: WebMapProvider, includeReturn: boolean) {
-    const existing = [...this.cache.values()].find(item => item.source?.id === guest.id);
-    if (existing?.source?.updatedAt === guest.updatedAt
-      && sameContent(snapshot(existing), publicationContent(guest, provider, includeReturn))
-      && (existing.dirty || !existing.remoteId || this.remote.get(existing.remoteId)?.version === existing.version)) {
+    const existing = [...this.cache.values()].find(item =>
+      item.source?.id === guest.id && item.source.updatedAt === guest.updatedAt);
+    // 登录时目录请求可能尚未返回，同一份原稿应复用已缓存的账号版本。
+    const { loading, listError } = this.state.getState();
+    if (existing && sameContent(snapshot(existing), publicationContent(guest, provider, includeReturn))
+      && (existing.dirty || !existing.remoteId || loading || listError || this.remote.get(existing.remoteId)?.version === existing.version)) {
       return existing;
     }
     const receipt = existing ? undefined : legacyReceipt(this.owner, guest.id);
@@ -281,13 +284,21 @@ export class AccountRouteLibrary {
       plan, provider, includeReturn, dirty: true, remoteId: receipt?.id, version: receipt?.version ?? 0,
       source: { id: guest.id, updatedAt: guest.updatedAt },
     };
-    this.store(item);
+    try {
+      this.store(item);
+    } catch (error) {
+      // 暂存失败仍由游客草稿负责重试，不能留下另一个待上传副本。
+      this.cache.delete(plan.id);
+      this.issues.delete(plan.id);
+      this.notify();
+      throw error;
+    }
     this.schedule(plan.id);
     return item;
   }
 
   async publish(plan: RoutePlan, provider: WebMapProvider, includeReturn: boolean, asCopy = false) {
-    if (this.removing.has(plan.id) || !this.owns(plan.id)) throw new Error("请先确认将当前路线加入账号");
+    if (this.removing.has(plan.id) || !this.owns(plan.id)) throw new Error("当前路线暂时无法同步，请重试");
     if (asCopy) {
       this.issues.delete(plan.id);
       this.store({ plan, provider, includeReturn, version: 0, dirty: true, source: this.cache.get(plan.id)?.source });

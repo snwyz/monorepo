@@ -1,6 +1,7 @@
 "use client";
 
 import { useSharedRoute } from "@/components/cloud-routes/route-editor";
+import { routeWorkspaceEntry } from "@/infrastructure/route-plan/route-share-link";
 import { useWorkspaceNavigation } from "@/hooks/use-workspace-navigation";
 import { acceptsPlace, type SearchIntent } from "@/domain/map-search/search-intent";
 import { AccountAccessProvider, AccountEntry, useAccountAccess } from "@/components/identity-access/account-entry";
@@ -78,10 +79,9 @@ function subscribeToLocation(change: () => void) {
 
 export function RoutePlanningWorkspace() {
   // 构建和水合首帧共用无参数的目录视图。分享、指定路线只在客户端解析。
-  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
-  const params = new URLSearchParams(query);
-  return <AccountAccessProvider><PlanningWorkspaceContent token={params.get("r")}
-    initialPlanId={params.has("r") ? null : params.get("plan")} /></AccountAccessProvider>;
+  const href = useSyncExternalStore(subscribeToLocation, () => window.location.href, () => "");
+  const entry = href ? routeWorkspaceEntry(new URL(href)) : { token: null, initialPlanId: null };
+  return <AccountAccessProvider><PlanningWorkspaceContent {...entry} /></AccountAccessProvider>;
 }
 
 function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: string | null; token: string | null }) {
@@ -530,16 +530,16 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
     }
   };
   const depth = sharing ? 0 : Number(business !== "catalog") + Number(planningDetail || guideDetail) + Number(searchOpen);
-  useWorkspaceNavigation(depth + Number(Boolean(loginPanel)) + Number(Boolean(publication.dialog)), () => {
+  useWorkspaceNavigation(depth + Number(Boolean(loginPanel)) + Number(publication.panelOpen || publication.sharing), () => {
     if (loginPanel) cancel();
-    else if (publication.dialog) publication.closeAction();
+    else if (publication.panelOpen || publication.sharing) publication.closeAction();
     else if (searchOpen) searchRef.current?.close();
     else returnToParent();
   });
   const searchPoints = useMemo(() => results.map(item => ({ ...item.coordinate, name: item.name, address: item.address, id: item.id })), [results]);
   const previewing = searchOpen && searchPoints.length > 0;
   const focusCandidate = useMemo(() => candidate ? { id: candidate.id, sequence: 1 } : null, [candidate]);
-  const publicationPanel = !sharing && publication.dialog;
+  const publicationPanel = !sharing && publication.panelOpen;
   const taskReplaced = loginInSheet || Boolean(publicationPanel);
   const readOnly = sharing || searchOpen || taskReplaced;
   const displayPoints = sharing ? shared.plan?.controlPoints ?? [] : previewing ? searchPoints : isFeaturedMode ? [] : points;
@@ -615,9 +615,9 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
           : business === "planning" && !planningDetail ? shareButton : undefined}
         onBack={business === "catalog" ? undefined : returnToParent} onOcclusionChange={setMapOcclusion}>
         {loginPanel}
-        {!loginInSheet && publicationPanel}
+        {!loginInSheet && !sharing && publication.dialog}
         <div hidden={taskReplaced} className="workspace-current-task">
-        {sharing ? <Suspense fallback={<p role="status">正在检查分享访问权限…</p>}><CloudWorkspace access={shared} /></Suspense> : <>
+        {sharing ? <Suspense fallback={<p role="status">正在加载路线…</p>}><CloudWorkspace access={shared} /></Suspense> : <>
         <div data-glass="desktop" className={`workspace-route-panels${!isFeaturedMode && selectedChargingStation ? " is-charging" : ""}`} data-view={desktopPanelPage}>
         <div className="workspace-topbar">
           <WorkspaceSheetPage active={searchOpen || !planningDetail && !guideDetail}>
@@ -667,7 +667,6 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
             isAccountRoute={id => Boolean(library?.isAccountRoute(id))}
             syncIssue={id => library?.issue(id)}
             headerAction={shareButton}
-            onSync={publication.onSync}
             onHistory={publication.onHistory}
             catalogStatus={workspace.catalogError
               ? <button type="button" className="route-sync-issue" onClick={workspace.retryCatalog}>本机目录读取失败 · 重试</button>
@@ -800,20 +799,24 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
               <button type="button" className="workspace-add-place workspace-mobile-only" onClick={() => searchRef.current?.open()} disabled={Boolean(searchDisabledReason)}>＋ 添加途经点</button>
             )}
             {(points.length >= 2 || workspace.draftStatus === "failed" || workspace.canUndo) && (
-              <Suspense fallback={<div className="route-preferences" />}>
-                <RouteStrategySelector
-                  pointCount={points.length}
-                  strategy={workspace.activePlan.strategy}
-                  draftStatus={workspace.draftStatus}
-                  syncStatus={library?.syncStatus(workspace.activePlan.id)}
-                  onRetrySave={workspace.retrySave}
-                  canUndo={workspace.canUndo}
-                  onStrategyChange={workspace.setStrategy}
-                  onUndo={workspace.undo}
-                  onSync={publication.onSync}
-                  signedIn={Boolean(account)}
-                />
-              </Suspense>
+              <section className="route-preferences" aria-label="路线操作">
+                <Suspense fallback={<span aria-hidden style={{ height: 44 }} />}>
+                  <RouteStrategySelector
+                    pointCount={points.length}
+                    strategy={workspace.activePlan.strategy}
+                    draftStatus={workspace.draftStatus}
+                    syncStatus={library?.syncStatus(workspace.activePlan.id)}
+                    onRetrySave={workspace.retrySave}
+                    canUndo={workspace.canUndo}
+                    onStrategyChange={workspace.setStrategy}
+                    onUndo={workspace.undo}
+                    onHistory={publication.onHistory}
+                  />
+                </Suspense>
+                {!checking && !account && points.length >= 2 && workspace.draftStatus !== "failed" && (
+                  <span className="route-preferences__guest">仅在当前浏览器保存 1 条路线，不支持跨设备同步。</span>
+                )}
+              </section>
             )}
           </>
         ) : null}

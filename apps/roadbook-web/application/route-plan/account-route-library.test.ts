@@ -45,7 +45,7 @@ it("登录读取分页目录，按编辑时间合并同名的不同路线，按�
   expect(save).not.toHaveBeenCalled();
 });
 
-it("确认后仅合并当前草稿，账号编辑不写回原草稿，刷新或切换账号不串数据", async () => {
+it("仅合并当前草稿，账号编辑不写回原草稿，刷新或切换账号不串数据", async () => {
   const { library, save, stop } = setup();
   await library.refresh();
   expect(library.catalog([guest])).toEqual([guest]);
@@ -59,6 +59,8 @@ it("确认后仅合并当前草稿，账号编辑不写回原草稿，刷新或�
   await other.library.refresh();
   expect(other.library.catalog([guest])).toEqual([guest]);
   const signedIn = setup();
+  // 登录会在首屏目录返回前绑定活动草稿，此时也应复用本机已有回执。
+  expect(signedIn.library.adopt(plan, "amap", false).plan.id).toBe(adopted.plan.id);
   signedIn.list.mockResolvedValue({ plans: [remote], before: null });
   await signedIn.library.refresh();
   expect(signedIn.library.catalog([guest]).map(p => p.id)).toEqual([adopted.plan.id]);

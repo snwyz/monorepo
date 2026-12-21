@@ -268,6 +268,7 @@ svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .route-point-guidance__origin button { flex: none; min-height: 44px; color: var(--rb-color-text-strong); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; background: transparent; }
 .route-preferences { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 0 12px 6px; min-height: 44px; }
 .route-preferences button { min-height: 44px; background: transparent; font-size: 12px; color: var(--rb-color-muted); padding-inline: 5px; }
+.route-preferences__guest { flex-basis: 100%; padding-inline: 5px; color: var(--rb-color-muted); font-size: 12px; line-height: 18px; }
 .route-preferences .undo-button { margin-left: auto; }
 .route-preferences .strategy-selector__select-trigger { display: inline-flex; align-items: center; gap: 5px; border: 0; color: var(--rb-color-text-strong); font-size: 13px; font-weight: 500; box-shadow: none; }
 .strategy-selector__select-trigger svg { width: 15px; height: 15px; }

@@ -47,8 +47,8 @@ export async function owned(db: Query, actor: string, id: string, v?: number, lo
   if (!rows[0]) throw missing();
   return rows[0];
 }
-export async function shared(db: Query, token: string, fork = false): Promise<Stored> {
-  const { rows } = await db.query(`SELECT ${projection},s.allow_fork FROM planning.planning_route_share s
+export async function shared(db: Query, token: string, fork = false): Promise<Stored & { sharer_id: string }> {
+  const { rows } = await db.query(`SELECT ${projection},s.allow_fork,s.owner_id AS sharer_id FROM planning.planning_route_share s
     JOIN planning.planning_route_revision r ON r.id=s.revision_id ${revision}
     JOIN identity.identity_user u ON u.id=p.owner_id AND u.status='active'
     WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>clock_timestamp())
@@ -100,13 +100,22 @@ export async function remove(tx: PoolClient, actor: string, id: string, base: nu
   await tx.query("UPDATE planning.planning_route_share SET revoked_at=now() WHERE plan_id=$1 AND revoked_at IS NULL", [id]);
   return { id, version: base + 1 };
 }
-export async function publish(tx: PoolClient, actor: string, id: string, base: number, allow: boolean, tokenFor: (id: string) => string) {
+export async function publish(tx: PoolClient, actor: string, id: string, base: number, tokenFor: (id: string) => string) {
   const current = await owned(tx, actor, id, undefined, true);
   if (current.version !== base) throw conflict();
   check((await readContent(tx, current)).controlPoints.length >= 2);
+  // 同一路线的发布已由上面的行锁串行化。旧的仅查看链接不改变权限。
+  const { rows } = await tx.query(`SELECT id,token_hash FROM planning.planning_route_share
+    WHERE plan_id=$1 AND owner_id=$2 AND revision_id=$3 AND allow_fork
+      AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())
+    ORDER BY created_at DESC,id DESC LIMIT 1 FOR SHARE`, [id, actor, current.revision_id]);
+  const existing = rows[0];
+  if (existing && existing.token_hash === hash(tokenFor(existing.id))) {
+    return { id, version: base, shareId: existing.id };
+  }
   const shareId = randomUUID();
   await tx.query(`INSERT INTO planning.planning_route_share(id,plan_id,owner_id,revision_id,token_hash,allow_fork)
-    VALUES($1,$2,$3,$4,$5,$6)`, [shareId, id, actor, current.revision_id, hash(tokenFor(shareId)), allow]);
+    VALUES($1,$2,$3,$4,$5,$6)`, [shareId, id, actor, current.revision_id, hash(tokenFor(shareId)), true]);
   return { id, version: base, shareId };
 }
 export async function revoke(tx: PoolClient, actor: string, shareId: string) {

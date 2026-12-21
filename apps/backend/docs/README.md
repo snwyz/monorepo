@@ -8,7 +8,7 @@
 
 - 认证由 backend 处理，Web 负责呈现与受限转发。根 Compose 只供本机 PostgreSQL 和 Redis。
 - [空库基线](../../../packages/db/prisma/baseline.sql)仅初始化身份表。[路线增量](../../../packages/db/prisma/enable-route-planning.sql)按功能启用，具体设计见[私人路线设计卡](私人路线MVP数据库设计卡.md)。环境已执行哪些增量须查对应验证记录。
-- 2026-12-17 的匿名分享说明仅适用于当时版本。当前[路线控制器](../src/modules/route-planning/http/route-controller.ts)要求分享详情和路段均有有效会话，收件人主动保存才派生副本。发布状态见[验证记录](验证文档.md)。
+- 2026-12-21 本地修订。[路线控制器](../src/modules/route-planning/http/route-controller.ts)允许持有效链接的游客只读查看固定版本及匹配路段。私人路线、生成与撤销链接、保存到我的路线仍需有效会话。发布状态见[验证记录](验证文档.md)。
 
 ## 阅读顺序
 

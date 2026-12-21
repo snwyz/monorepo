@@ -1,12 +1,13 @@
 import type { DrivingRouteScope, WebMapProvider } from "@roadbook/map/web";
 import type { RoutePlan } from "@/domain/route-planning/model";
+import { isRouteShareCode } from "@/domain/route-planning/route-share-code";
 import { authBrowserClient } from "@/infrastructure/identity-access/auth-browser-client";
 
 export type Content = Pick<RoutePlan, "name" | "controlPoints" | "strategy" | "legTravelModes"> & {
   provider: WebMapProvider; scope: DrivingRouteScope;
 };
 export interface Saved { id: string; version: number; content: Content }
-export interface Preview { version: number; content: Content; allowFork: boolean }
+export interface Preview { version: number; content: Content; allowFork: boolean; sharerAlias?: string }
 export interface Summary { id: string; name: string; version: number; updatedAt: string }
 export interface HistoryEntry { name: string; version: number; createdAt: string }
 export interface Link { id: string; version: number; allowFork: boolean; createdAt: string }
@@ -24,7 +25,7 @@ export function cloudClient(actor: string | undefined, token: string | null) {
     const headers = new Headers();
     if (actor) headers.set("X-Route-Actor", actor);
     if (path.startsWith("shared-routes")) {
-      if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new Error("分享链接无效");
+      if (!isRouteShareCode(token)) throw new Error("分享链接无效");
       headers.set("X-Route-Share", token);
     }
     const payload = JSON.stringify(body);
@@ -64,7 +65,7 @@ export function cloudClient(actor: string | undefined, token: string | null) {
     history: (id: string, before = 0) => request<{revisions: HistoryEntry[]; before: number | null}>("route-plans/" + id + "/revisions?before=" + (before || "")),
     restore: (id: string, baseVersion: number, version: number) => request<Result>("route-plans/" + id + "/restore", "POST", { baseVersion, version }),
     links: (id: string, before = "") => request<{shares: Link[]; before: string | null}>("route-plans/" + id + "/shares?before=" + before),
-    share: (id: string, baseVersion: number, allowFork: boolean) => request<Result>("route-plans/" + id + "/shares", "POST", { baseVersion, allowFork }),
+    share: (id: string, baseVersion: number) => request<Result>("route-plans/" + id + "/shares", "POST", { baseVersion, allowFork: true }),
     revoke: (id: string) => request<Result>("route-shares/" + id, "DELETE", {}),
   };
 }

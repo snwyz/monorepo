@@ -175,11 +175,15 @@ export function useRoutePlanningWorkspace() {
       if (current && !runtime.persistence.flush(current.id)) return false;
       runtime.map.select(restored.provider);
     }
-    const plan = restored
+    let plan = restored
       ? (runtime.session.open(restored.plan) ? restored.plan : null)
       : runtime.session.load(id);
     if (!plan) return false;
     if (!restored && (plan.provider === "amap" || plan.provider === "tencent") && plan.provider !== runtime.map.state.getState().provider) runtime.map.select(plan.provider);
+    if (!restored && runtime.library) {
+      runtime.syncActiveGuestPlan();
+      plan = runtime.session.state.getState().activePlan ?? plan;
+    }
     resetSelection();
     setSelectedControlPointId(plan.controlPoints[0]?.id ?? null);
     fitRoutePlanSequence.current += 1;

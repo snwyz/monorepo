@@ -32,7 +32,7 @@ it("丢失回执后同一次 Fork 使用原幂等键，成功后可以主动再�
     if (keys.length === 1) throw new Error("断网");
     return Response.json({ id:"p", version:1 });
   }));
-  const client = cloudClient("actor", "a".repeat(64));
+  const client = cloudClient("actor", "aB_0-zXY1234567890cdeQ");
   await expect(client.fork()).rejects.toThrow();
   await client.fork(); await client.fork();
   expect(keys[0]).toBe(keys[1]);

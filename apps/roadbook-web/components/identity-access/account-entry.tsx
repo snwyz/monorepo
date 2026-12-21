@@ -142,7 +142,7 @@ export function AccountEntry({ placement }: { placement: "toolbar" | "mobile" })
             aria-label={label}
             title={label}
           >
-            {mobile ? <UserRound aria-hidden="true" /> : <RouteAvatar accountId={account.id} />}
+            {mobile ? <UserRound aria-hidden="true" /> : <RouteAvatar seedKey={account.id} />}
             <bdi className={styles.name}>{name}</bdi>
             {!mobile && <ChevronDown className={styles.chevron} aria-hidden="true" />}
           </button>

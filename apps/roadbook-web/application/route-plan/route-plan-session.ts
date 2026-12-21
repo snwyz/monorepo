@@ -63,6 +63,12 @@ export function createRoutePlanSession(repository: RoutePlanRepository, persiste
   return {
     state, refreshCatalog, edit, reset,
     open: (plan: RoutePlan) => activate(plan, false),
+    attachAccountPlan(plan: RoutePlan) {
+      // 登录只切换存储归属，沿用当前编辑会话和撤销历史。
+      state.setState(({ history }) => ({
+        activePlan: plan, history: history.map(previous => ({ ...previous, id: plan.id })),
+      }));
+    },
     captureThumbnail(published: PublishedRouteContext | null) {
       const plan = state.getState().activePlan;
       if (!published || !plan || published.route.scope !== "one-way"

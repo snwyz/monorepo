@@ -6,6 +6,7 @@ import { getAuthenticationRuntime } from "../../identity-access/infrastructure/c
 import { requireAuthGateway } from "../../identity-access/http/gateway-security";
 import { readCookie, requireCsrf, requireSameOrigin } from "../../identity-access/http/http-security";
 import { routes } from "../application/routes";
+import { routeShareCode } from "../domain/route-share-code";
 import { record, RouteError } from "../domain/route";
 import { sharedLegRequest } from "../application/shared-leg";
 
@@ -47,20 +48,26 @@ export class RouteController implements OnApplicationShutdown {
         requireSameOrigin(request, config.origin);
         requireCsrf(request, readCookie(request, prefix + "login"), crypto);
       }
-      const token = readCookie(request, prefix + "session");
-      const account = /^[a-zA-Z0-9_-]{43}$/.test(token) ? await service.getAccount(token) : null;
-      if (!account) throw new RouteError(401, "请先登录");
-      if ((write || headers.has("x-route-actor")) && headers.get("x-route-actor") !== account.id) throw new RouteError(403, "登录账号已变化，请重新打开");
+      // 只读分享凭有效链接访问。网关、限流、固定修订和路段校验仍然生效。
+      const preview = req.method === "GET" && new URL(request.url).pathname === "/api/shared-routes";
+      let actor = null;
+      if (!internal && !preview) {
+        const token = readCookie(request, prefix + "session");
+        const account = /^[a-zA-Z0-9_-]{43}$/.test(token) ? await service.getAccount(token) : null;
+        if (!account) throw new RouteError(401, "请先登录");
+        if ((write || headers.has("x-route-actor")) && headers.get("x-route-actor") !== account.id) throw new RouteError(403, "登录账号已变化，请重新打开");
+        actor = { id: account.id, sessionHash: crypto.digest("session", token) };
+      }
       if (!this.pool) {
         this.pool = new Pool({ connectionString: config.databaseUrl, max: 2, connectionTimeoutMillis: 3000, statement_timeout: 5000, idleTimeoutMillis: 10000 });
         this.pool.on("error", () => undefined);
       }
       if (internal) {
-        res.json(await sharedLegRequest(this.pool, config.namespace, await readBody(req), account.id));
+        res.json(await sharedLegRequest(this.pool, config.namespace, await readBody(req)));
         return;
       }
-      const result = await routes({ db: this.pool, namespace: config.namespace, tokenFor: id => crypto.digest("route-share-v1", id),
-        actor: { id: account.id, sessionHash: crypto.digest("session", token) } }, request, write ? await readBody(req) : {});
+      const result = await routes({ db: this.pool, namespace: config.namespace, tokenFor: id => routeShareCode(id, crypto.digest),
+        actor }, request, write ? await readBody(req) : {});
       res.json(result);
     } catch (e) {
       if (e instanceof RouteError) return res.status(e.status).json({ message: e.message });

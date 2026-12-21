@@ -1,4 +1,5 @@
 import { AmapWebAdapter, TencentMapWebAdapter } from "@roadbook/map/web";
+import { hasRouteLeg } from "@/domain/route-planning/model";
 import { createMapConnection } from "@/application/map-platform/map-connection";
 import { createRouteCalculationActor, queryRouteCalculation } from "@/application/route-calculation/route-calculation-actor";
 import { createRoutePlanPersistence } from "@/application/route-plan/route-plan-persistence";
@@ -15,12 +16,20 @@ export function createRoutePlanningRuntime() {
     list: () => repository.list(), load: id => repository.load(id),
     delete: id => repository.delete(id), clearAll: () => repository.clearAll(),
     save(plan) {
-      if (library?.owns(plan.id)) {
-        library.stage(plan, plan.provider!, Boolean(plan.includeReturn));
-      } else repository.save(plan);
+      if (!library) return repository.save(plan);
+      if (library.owns(plan.id)) return library.stage(plan, plan.provider!, Boolean(plan.includeReturn));
+      if (session.state.getState().activePlan?.id !== plan.id) throw new Error("当前路线已切换");
+      const item = library.adopt(plan, plan.provider!, Boolean(plan.includeReturn));
+      session.attachAccountPlan(item.plan);
     },
   }, 360, plan => ({ ...plan, provider: map.state.getState().provider, includeReturn: actor.getSnapshot().context.wantsReturn }));
   const session = createRoutePlanSession(repository, persistence);
+  function syncActiveGuestPlan() {
+    const plan = session.state.getState().activePlan;
+    if (!library || !plan || library.owns(plan.id) || !hasRouteLeg(plan.controlPoints)) return;
+    persistence.schedule(plan);
+    persistence.flush(plan.id);
+  }
   const map = createMapConnection((provider) => provider === "amap"
     ? AmapWebAdapter.create({ key: process.env.NEXT_PUBLIC_AMAP_KEY ?? "" })
     : TencentMapWebAdapter.create({ key: process.env.NEXT_PUBLIC_TENCENT_MAP_KEY ?? "" }));
@@ -33,19 +42,22 @@ export function createRoutePlanningRuntime() {
     send: (event: Parameters<typeof actor.send>[0]) => actor.send(event),
   };
   return {
-    session, persistence, map, calculation,
+    session, persistence, map, calculation, syncActiveGuestPlan,
     beginPlanning(plan: Parameters<typeof session.beginPlanning>[0]) {
-      const owner = library;
       if (!session.beginPlanning(plan, first => {
-        if (owner) owner.register(first, map.state.getState().provider);
+        library?.register(first, map.state.getState().provider);
         planningOwner = undefined;
       })) return false;
-      planningOwner = owner;
+      planningOwner = library;
       return true;
     },
     get library() { return library; },
     bindLibrary(next: AccountRouteLibrary) {
+      const current = session.state.getState().activePlan;
+      if (current) persistence.flush(current.id);
       library = next;
+      if (current && !hasRouteLeg(current.controlPoints)) planningOwner = next;
+      syncActiveGuestPlan();
       return () => {
         const plan = session.state.getState().activePlan;
         if (plan && (next.owns(plan.id) || planningOwner === next && plan.controlPoints.length < 2)) {

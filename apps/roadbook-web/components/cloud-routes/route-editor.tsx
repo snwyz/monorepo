@@ -13,7 +13,7 @@ export function openRouteWorkspace(planId?: string) {
 
 type Access = { preview?: Preview; error?: string; denied?: number };
 export function useSharedRoute(token: string | null, workspace: ReturnType<typeof useRoutePlanningWorkspace>) {
-  const { account, refresh, checking } = useAccountAccess();
+  const { account, refresh } = useAccountAccess();
   const owner = account?.id;
   const api = useMemo(() => cloudClient(owner, token), [owner, token]);
   const [epoch, setEpoch] = useState(0);
@@ -23,7 +23,7 @@ export function useSharedRoute(token: string | null, workspace: ReturnType<typeo
   const [completed, setCompleted] = useState<{ api: typeof api; id: string }>();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const eligible = Boolean(token && owner && !hidden && !checking);
+  const eligible = Boolean(token && !hidden);
   const current = eligible && state?.access === access ? state : undefined;
   const preview = current?.preview;
   const active = useRef(access);
@@ -76,7 +76,7 @@ export function useSharedRoute(token: string | null, workspace: ReturnType<typeo
   }, [api, completed, hidden]);
   if (completed && completed.api !== api) setCompleted(undefined);
   async function fork() {
-    if (completed || !preview?.allowFork || lock.current || active.current !== access) return;
+    if (!owner || completed || !preview?.allowFork || lock.current || active.current !== access) return;
     lock.current = true;
     setBusy(true);
     try {
@@ -89,6 +89,6 @@ export function useSharedRoute(token: string | null, workspace: ReturnType<typeo
       else setState({ access, preview, error: "保存失败，请重试" });
     } finally { lock.current = false; setBusy(false); }
   }
-  return { preview, plan, geometry, busy, fork, error: token === "" ? "分享路线不可用" : current?.error,
+  return { token, preview, plan, geometry, busy, fork, error: token === "" ? "分享路线不可用" : current?.error,
     retry: () => setEpoch(n => n + 1) };
 }

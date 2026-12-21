@@ -34,7 +34,6 @@ interface RoutePlanSelectorProps {
   headerAction?: ReactNode;
   catalogStatus?: ReactNode;
   onHistory?: () => void;
-  onSync?: () => void;
   isAccountRoute: (id: string) => boolean;
   syncIssue: (id: string) => string | undefined;
   onCreate: () => void;
@@ -182,7 +181,7 @@ export function RoutePlanSelector({
   onLoad,
   onRename,
   onDelete,
-  countReady = true, headerAction, catalogStatus, onHistory, onSync, isAccountRoute, syncIssue,
+  countReady = true, headerAction, catalogStatus, onHistory, isAccountRoute, syncIssue,
 }: RoutePlanSelectorProps) {
   const catalogId = useId();
   const [deleteConfirmationLoaded, setDeleteConfirmationLoaded] = useState(false);
@@ -196,7 +195,7 @@ export function RoutePlanSelector({
     ? formatPlanDisplayName(activePlanSummary ?? activePlan)
     : "选择路线";
   const isEmptyCatalog = catalog.length === 0 && !resumeLabel;
-  const showManagement = catalogReady && Boolean(activePlan || onHistory || onSync);
+  const showManagement = catalogReady && Boolean(activePlan || onHistory);
   const canToggleCatalog = !open || Boolean(resumeLabel);
   const isRenamingActivePlan = Boolean(
     activePlan && renameDraft?.planId === activePlan.id,
@@ -320,7 +319,6 @@ export function RoutePlanSelector({
                         </button>
                       ) : null}
                       {onHistory && <button type="button" role="menuitem" onClick={() => { setManagementMenuOpen(false); onHistory(); }}>历史版本</button>}
-                      {onSync && <button type="button" role="menuitem" onClick={() => { setManagementMenuOpen(false); onSync(); }}>开启自动同步</button>}
                     </span>
                   ) : null}
                 </span>

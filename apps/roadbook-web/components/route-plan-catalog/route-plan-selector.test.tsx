@@ -49,10 +49,10 @@ it("目录只在我的路线标题旁显示总数，日期分组前不留空操�
   expect(screen.getByRole("heading", { level: 3 })).toBeTruthy();
 });
 
-it.each(["历史版本", "开启自动同步"])("活动路线仅展示重命名和可用的%s", label => {
+it("活动路线仅展示重命名和历史版本", () => {
+  const label = "历史版本";
   const action = vi.fn();
-  const option = label === "历史版本" ? { onHistory: action } : { onSync: action };
-  render(<RoutePlanSelector {...props} {...option} activePlan={plan} resumeLabel="返回当前规划" />);
+  render(<RoutePlanSelector {...props} onHistory={action} activePlan={plan} resumeLabel="返回当前规划" />);
   expect(screen.getByText("返回当前规划").parentElement?.contains(management())).toBe(true);
   expect(screen.queryByText("全部路线")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "管理已存路线" }));

@@ -1,4 +1,5 @@
 import { routeCacheGateway } from "@/infrastructure/identity-access/auth-backend-proxy";
+import { isRouteShareCode } from "@/domain/route-planning/route-share-code";
 
 interface Leg {
   provider: "amap" | "tencent";
@@ -32,7 +33,7 @@ function projection(provider: Leg["provider"], raw: unknown) {
 export async function withSharedLeg(request: Request, leg: Leg, calculate: () => Promise<Response>): Promise<Response> {
   const token = request.headers.get("x-route-share");
   if (token === null) return calculate();
-  if (!/^[a-f0-9]{64}$/.test(token)) return unavailable(404);
+  if (!isRouteShareCode(token)) return unavailable(404);
   const query = { ...leg, token };
   try {
     for (let attempt = 0; attempt < 5; attempt++) {

@@ -12,8 +12,7 @@ import {
 } from "@/components/ui/select";
 interface RouteStrategySelectorProps {
   pointCount: number;
-  onSync?: () => void;
-  signedIn: boolean;
+  onHistory?: () => void;
   strategy: RoutePlanStrategy;
   draftStatus: DraftStatus;
   syncStatus?: "offline" | "pending" | "synced" | "failed";
@@ -30,10 +29,10 @@ const labels: Record<RoutePlanStrategy, string> = {
 
 export function RouteStrategySelector({
   pointCount, strategy, draftStatus, syncStatus, canUndo, onStrategyChange,
-  onUndo, onRetrySave, onSync, signedIn,
+  onUndo, onRetrySave, onHistory,
 }: RouteStrategySelectorProps) {
   return (
-    <section className="route-preferences" aria-label="路线操作">
+    <>
       {pointCount >= 2 && <>
         <Select value={strategy} onValueChange={(value) => onStrategyChange(value as RoutePlanStrategy)}>
           <SelectTrigger className="strategy-selector__select-trigger" aria-label={`路线偏好，当前${labels[strategy]}`}>
@@ -47,7 +46,7 @@ export function RouteStrategySelector({
         </Select>
         <span className="count-badge">{pointCount}/{ROUTE_PLAN_CONTROL_POINT_LIMIT}</span>
       </>}
-      {onSync && <button type="button" onClick={onSync}>{signedIn ? "同步到账号" : "登录并同步"}</button>}
+      {onHistory && <button type="button" className="workspace-mobile-only" onClick={onHistory}>路线历史</button>}
       {canUndo && <button type="button" onClick={onUndo} className="undo-button" title="撤销最近一次编辑"><UndoIcon />撤销</button>}
       {draftStatus === "failed" ? (
         <div className="route-preferences__error" role="alert">
@@ -57,6 +56,6 @@ export function RouteStrategySelector({
       ) : syncStatus === "offline" && draftStatus === "saved" ? (
         <span className="route-preferences__error" role="status">已暂存到本机，未同步</span>
       ) : null}
-    </section>
+    </>
   );
 }

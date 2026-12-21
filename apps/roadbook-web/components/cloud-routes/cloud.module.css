@@ -27,7 +27,6 @@
 }
 .landing section, .panel fieldset { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .panel fieldset { border: 0; margin: 0; padding: 0; }
-.panel li { padding-block: 10px; border-top: 1px solid var(--rb-color-border); }
 .line { display: flex; gap: 5px; align-items: center; justify-content: space-between; }
 .line strong { flex: 1; min-width: 0; }
 .line small { margin-block: 4px; }
