@@ -8,6 +8,9 @@
     },
     "typecheck": { "dependsOn": ["^build"], "outputs": [] },
     "test": { "dependsOn": ["^build"], "outputs": [] },
-    "lint": { "outputs": [] }
+    "lint": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/config/eslint-boundaries.mjs"],
+      "outputs": []
+    }
   }
 }

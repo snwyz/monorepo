@@ -3,7 +3,7 @@ import type {
   WebMapViewportPadding,
 } from "./web-types";
 
-interface WebMapViewportState {
+export interface WebMapViewportState {
   center: MapCoordinate;
   zoom: number;
   width: number;
@@ -140,12 +140,18 @@ export function areCoordinatesInsideViewport(
   return validCoordinateCount > 0;
 }
 
-export function projectCoordinateToViewport(coordinate: MapCoordinate, viewport: WebMapViewportState) {
+export function createViewportProjector(viewport: WebMapViewportState) {
   const worldSize = TILE_SIZE * 2 ** viewport.zoom;
   const center = projectCoordinate(viewport.center, worldSize);
-  const point = projectCoordinate(coordinate, worldSize);
-  return {
-    x: viewport.width / 2 + wrappedHorizontalDelta(point.x, center.x, worldSize),
-    y: viewport.height / 2 + point.y - center.y,
+  return (coordinate: MapCoordinate) => {
+    const point = projectCoordinate(coordinate, worldSize);
+    return {
+      x: viewport.width / 2 + wrappedHorizontalDelta(point.x, center.x, worldSize),
+      y: viewport.height / 2 + point.y - center.y,
+    };
   };
+}
+
+export function projectCoordinateToViewport(coordinate: MapCoordinate, viewport: WebMapViewportState) {
+  return createViewportProjector(viewport)(coordinate);
 }

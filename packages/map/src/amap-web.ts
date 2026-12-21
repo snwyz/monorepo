@@ -48,7 +48,8 @@ import {
   isValidMapCoordinate,
 } from "./web-viewport";
 
-import { mergeRoadSections, selectRoadLabels } from "./route-road-label";
+import { decodeAmapGeometry, parseAmapCoordinate, type AmapRouteStep } from "./amap-route-geometry";
+import { selectRoadLabels } from "./route-road-label";
 
 type AmapPosition = [number, number];
 
@@ -117,7 +118,7 @@ interface AmapDrivingPath {
   distance?: string;
   duration?: string;
   traffic_lights?: string;
-  steps?: Array<{ polyline?: string; road?: unknown }>;
+  steps?: AmapRouteStep[];
 }
 
 declare global {
@@ -140,42 +141,6 @@ function toPosition(coordinate: MapCoordinate): AmapPosition {
 
 function toCoordinate(value: AmapLngLat): MapCoordinate {
   return { latitude: value.getLat(), longitude: value.getLng() };
-}
-
-function parseCoordinate(value: unknown): MapCoordinate | null {
-  if (typeof value !== "string") return null;
-  const [longitudeText, latitudeText] = value.split(",");
-  const coordinate = {
-    latitude: Number(latitudeText),
-    longitude: Number(longitudeText),
-  };
-  return isValidMapCoordinate(coordinate) ? coordinate : null;
-}
-
-function decodePolyline(value: string | undefined): MapCoordinate[] {
-  if (!value) return [];
-  return value.split(";").flatMap((item) => {
-    const coordinate = parseCoordinate(item);
-    return coordinate ? [coordinate] : [];
-  });
-}
-
-function combineStepPolylines(steps: AmapDrivingPath["steps"]) {
-  const path: MapCoordinate[] = [];
-  for (const step of steps ?? []) {
-    for (const coordinate of decodePolyline(step.polyline)) {
-      const previous = path[path.length - 1];
-      if (
-        previous &&
-        previous.latitude === coordinate.latitude &&
-        previous.longitude === coordinate.longitude
-      ) {
-        continue;
-      }
-      path.push(coordinate);
-    }
-  }
-  return path;
 }
 
 function wait(milliseconds: number) {
@@ -245,8 +210,8 @@ async function getIpLocation(): Promise<MapCoordinate | null> {
   >("/api/amap/ip-location");
   if (typeof response.rectangle !== "string") return null;
   const [southwestText, northeastText] = response.rectangle.split(";");
-  const southwest = parseCoordinate(southwestText);
-  const northeast = parseCoordinate(northeastText);
+  const southwest = parseAmapCoordinate(southwestText);
+  const northeast = parseAmapCoordinate(northeastText);
   if (!southwest || !northeast) return null;
   const coordinate = {
     latitude: (southwest.latitude + northeast.latitude) / 2,
@@ -1063,7 +1028,7 @@ export class AmapWebAdapter implements WebMapAdapter {
         }
       >(`/api/amap/suggestion?${params.toString()}`);
       return (response.tips ?? []).flatMap((item, index) => {
-        const coordinate = parseCoordinate(item.location);
+        const coordinate = parseAmapCoordinate(item.location);
         if (!coordinate) return [];
         const address = typeof item.address === "string" ? item.address : "";
         return [
@@ -1221,7 +1186,7 @@ export class AmapWebAdapter implements WebMapAdapter {
         if (signal?.aborted) throw new Error("路线计算已取消");
         const route = response.route?.paths?.[0];
         if (!route) throw new Error(`第 ${index + 1} 段没有返回路线`);
-        const path = combineStepPolylines(route.steps);
+        const { path, roadSections } = decodeAmapGeometry(route.steps);
         if (path.length < 2) {
           throw new Error(`第 ${index + 1} 段没有返回有效路线`);
         }
@@ -1241,12 +1206,7 @@ export class AmapWebAdapter implements WebMapAdapter {
               ? trafficLightCount
               : null,
           path,
-          roadSections: mergeRoadSections(
-            (route.steps ?? []).map((step) => ({
-              name: step.road,
-              path: decodePolyline(step.polyline),
-            })),
-          ),
+          roadSections,
         });
         if (!shareToken) cache.put(
           cacheKey,
@@ -1391,7 +1351,7 @@ export class AmapWebAdapter implements WebMapAdapter {
               locations?: string;
             }
           >(`/api/amap/coordinate-translate?${params.toString()}`);
-          const translated = parseCoordinate(response.locations) ?? coordinate;
+          const translated = parseAmapCoordinate(response.locations) ?? coordinate;
           this.preciseLocation = translated;
           this.searchLocation = translated;
           return translated;

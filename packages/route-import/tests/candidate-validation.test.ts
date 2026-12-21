@@ -26,6 +26,80 @@ describe("来源无关的路线候选校验", () => {
     uncertainties: [],
   });
 
+  it.each([
+    "从甲地搭乘接驳车前往乙地，最后回到起点。",
+    "D2｜甲地 ⇄ 乙地（区间车往返）",
+  ])("按原文复核明确的交通方式与重复经过：%s", (text) => {
+    const data = candidate();
+    for (const visit of data.visits) {
+      visit.evidence = text;
+      visit.arrivalMode = "shuttle_bus";
+    }
+    const validate = () =>
+      validateRouteExtractionCandidate(data, { ...note, text });
+    expect(validate().visits).toHaveLength(3);
+    data.visits[1].arrivalMode = "driving";
+    expect(validate).toThrow("invalid_candidate");
+    data.visits[1].arrivalMode = "shuttle_bus";
+    data.visits.pop();
+    expect(validate).toThrow("invalid_candidate");
+  });
+
+  it("同一行的证据摘录可以重叠，不同日期的往返不可合并", () => {
+    const line = "甲地 ⇄ 乙地（区间车往返）";
+    const data = candidate();
+    for (const visit of data.visits) {
+      visit.evidence = line;
+      visit.arrivalMode = "shuttle_bus";
+    }
+    const validate = (text: string) =>
+      validateRouteExtractionCandidate(data, { ...note, text });
+    expect(validate("D1｜" + line + "\n" + line).visits).toHaveLength(3);
+    expect(() => validate("D1｜" + line + "\nD2｜" + line)).toThrow(
+      "invalid_candidate",
+    );
+  });
+
+  it("不得把数组隐式转换成合法交通方式", () => {
+    const data = candidate();
+    const visits = data.visits.map((v) => ({ ...v, arrivalMode: ["driving"] }));
+    expect(() =>
+      validateRouteExtractionCandidate({ ...data, visits }, note),
+    ).toThrow("invalid_candidate");
+  });
+
+  it("不能跨越其他行程拼接同一行的去返程", () => {
+    const text = "从甲地坐区间车去乙地，最后返回甲地。\n丙地";
+    const visits = ["甲地", "乙地", "丙地", "乙地", "甲地"].map(
+      (sourceName, i) => ({
+        sourceName,
+        sequence: i + 1,
+        sourceDay: null,
+        evidence: sourceName,
+        arrivalMode: "shuttle_bus",
+      }),
+    );
+    expect(() =>
+      validateRouteExtractionCandidate(
+        { ...candidate(), visits },
+        { ...note, text },
+      ),
+    ).toThrow("invalid_candidate");
+  });
+
+  it.each(["从甲地不坐区间车去乙地。", "从甲地自驾去乙地看日落。"])(
+    "不把修饰语当成地名或出行事实：%s",
+    (text) => {
+      const data = candidate();
+      data.visits.pop();
+      for (const visit of data.visits) visit.evidence = text;
+      expect(
+        validateRouteExtractionCandidate(data, { ...note, text }).visits[1]
+          .arrivalMode,
+      ).toBe("driving");
+    },
+  );
+
   it("普通候选保留重复经过，不需要模型协议或模型用量", () => {
     const result = validateRouteExtractionCandidate(candidate(), note);
     expect(result.visits.map((visit) => visit.sourceName)).toEqual([

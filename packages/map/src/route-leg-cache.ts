@@ -1,4 +1,5 @@
 import type { DrivingRouteLeg, DrivingStrategy, MapCoordinate, RouteTravelMode } from "./web-types";
+import { routePayloadBytes } from "./route-payload-size";
 
 export const ROUTE_LEG_TTL_MS = 30 * 60_000;
 type Entry = { leg: DrivingRouteLeg; expiresAt: number; bytes: number; planId: string };
@@ -44,7 +45,7 @@ export class RouteLegCache {
   put(key: string, leg: DrivingRouteLeg, planId = "", expiresAt = Date.now() + ROUTE_LEG_TTL_MS) {
     this.drop(key);
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
-    const bytes = new TextEncoder().encode(key + JSON.stringify(leg)).byteLength;
+    const bytes = routePayloadBytes(key, leg);
     if (bytes > this.budget) return;
     this.entries.set(key, { leg, expiresAt: Math.min(expiresAt, Date.now() + ROUTE_LEG_TTL_MS), bytes, planId });
     this.bytes += bytes;

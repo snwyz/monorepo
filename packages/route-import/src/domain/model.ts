@@ -5,8 +5,18 @@ export interface NoteContent {
   images: { url: string }[];
 }
 
-export type ArrivalMode =
-  "driving" | "shuttle_bus" | "walking" | "cycling" | "unknown";
+export const arrivalModes = Object.freeze([
+  "driving",
+  "shuttle_bus",
+  "walking",
+  "cycling",
+  "unknown",
+] as const);
+export type ArrivalMode = (typeof arrivalModes)[number];
+
+export function isArrivalMode(value: unknown): value is ArrivalMode {
+  return arrivalModes.some((mode) => value === mode);
+}
 
 export interface RouteVisit {
   id: string;

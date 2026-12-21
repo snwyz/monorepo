@@ -20,11 +20,8 @@
 - `parseXiaohongshuShareText` 提取支持的 HTTPS 分享链接，拒绝伪装域名与带凭据的 URL。
 - `parseXiaohongshuNoteHtml` 解析平衡的公开笔记 JSON，不执行外围脚本；仅返回正文和图片元数据，不下载图片、不执行 OCR。拒绝登录空壳及笔记 ID 冲突。
 - `parseStructuredRoute` 解析明确路线行和区间车往返；只合并相邻路线交接点，保留重复经过、返回起点及超过 20 点的结果。原地活动不创建移动路段，复杂或可能遗漏信息的文本返回 `needs_model`。
-- `validateRouteExtractionCandidate` 接受来源无关的 camelCase 候选，校验连续序号、原文证据、交通方式及相邻道路关联；返回不带提取方法的领域结果。调用方附加 `method` 来源标识。
-- `validateRouteReviewCandidate` 校验完整任务、候选 ID、入口依据及道路覆盖率；`roadCoverage` 可独立使用。没有证据的入口仍待确认，覆盖不足的道路仍被拒绝。
-- `RouteImportError` 只描述来源或候选错误；非法领域候选使用 `invalid_candidate`。模型 JSON 与 `invalid_model_output` 属于 Agent 包，由其负责映射。
-
-提取候选字段为 `visits[{sequence, sourceName, sourceDay, arrivalMode, evidence}]`、`roadRequirements[{name, fromName, toName, evidence}]`、`uncertainties`。校正候选使用 `places[{sourceName, candidateId, needsConfirmation, reason}]`、`roads[{taskId, candidateId, rejectedCandidateIds, reason}]`、`uncertainties`。候选为未可信输入，不能绕过校验直接作为路线保存。
+- 外部候选均须经过[领域校验](src/domain/route-candidate-validation.ts)，调用方再标明提取来源。输入示例见[候选测试](tests/candidate-validation.test.ts)。[移动证据](src/domain/movement-evidence.ts)只核对可明确识别的行程片段，复杂叙述和入口歧义仍需确认。
+- 领域拒绝使用 `invalid_candidate`，模型协议和错误映射归 Agent。校验通过不构成保存授权。
 
 500 次经过等限制是输入防护，不是会员权益；D 日编号仅保留来源证据，不引入逐日行程。`method` 中的 `model / rules_fallback` 仅描述结果来源，不引入模型调用依赖。
 

@@ -4,14 +4,11 @@
 
 - [Roadbook P0 安全防护方案](../../roadbook-web/docs/迭代文档/2026-12-17-P0安全防护方案.md)（2026-12-17，待评审、未实施）。涵盖私人路线授权、分享链接、分层限流、资源与成本预算、异常告警及验收计划。
 
-> 2026-12-17 云端路线首期按[私人路线 MVP 设计卡](私人路线MVP数据库设计卡.md)实施。版本只保存有序点、方式、策略、供应商与范围。道路按需重算，浏览器按段缓存，分享预览增加按修订隔离的短期 Redis 缓存。固定版本链接支持匿名查看和登录后 Fork。以下涉及本机导入、指定对象授权及轨迹拆表的内容保留为后续规划。预览与生产已完成增量建表、最小授权和发布，见[验证记录](验证文档.md)。
+## 当前实现和历史边界
 
-更新：2026-10-24。当前版本是全新基线，认证完整运行于 `apps/backend`。旧小程序后端、旧模型、Demo seed 和历史迁移链已废除。
-
-- Web 保留界面、输入提示、Google 浏览器控件与同源转发。
-- 后端按 `identity-access/domain`、`application`、`infrastructure`、`http` 分层，持有身份规则、供应商凭据与权威会话。
-- 根 Compose 只供本机 PostgreSQL/Redis，后端使用独立进程。首期生产方向为 Vercel Hobby Web 加上海独立 backend、PostgreSQL、Redis；Hobby 用途资格、生产配置与上线验收仍待完成，尚未部署。
-- 数据库只有当前已启用的六张身份表。路线云同步、会员、UGC、短信与 AI 表仍为后续设计，按功能启用。
+- 认证由 backend 处理，Web 负责呈现与受限转发。根 Compose 只供本机 PostgreSQL 和 Redis。
+- [空库基线](../../../packages/db/prisma/baseline.sql)仅初始化身份表。[路线增量](../../../packages/db/prisma/enable-route-planning.sql)按功能启用，具体设计见[私人路线设计卡](私人路线MVP数据库设计卡.md)。环境已执行哪些增量须查对应验证记录。
+- 2026-12-17 的匿名分享说明仅适用于当时版本。当前[路线控制器](../src/modules/route-planning/http/route-controller.ts)要求分享详情和路段均有有效会话，收件人主动保存才派生副本。发布状态见[验证记录](验证文档.md)。
 
 ## 阅读顺序
 

@@ -1,47 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import vm from "node:vm";
 import test from "node:test";
-import ts from "typescript";
+import { loadMapModule } from "./load-map-module.mjs";
 
-const context = vm.createContext({});
-const modules = new Map();
-function load(path) {
-  if (modules.has(path)) return modules.get(path).exports;
-  const module = { exports: {} };
-  modules.set(path, module);
-  const source = ts.transpileModule(readFileSync(path, "utf8"), {
-    compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.CommonJS },
-  }).outputText;
-  vm.runInContext(`(function(require,module,exports){${source}\n})`, context)(
-    (specifier) => load(resolve(dirname(path), `${specifier}.ts`)), module, module.exports,
-  );
-  return module.exports;
-}
-const { mergeRoadSections, getTencentRoadPath, selectRoadLabels, createRoadLabelVisual } = load(
-  fileURLToPath(new URL("../src/route-road-label.ts", import.meta.url)),
-);
+const { selectRoadLabels, createRoadLabelVisual } = loadMapModule("route-road-label");
 const point = (longitude, latitude = 30) => ({ longitude, latitude });
 const path = [point(110), point(110.005), point(110.01), point(110.015)];
 const viewport = { center: point(110.01), zoom: 15, width: 1200, height: 720 };
 const leg = { id: "outbound", path, roadSections: [{ name: "测试路", path }] };
 
-test("腾讯下标按经纬度数组计算，结束点包含在内，不接受越界范围", () => {
-  assert.deepEqual(getTencentRoadPath(path, [2, 7]), path.slice(1, 4));
-  for (const range of [undefined, [-2, 3], [1, 3], [0, 8], [0, 6], [4, 3], [0.5, 3]]) {
-    assert.equal(getTencentRoadPath(path, range).length, 0);
-  }
-});
-test("只合并首尾相接的同名道路，缺名步骤打断合并且不修改输入", () => {
-  const sections = [{ name: " 测试路 ", path: path.slice(0, 2) }, { name: "测试路", path: path.slice(1) }];
-  assert.equal(mergeRoadSections(sections).length, 1);
-  assert.equal(mergeRoadSections(sections)[0].path.length, 4);
-  assert.equal(sections[0].path.length, 2);
-  assert.equal(mergeRoadSections([sections[0], { name: [], path }, sections[1]]).length, 2);
-  assert.equal(mergeRoadSections([{ name: "无名道路", path }]).length, 0);
-});
 test("重合的同名道路不重复叠字，旧结果、失败、缺少道路数据均不显示", () => {
   assert.equal(selectRoadLabels([leg, { ...leg, id: "return" }], [], viewport).length, 1);
   for (const route of [{ ...leg, stale: true }, { ...leg, failed: true }, { id: "old", path }]) {
@@ -161,23 +127,8 @@ test("重合路线按实际绘制顺序选择颜色，不在更高路线下留�
   assert.equal(selectRoadLabels([route, unnamedReturn], [], screenViewport).length, 0);
 });
 
-test("腾讯连续索引的同名步骤不共享端点也合并，保留连接两侧的全部坐标", () => {
-  const sections = [
-    { name: "青城山路", path: path.slice(0, 2) },
-    { name: "青城山路", path: path.slice(2), connectsToPrevious: true },
-  ];
-  const merged = mergeRoadSections(sections);
-  assert.equal(merged.length, 1);
-  assert.deepEqual(Array.from(merged[0].path), path);
-  assert.equal(sections[0].path.length, 2);
-  assert.equal(mergeRoadSections([{ ...sections[0] }, { ...sections[1], connectsToPrevious: false }]).length, 2);
-  assert.equal(mergeRoadSections([sections[0], { name: "", path }, sections[1]]).length, 2);
-});
-
 test("起终点保留名称，途经点选中展开，编号和锚点保持不变", () => {
-  const { createControlPointLabelVisual } = load(
-    fileURLToPath(new URL("../src/control-point-label.ts", import.meta.url)),
-  );
+  const { createControlPointLabelVisual } = loadMapModule("control-point-label");
   const point = { order: 2, role: "waypoint", name: "吉龙路<293>" };
   const compact = createControlPointLabelVisual(point);
   const expanded = createControlPointLabelVisual({ ...point, selected: true });
@@ -200,7 +151,7 @@ test("起终点保留名称，途经点选中展开，编号和锚点保持不�
   }
 });
 
-const { createRouteStrokes } = load(fileURLToPath(new URL("../src/route-gradient.ts", import.meta.url)));
+const { createRouteStrokes } = loadMapModule("route-gradient");
 
 test("折线着色保留所有转角和原始点，分段接缝连续，重复坐标不产生无效数字", () => {
   const points = [[0, 0], [0, 1], [0, 1], [1, 1], [1, 0]].map(([longitude, latitude]) =>
@@ -240,4 +191,24 @@ test("返程与零长度路线不拆分，旧结果和错误路段不进入渐�
   assert.equal(parts.length, 2);
   assert.equal(parts[0].path, same.path);
   assert.equal(parts[1].color, "#1297ff");
+});
+
+test("同一视口每个共享路径点只投影一次，下一视口重新投影", () => {
+  const route = screenLeg([[100, 300], [300, 300], [600, 300], [900, 300]]);
+  route.roadSections = [
+    { name: "甲路", path: route.path.slice(0, 2) },
+    { name: "乙路", path: route.path.slice(1) },
+  ];
+  let calls = 0;
+  let offset = 0;
+  const view = { ...screenViewport, project(point) {
+    calls++;
+    const pixel = screenViewport.project(point);
+    return { x: pixel.x + offset, y: pixel.y };
+  } };
+  assert.ok(selectRoadLabels([route], [], view).length > 0);
+  assert.equal(calls, route.path.length);
+  offset = 2000;
+  assert.equal(selectRoadLabels([route], [], view).length, 0);
+  assert.equal(calls, 2 * route.path.length);
 });

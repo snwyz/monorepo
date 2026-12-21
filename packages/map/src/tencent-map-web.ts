@@ -41,7 +41,8 @@ import {
   isValidMapCoordinate,
 } from "./web-viewport";
 
-import { getTencentRoadPath, mergeRoadSections, selectRoadLabels } from "./route-road-label";
+import { decodeTencentGeometry, type TencentRouteGeometry } from "./tencent-route-geometry";
+import { selectRoadLabels } from "./route-road-label";
 
 interface TencentLatLng {
   getLat(): number;
@@ -93,12 +94,10 @@ interface TencentSuggestionItem {
   location?: TencentWebServiceLocation;
 }
 
-interface TencentDrivingRoute {
+interface TencentDrivingRoute extends TencentRouteGeometry {
   distance?: number;
   duration?: number;
   traffic_light_count?: number;
-  polyline?: number[];
-  steps?: Array<{ road_name?: unknown; polyline_idx?: number[] }>;
 }
 
 interface TencentWebServiceResponse {
@@ -149,22 +148,6 @@ async function requestTencentMapProxy<T extends TencentWebServiceResponse>(url: 
     throw payload;
   }
   return payload;
-}
-
-function decodeTencentPolyline(polyline: number[] | undefined): MapCoordinate[] {
-  if (!polyline || polyline.length < 4 || polyline.length % 2 !== 0) return [];
-  const decoded = [...polyline];
-  for (let index = 2; index < decoded.length; index += 1) {
-    decoded[index] = decoded[index - 2] + decoded[index] / 1_000_000;
-  }
-  const coordinates: MapCoordinate[] = [];
-  for (let index = 0; index < decoded.length; index += 2) {
-    coordinates.push({
-      latitude: decoded[index],
-      longitude: decoded[index + 1],
-    });
-  }
-  return coordinates;
 }
 
 function wait(milliseconds: number) {
@@ -1286,7 +1269,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
         if (!route) {
           throw new Error(`第 ${index + 1} 段没有返回路线`);
         }
-        const path = decodeTencentPolyline(route.polyline);
+        const { path, roadSections } = decodeTencentGeometry(route);
         if (path.length < 2) {
           throw new Error(`第 ${index + 1} 段没有返回有效路线`);
         }
@@ -1299,11 +1282,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
           travelMode,
           trafficLightCount: travelMode === "driving" ? route.traffic_light_count ?? null : null,
           path,
-          roadSections: mergeRoadSections((route.steps ?? []).map((step, index, steps) => ({
-            name: step.road_name, path: getTencentRoadPath(path, step.polyline_idx),
-            // 腾讯相邻步骤可不共享端点，以原始索引连续性确认同一路径上的连接。
-            connectsToPrevious: step.polyline_idx?.[0] === (steps[index - 1]?.polyline_idx?.[1] ?? -2) + 1,
-          }))),
+          roadSections,
         });
         if (!shareToken) cache.put(cacheKey, legs[legs.length - 1], cacheScope?.planId, expiresAt);
       }

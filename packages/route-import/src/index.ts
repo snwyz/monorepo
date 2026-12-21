@@ -1,4 +1,5 @@
 export type * from "./domain/model.ts";
+export { arrivalModes } from "./domain/model.ts";
 export { RouteImportError } from "./domain/errors.ts";
 export type { RouteImportErrorCode } from "./domain/errors.ts";
 export { assertNote, assertMatchingEvidence } from "./domain/guards.ts";

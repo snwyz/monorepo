@@ -6,73 +6,15 @@ import type {
 } from "./web-types";
 import { createControlPointLabelVisual } from "./control-point-label";
 import {
+  createViewportProjector,
   isValidMapCoordinate,
-  projectCoordinateToViewport,
+  type WebMapViewportState,
 } from "./web-viewport";
 import { getPlannedRouteStrokeWidths, mapOverlayColors } from "./map-overlay-style";
+import { mapRoutePath } from "./route-geometry";
+import { createRouteOcclusion, type Pixel } from "./route-occlusion";
 
-export function mergeRoadSections(
-  sections: Array<{
-    name: unknown;
-    path: MapCoordinate[];
-    connectsToPrevious?: boolean;
-  }>,
-): RouteRoadSection[] {
-  const result: RouteRoadSection[] = [];
-  let previous: RouteRoadSection | undefined;
-  for (const section of sections) {
-    const name = typeof section.name === "string" ? section.name.trim() : "";
-    if (
-      !name ||
-      /^(无名道路?|未命名道路?|内部道路?|道路)$/.test(name) ||
-      section.path.length < 2 ||
-      !section.path.every(isValidMapCoordinate)
-    ) {
-      previous = undefined;
-      continue;
-    }
-    const start = section.path[0];
-    const end = previous?.path[previous.path.length - 1];
-    const sharedEndpoint =
-      end &&
-      Math.abs(end.latitude - start.latitude) < 0.00001 &&
-      Math.abs(end.longitude - start.longitude) < 0.00001;
-    if (
-      previous?.name === name &&
-      (sharedEndpoint || section.connectsToPrevious)
-    ) {
-      for (let i = sharedEndpoint ? 1 : 0; i < section.path.length; i += 1)
-        previous.path.push(section.path[i]);
-    } else {
-      previous = { name, path: [...section.path] };
-      result.push(previous);
-    }
-  }
-  return result;
-}
-
-// 腾讯下标指向原始经纬度数值数组，结束下标包含在范围内。
-export function getTencentRoadPath(
-  path: MapCoordinate[],
-  indices?: number[],
-): MapCoordinate[] {
-  if (!indices || indices.length !== 2) return [];
-  const [start, end] = indices;
-  if (
-    !Number.isInteger(start) ||
-    !Number.isInteger(end) ||
-    start < 0 ||
-    start % 2 !== 0 ||
-    end % 2 !== 1 ||
-    end <= start ||
-    end >= path.length * 2
-  )
-    return [];
-  return path.slice(start / 2, (end + 1) / 2);
-}
-
-type Pixel = { x: number; y: number };
-type Viewport = Parameters<typeof projectCoordinateToViewport>[1] & {
+type Viewport = WebMapViewportState & {
   project?: (coordinate: MapCoordinate) => Pixel;
 };
 type Box = Pixel & { width: number; height: number };
@@ -259,27 +201,33 @@ function labelPlacement(
   };
 }
 
-function isCoveredByRoute(point: Pixel, pixels: Pixel[]) {
-  for (let index = 1; index < pixels.length; index += 1) {
-    const from = pixels[index - 1];
-    const to = pixels[index];
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const ratio = Math.max(
-      0,
-      Math.min(
-        1,
-        ((point.x - from.x) * dx + (point.y - from.y) * dy) /
-          (dx * dx + dy * dy || 1),
-      ),
-    );
-    if (
-      Math.hypot(point.x - from.x - dx * ratio, point.y - from.y - dy * ratio) <
-      14
-    )
-      return true;
-  }
-  return false;
+function projectRoads(legs: WebMapRouteLeg[], project: (point: MapCoordinate) => Pixel) {
+  const valid = legs.filter((leg) => !leg.failed && !leg.stale);
+  const candidates: ProjectedRoad[] = [];
+  const routes = valid.map((leg, index) => {
+    const paintPriority = Number(Boolean(leg.selected)) * valid.length + index;
+    const path = mapRoutePath(leg.path.filter(isValidMapCoordinate), project);
+    for (const road of leg.roadSections ?? []) {
+      if (!road.name.trim() || road.path.length < 2 || !road.path.every(isValidMapCoordinate)) continue;
+      const pixels = road.path.map(path.sectionValue);
+      const distances = [0];
+      for (let i = 1; i < pixels.length; i++) {
+        distances.push(distances[i - 1] + Math.hypot(
+          pixels[i].x - pixels[i - 1].x,
+          pixels[i].y - pixels[i - 1].y,
+        ));
+      }
+      candidates.push({
+        road, pixels, paintPriority, distances,
+        length: distances[distances.length - 1],
+        isReturn: Boolean(leg.isReturn),
+        selected: Boolean(leg.selected),
+      });
+    }
+    return { paintPriority, covers: createRouteOcclusion(path.values) };
+  });
+  candidates.sort((a, b) => b.paintPriority - a.paintPriority || b.length - a.length);
+  return { candidates, routes };
 }
 
 export function selectRoadLabels(
@@ -297,10 +245,7 @@ export function selectRoadLabels(
     !legs.some((leg) => !leg.failed && !leg.stale && leg.roadSections?.length)
   )
     return [];
-  const project =
-    viewport.project ??
-    ((coordinate: MapCoordinate) =>
-      projectCoordinateToViewport(coordinate, viewport));
+  const project = viewport.project ?? createViewportProjector(viewport);
   const occupied: Box[] = points.map((point) => {
     const pixel = project(point);
     const visual = createControlPointLabelVisual(point);
@@ -311,46 +256,7 @@ export function selectRoadLabels(
       height: visual.height,
     };
   });
-  const validLegs = legs.filter((leg) => !leg.failed && !leg.stale);
-  const projectedRoutes = validLegs.map((leg, index) => ({
-    paintPriority: Number(Boolean(leg.selected)) * validLegs.length + index,
-    pixels: leg.path.filter(isValidMapCoordinate).map(project),
-  }));
-  const candidates: ProjectedRoad[] = validLegs.flatMap((leg, index) =>
-    (leg.roadSections ?? [])
-      .filter(
-        (road) =>
-          road.name.trim() &&
-          road.path.length > 1 &&
-          road.path.every(isValidMapCoordinate),
-      )
-      .map((road) => {
-        const pixels = road.path.map(project);
-        const distances = [0];
-        for (let index = 1; index < pixels.length; index += 1) {
-          distances.push(
-            distances[index - 1] +
-              Math.hypot(
-                pixels[index].x - pixels[index - 1].x,
-                pixels[index].y - pixels[index - 1].y,
-              ),
-          );
-        }
-        return {
-          road,
-          pixels,
-          paintPriority:
-            Number(Boolean(leg.selected)) * validLegs.length + index,
-          isReturn: Boolean(leg.isReturn),
-          selected: Boolean(leg.selected),
-          distances,
-          length: distances[distances.length - 1],
-        };
-      }),
-  );
-  candidates.sort(
-    (a, b) => b.paintPriority - a.paintPriority || b.length - a.length,
-  );
+  const { candidates, routes } = projectRoads(legs, project);
   const limit = Math.max(
     6,
     Math.min(32, Math.floor((viewport.width * viewport.height) / 24000)),
@@ -410,10 +316,10 @@ export function selectRoadLabels(
         box.y + box.height > viewport.height - VIEWPORT_MARGIN ||
         occupied.some((other) => overlaps(box, other)) ||
         // 不在被更高路线遮住的道路上绘制同色底层，避免往返重合时出现色块。
-        projectedRoutes.some(
+        routes.some(
           (route) =>
             route.paintPriority > candidate.paintPriority &&
-            ends.some((point) => isCoveredByRoute(point, route.pixels)),
+            ends.some(route.covers),
         ) ||
         accepted.some(
           (other) =>

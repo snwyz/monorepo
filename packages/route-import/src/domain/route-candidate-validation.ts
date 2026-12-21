@@ -1,8 +1,9 @@
 import { RouteImportError } from "./errors.ts";
 import { list, record, strings, text } from "./guards.ts";
 import { roadCoverage } from "./road-evidence.ts";
+import { assertMovementEvidence } from "./movement-evidence.ts";
+import { isArrivalMode } from "./model.ts";
 import type {
-  ArrivalMode,
   MatchingEvidence,
   NoteContent,
   RouteExtraction,
@@ -39,9 +40,7 @@ export function validateRouteExtractionCandidate(
         (!Number.isInteger(v.sourceDay) ||
           Number(v.sourceDay) < 1 ||
           Number(v.sourceDay) > 366)) ||
-      !["driving", "shuttle_bus", "walking", "cycling", "unknown"].includes(
-        String(v.arrivalMode),
-      )
+      !isArrivalMode(v.arrivalMode)
     ) {
       throw new RouteImportError("invalid_candidate");
     }
@@ -50,11 +49,12 @@ export function validateRouteExtractionCandidate(
       sequence: index + 1,
       sourceName: name,
       sourceDay: v.sourceDay as number | null,
-      arrivalMode: index === 0 ? null : (v.arrivalMode as ArrivalMode),
+      arrivalMode: index === 0 ? null : v.arrivalMode,
       evidence: quote,
     };
   });
   if (visits.length < 2) throw new RouteImportError("invalid_candidate");
+  assertMovementEvidence(note.text, visits);
   const roadRequirements = list(data.roadRequirements, 500).map(
     (entry, index) => {
       const r = record(entry);

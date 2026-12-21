@@ -9,6 +9,31 @@ import {
 } from "./fixtures";
 
 describe("模型输出解码与领域校验", () => {
+  it("模型截短证据也不能省略明确返程或把区间车当作自驾", () => {
+    const source = { ...note, text: "从西湖坐区间车去灵隐寺，最后返回西湖。" };
+    const visits = ["西湖", "灵隐寺", "西湖"].map((name, index) => ({
+      name,
+      sequence: index + 1,
+      evidence: name,
+      source_day: null,
+      arrival_mode: index === 1 ? "shuttle_bus" : "unknown",
+    }));
+    const parse = () =>
+      parseModelExtraction(
+        JSON.stringify({
+          visits,
+          road_requirements: [],
+          uncertainties: [],
+        }),
+        source,
+      );
+    expect(parse().visits[2].arrivalMode).toBe("unknown");
+    visits[1].arrival_mode = "driving";
+    expect(parse).toThrow("invalid_model_output");
+    visits[1].arrival_mode = "shuttle_bus";
+    visits.pop();
+    expect(parse).toThrow("invalid_model_output");
+  });
   it("模型结果必须保持连续顺序并提供可在原文定位的证据", () => {
     expect(
       parseModelExtraction(JSON.stringify(modelExtraction), note).visits.map(

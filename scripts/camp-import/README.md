@@ -26,7 +26,7 @@ uv run camp-import --live probe --province-code 510000 \
 
 仅在业务授权、探针报告审核、`field_mapping.yaml` 补全后，才可运行 discover 或 fetch-detail。
 
-`discover --seed-centers` 接受 `lng,lat`，也可附加 `density_profile`（`dense` / `sparse` / `unknown`）和 `seed_scale`。示例见 [`config/510000-seeds.example.csv`](config/510000-seeds.example.csv)。profile 会随 tile 血缘持久化：密集种子使用默认空叶抽样比例；稀疏种子的空叶复核概率为两倍，并应先完成多 scale 的零结果确认。
+`discover --seed-centers` 接受 `lng,lat`，也可附加 `density_profile`（`dense` / `sparse` / `unknown`）和 `seed_scale`。完整表头示例为 `lng,lat,density_profile,seed_scale`，字段读取见 [CLI](src/camp_import/cli.py)。profile 会随 tile 血缘持久化：密集种子使用默认空叶抽样比例；稀疏种子的空叶复核概率为两倍，并应先完成多 scale 的零结果确认。
 
 长时间 live 运行可用 `--max-requests N` 分批退出并保留状态。仅在已确认前一工作进程终止时，才可显式传 `--retry-running` 重新排队遗留的 running tile 或详情任务；这可能重放一条未记录完成的请求。
 
