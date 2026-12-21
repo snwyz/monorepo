@@ -1242,11 +1242,9 @@ export class TencentMapWebAdapter implements WebMapAdapter {
     if (controlPoints.length < 2) {
       throw new TencentMapWebError("至少需要两个控制点", "INVALID_RESULT");
     }
-    if (strategy === "highway" && controlPoints.slice(0, scope === "round-trip" ? controlPoints.length : -1).some((from, index) => (travelModes[`${from.id}:${controlPoints[(index + 1) % controlPoints.length].id}`] ?? "driving") === "driving")) {
-      throw new TencentMapWebError("当前腾讯地图接口不支持高速优先，请切换高德地图，或选择不走高速。", "SERVICE_FAILED");
-    }
-    const policyByStrategy: Record<Exclude<DrivingStrategy, "highway">, string> = {
+    const policyByStrategy: Record<DrivingStrategy, string> = {
       recommend: "LEAST_TIME,REAL_TRAFFIC",
+      highway: "LEAST_TIME,HIGHWAY_FIRST",
       "avoid-highway": "LEAST_TIME,AVOID_HIGHWAY",
     };
     const calculationVersion = ++this.routeCalculationVersion;
@@ -1275,7 +1273,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
           from: `${from.latitude},${from.longitude}`,
           to: `${to.latitude},${to.longitude}`,
           mode: travelMode,
-          ...(travelMode === "driving" ? { policy: policyByStrategy[strategy as Exclude<DrivingStrategy, "highway">] } : {}),
+          ...(travelMode === "driving" ? { policy: policyByStrategy[strategy] } : {}),
         });
         const response = await this.scheduleDrivingRequest(() =>
           requestTencentMapProxy<TencentWebServiceResponse & {

@@ -20,9 +20,9 @@ describe.each(["amap", "tencent"] as const)("%s 的混合方式算路", (provide
     vi.stubGlobal("fetch", fetch);
     return { adapter, fetch };
   }
-  it("逐段发出正确模式，不给步骑传汽车策略，时间单位归一化", async () => {
+  it.each(["highway", "avoid-highway"] as const)("%s 逐段发出正确模式，不给步骑传汽车策略，时间单位归一化", async strategy => {
     const { adapter, fetch } = setup();
-    const pending = adapter.calculateRoute(points, "avoid-highway", "round-trip", { "b:c": "cycling", "c:a": "walking" });
+    const pending = adapter.calculateRoute(points, strategy, "round-trip", { "b:c": "cycling", "c:a": "walking" });
     await vi.advanceTimersByTimeAsync(2000);
     const result = await pending;
     expect(result.legs.map((leg) => leg.travelMode)).toEqual(["driving", "cycling", "walking"]);
@@ -33,8 +33,13 @@ describe.each(["amap", "tencent"] as const)("%s 的混合方式算路", (provide
     expect(urls[0].searchParams.get("mode")).toBe("driving");
     expect(urls[1].searchParams.get("mode")).toBe("cycling");
     expect(urls[2].searchParams.get("mode")).toBe("walking");
-    expect(urls[1].searchParams.has("strategy")).toBe(false);
-    expect(urls[1].searchParams.has("policy")).toBe(false);
+    if (provider === "tencent") {
+      expect(urls[0].searchParams.get("policy")).toBe(strategy === "highway" ? "LEAST_TIME,HIGHWAY_FIRST" : "LEAST_TIME,AVOID_HIGHWAY");
+    }
+    for (const url of urls.slice(1)) {
+      expect(url.searchParams.has("strategy")).toBe(false);
+      expect(url.searchParams.has("policy")).toBe(false);
+    }
   });
   it("单段编辑复用其他有效段；失败不缓存，过期后重新请求", async () => {
     const { adapter, fetch } = setup();

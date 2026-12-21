@@ -13,7 +13,11 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks();
 const points = [{id:"a", latitude:30,longitude:104},{id:"b",latitude:30.01,longitude:104.01}];
 const token = "a".repeat(64);
 const headers = { "x-route-share": token };
-it.each(["amap","tencent"])("%s 浏览器逐次鉴权、服务端复用、过期重算，令牌不进入 URL", async provider => {
+it.each([
+  ["amap", "avoid-highway", "13"],
+  ["tencent", "avoid-highway", "LEAST_TIME,AVOID_HIGHWAY"],
+  ["tencent", "highway", "LEAST_TIME,HIGHWAY_FIRST"],
+] as const)("%s %s 分享逐次鉴权、服务端复用、过期重算，令牌不进入 URL", async (provider, strategy, policy) => {
   vi.useFakeTimers();
   vi.stubGlobal("window", {setTimeout,clearTimeout});
   vi.mocked(requestAmapWebService).mockResolvedValue({ok:true,data:{status:"1",sensitive:"discard",route:{paths:[
@@ -28,7 +32,7 @@ it.each(["amap","tencent"])("%s 浏览器逐次鉴权、服务端复用、过期
     expect(url.href).not.toContain(token);
     if (url.pathname === "/api/internal/route-leg-cache") {
       const body = JSON.parse(Buffer.from(init!.body as Uint8Array).toString());
-      expect(body).toMatchObject({token,provider,mode:"driving",from:"30,104",to:"30.01,104.01"});
+      expect(body).toMatchObject({token,provider,policy,mode:"driving",from:"30,104",to:"30.01,104.01"});
       if (body.lease) {
         expect(body.data).not.toHaveProperty("sensitive");
         entry = body.data; expires = Date.now() + 1800000;
@@ -42,7 +46,7 @@ it.each(["amap","tencent"])("%s 浏览器逐次鉴权、服务端复用、过期
   vi.stubGlobal("fetch",transport);
   const adapter = () => Reflect.construct(provider === "amap" ? AmapWebAdapter : TencentMapWebAdapter, [{},Promise.resolve(null)]) as WebMapAdapter;
   const run = async (client:WebMapAdapter) => {
-    const job = client.calculateRoute(points, "avoid-highway","one-way",{},undefined,token);
+    const job = client.calculateRoute(points, strategy,"one-way",{},undefined,token);
     const result = job.then(value => value, e => e);
     await vi.advanceTimersByTimeAsync(2000);
     expect(await result).toMatchObject({distanceMeters:1000});
@@ -58,6 +62,11 @@ it.each(["amap","tencent"])("%s 浏览器逐次鉴权、服务端复用、过期
   await vi.advanceTimersByTimeAsync(600001);
   await run(second);
   expect(service).toHaveBeenCalledTimes(2);
+  if (provider === "tencent") {
+    expect(requestTencentMapWebService).toHaveBeenCalledWith("/ws/direction/v1/driving/", {
+      from:"30,104", to:"30.01,104.01", policy,
+    });
+  }
 });
 it("撤销链接拒绝算路，浏览器无法通过通用代理写入内部缓存", async () => {
   const transport = vi.fn().mockResolvedValue(Response.json({}, {status:404}));

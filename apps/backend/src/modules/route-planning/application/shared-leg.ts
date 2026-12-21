@@ -12,8 +12,8 @@ export function matchLeg(content: Route, input: Record<string,unknown>) {
     const mode = legTravelModes[p.id + ":" + next.id] ?? "driving";
     const policy = mode !== "driving" ? null : provider === "amap"
       ? strategy === "highway" ? "19" : "13"
-      : strategy === "highway" ? undefined : "LEAST_TIME,AVOID_HIGHWAY";
-    return policy !== undefined && input.policy === policy && input.mode === mode
+      : strategy === "highway" ? "LEAST_TIME,HIGHWAY_FIRST" : "LEAST_TIME,AVOID_HIGHWAY";
+    return input.policy === policy && input.mode === mode
       && input.from === p.latitude + "," + p.longitude && input.to === next.latitude + "," + next.longitude;
   });
   if (index < 0) throw missing();

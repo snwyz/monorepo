@@ -14,9 +14,14 @@ const request = (mode: string, from = "30,104") => new NextRequest(`http://local
 
 describe("交通方式服务代理", () => {
   it.each([
-    ["amap", "one-way"], ["amap", "round-trip"],
-    ["tencent", "one-way"], ["tencent", "round-trip"],
-  ] as const)("%s 地图适配器的 %s 驾车请求可通过真实路由处理器", async (provider, scope) => {
+    ["amap", "one-way", "avoid-highway", "13"],
+    ["amap", "round-trip", "avoid-highway", "13"],
+    ["tencent", "one-way", "avoid-highway", "LEAST_TIME,AVOID_HIGHWAY"],
+    ["tencent", "round-trip", "avoid-highway", "LEAST_TIME,AVOID_HIGHWAY"],
+    ["tencent", "one-way", "highway", "LEAST_TIME,HIGHWAY_FIRST"],
+    ["tencent", "round-trip", "highway", "LEAST_TIME,HIGHWAY_FIRST"],
+    ["tencent", "one-way", "recommend", "LEAST_TIME,REAL_TRAFFIC"],
+  ] as const)("%s 地图适配器的 %s 驾车请求通过真实路由处理器传递 %s", async (provider, scope, strategy, expected) => {
     vi.useFakeTimers();
     vi.stubGlobal("window", { setTimeout, clearTimeout });
     vi.mocked(requestAmapWebService).mockResolvedValue({ ok: true, data: { status: "1", route: { paths: [{ distance: "1000", duration: "120", steps: [{ polyline: "104,30;104.01,30.01" }] }] } } });
@@ -31,7 +36,7 @@ describe("交通方式服务代理", () => {
     vi.stubGlobal("fetch", fetch);
     const adapter = Reflect.construct(provider === "amap" ? AmapWebAdapter : TencentMapWebAdapter, [{}, Promise.resolve(null)]) as WebMapAdapter;
     const points = [{ id: "a", latitude: 30, longitude: 104 }, { id: "b", latitude: 30.01, longitude: 104.01 }];
-    const pending = adapter.calculateDrivingRoute(points, "avoid-highway", scope);
+    const pending = adapter.calculateDrivingRoute(points, strategy, scope);
     const settled = pending.then(result => ({ result }), error => ({ error }));
     await vi.advanceTimersByTimeAsync(2000);
     expect(await settled).toMatchObject({ result: { scope, distanceMeters: scope === "one-way" ? 1000 : 2000 } });
@@ -40,6 +45,14 @@ describe("交通方式服务代理", () => {
       const url = new URL(input, "http://localhost");
       expect(url.pathname).toBe(provider === "amap" ? "/api/amap/route" : "/api/tencent-map/route");
       expect(url.searchParams.get("mode")).toBe("driving");
+      expect(url.searchParams.get(provider === "amap" ? "strategy" : "policy")).toBe(expected);
+    }
+    if (provider === "tencent") {
+      expect(requestTencentMapWebService).toHaveBeenCalledTimes(fetch.mock.calls.length);
+      for (const [path, params] of vi.mocked(requestTencentMapWebService).mock.calls) {
+        expect(path).toBe("/ws/direction/v1/driving/");
+        expect(params.policy).toBe(expected);
+      }
     }
   });
   it("统一驾车入口保留路线生成脚本的策略与供应商响应", async () => {

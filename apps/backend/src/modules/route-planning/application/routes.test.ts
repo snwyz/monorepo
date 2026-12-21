@@ -20,14 +20,14 @@ function harness() {
   const ctx: Context = { db: { query, connect: async () => tx } as unknown as Pool, actor, tokenFor: hash };
   return { ctx, query, tx };
 }
-async function fixture(allow = true, revoked = false) {
+async function fixture(allow = true, revoked = false, firstMode = "cycling") {
   const h = harness();
   const row = { plan_id: plan, revision_id: revision, version: 3, allow_fork: allow,
     snapshot: { name: content.name, strategy: content.strategy, provider: content.provider, scope: content.scope, ownerId: "secret" } };
   h.query.mockImplementation(async sql => {
     let rows: Record<string,unknown>[] = [];
     if (sql.includes("FROM planning.planning_route_share")) rows = revoked && sql.includes("FOR SHARE") ? [] : [row];
-    if (sql.includes("FROM planning.planning_control_point")) rows = [{ ...from, mode: "cycling" }, { ...to, mode: "driving" }];
+    if (sql.includes("FROM planning.planning_control_point")) rows = [{ ...from, mode: firstMode }, { ...to, mode: "driving" }];
     if (sql.includes("FROM identity.identity_user")) rows = [{ id: randomUUID() }];
     return { rows, rowCount: rows.length };
   });
@@ -56,6 +56,31 @@ describe("私人路线版本与分享", () => {
     const drive = parseRoute({ ...content,provider:"amap",legTravelModes:{} });
     expect(matchLeg(drive,{ ...leg,mode:"driving",policy:"19",provider:"amap" })).toBe(0);
     expect(() => matchLeg(drive,{ ...leg,mode:"driving",policy:"13",provider:"amap" })).toThrow();
+  });
+  it("腾讯高速优先只匹配固定版本的驾车段，混合方式返程独立校验", () => {
+    const leg = { provider:"tencent", mode:"driving", policy:"LEAST_TIME,HIGHWAY_FIRST", from:"30,103", to:"31,104" };
+    const drive = parseRoute({ ...content, legTravelModes:{} });
+    expect(matchLeg(drive, leg)).toBe(0);
+    const back = { ...leg, from:leg.to, to:leg.from };
+    expect(() => matchLeg(drive, back)).toThrow();
+    expect(() => matchLeg(parseRoute({ ...drive, strategy:"avoid-highway" }), leg)).toThrow();
+    const mixed = parseRoute({ ...content, scope:"round-trip" });
+    expect(matchLeg(mixed, back)).toBe(1);
+    expect(() => matchLeg(mixed, leg)).toThrow();
+    expect(() => matchLeg(mixed, { ...leg, mode:"cycling" })).toThrow();
+  });
+  it("腾讯高速优先分享复核成功，错误策略在缓存读取和回填前被拒绝", async () => {
+    const { ctx } = await fixture(true, false, "driving");
+    const leg = { token, provider:"tencent", mode:"driving", from:"30,103", to:"31,104" };
+    await expect(sharedLegRequest(ctx.db, "test", {
+      ...leg, policy:"LEAST_TIME,HIGHWAY_FIRST", verifyOnly:true,
+    }, actor.id)).resolves.toEqual({status:"verified"});
+    for (const policy of ["LEAST_TIME,REAL_TRAFFIC", "LEAST_TIME,AVOID_HIGHWAY", "19", null]) {
+      for (const lease of [undefined, randomUUID()]) {
+        await expect(sharedLegRequest(ctx.db, "test", { ...leg, policy, lease }, actor.id))
+          .rejects.toMatchObject({status:404});
+      }
+    }
   });
   it("分享已撤销时先拒绝读取与回填，禁止绕过权限命中缓存", async () => {
     const {ctx} = harness();

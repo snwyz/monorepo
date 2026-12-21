@@ -5,6 +5,12 @@ import { parseRouteCoordinate, parseRouteTravelMode } from "@/lib/map-routing/ro
 
 export const runtime = "nodejs";
 
+const drivingPolicies = new Set([
+  "LEAST_TIME,REAL_TRAFFIC",
+  "LEAST_TIME,HIGHWAY_FIRST",
+  "LEAST_TIME,AVOID_HIGHWAY",
+]);
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const from = parseRouteCoordinate(params.get("from"));
@@ -19,7 +25,7 @@ export async function GET(request: NextRequest) {
     try {
       const result = await requestTencentMapWebService(`/ws/direction/v1/${mode === "cycling" ? "bicycling" : mode}/`, {
         from: from.join(","), to: to.join(","),
-        ...(mode === "driving" ? { policy: ["LEAST_TIME,REAL_TRAFFIC", "LEAST_TIME,AVOID_HIGHWAY"].includes(policy) ? policy : "LEAST_TIME,REAL_TRAFFIC" } : {}),
+        ...(mode === "driving" ? { policy: drivingPolicies.has(policy) ? policy : "LEAST_TIME,REAL_TRAFFIC" } : {}),
       });
       return NextResponse.json(result.data, { status: result.ok ? 200 : 502 });
     } catch {
