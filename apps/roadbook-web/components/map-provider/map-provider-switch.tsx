@@ -8,7 +8,7 @@ import { useState } from "react";
 interface MapProviderSwitchProps {
   provider: WebMapProvider;
   loading: boolean;
-  onProviderChange: (provider: WebMapProvider) => void;
+  onProviderChange?: (provider: WebMapProvider) => void;
 }
 
 export function MapProviderSwitch({
@@ -17,6 +17,15 @@ export function MapProviderSwitch({
   onProviderChange,
 }: MapProviderSwitchProps) {
   const [expanded, setExpanded] = useState(false);
+  const name = provider === "amap" ? "高德地图" : "腾讯地图";
+
+  if (!onProviderChange) {
+    return (
+      <span className="map-provider-switch__trigger" role="img" aria-label={name} title={name}>
+        <LayersIcon />
+      </span>
+    );
+  }
 
   const chooseProvider = (nextProvider: WebMapProvider) => {
     if (nextProvider !== provider) onProviderChange(nextProvider);
@@ -47,7 +56,7 @@ export function MapProviderSwitch({
           className="map-provider-switch__trigger"
           disabled={loading}
           aria-expanded={expanded}
-          aria-label={`${provider === "amap" ? "高德" : "腾讯"}地图，${expanded ? "收起" : "展开"}地图切换`}
+          aria-label={`${name}，${expanded ? "收起" : "展开"}地图切换`}
           title="切换地图"
           onClick={() => setExpanded((value) => !value)}
         >

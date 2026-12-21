@@ -21,7 +21,7 @@ import type {
   WebMapRouteLegInsertion,
   WebMapViewportPadding,
 } from "./web-types";
-import { TencentMapWebError } from "./web-types";
+import { DEFAULT_WEB_MAP_CENTER, TencentMapWebError } from "./web-types";
 import { RouteLegCache, sharedLegExpiry, type RouteCacheScope } from "./route-leg-cache";
 import { createRouteStrokes, routeGradientColors } from "./route-gradient";
 import { createControlPointLabelVisual } from "./control-point-label";
@@ -1117,7 +1117,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
   }
 
   createMap(container: HTMLElement, options: WebMapOptions = {}): WebMapCanvas {
-    const center = options.center ?? { latitude: 34.3416, longitude: 108.9398 };
+    const center = options.center ?? DEFAULT_WEB_MAP_CENTER;
     locationDebug("info", "map:create", {
       center,
       zoom: options.zoom ?? 11,
@@ -1138,24 +1138,6 @@ export class TencentMapWebAdapter implements WebMapAdapter {
       () => this.resolveCurrentLocation(),
       options,
     );
-  }
-
-  async resolveInitialLocation(): Promise<MapCoordinate | null> {
-    locationDebug("info", "initial:ip-start");
-    try {
-      const ipLocation = await this.getIpLocation();
-      if (!ipLocation) {
-        locationDebug("warn", "initial:ip-empty");
-        return null;
-      }
-      this.searchLocation = ipLocation;
-      this.currentLocation = { coordinate: ipLocation, approximate: true };
-      locationDebug("info", "initial:ip-success", { coordinate: ipLocation });
-      return ipLocation;
-    } catch (error) {
-      locationDebug("error", "initial:ip-failed", { error: debugError(error) });
-      return null;
-    }
   }
 
   async resolveAuthorizedLocation(): Promise<MapCoordinate | null> {

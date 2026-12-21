@@ -18,12 +18,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 describe("Google 官方验签与浏览器 nonce", () => {
-  it("仅在 Google 验证邮箱后返回脱敏地址", async () => {
+  it("仅将 Google 已验证的规范地址交给登录用例", async () => {
     const verifier = createGoogleIdentityVerifier("test-client");
     const identity = { subject: "stable-subject", displayName: "旅行者" };
     const email = "sample@example.com";
-    await expect(verifier.verify(token({ email, email_verified: true }), "browser-nonce"))
-      .resolves.toEqual({ ...identity, maskedEmail: "sa•••@example.com" });
+    await expect(verifier.verify(token({ email: email.toUpperCase(), email_verified: true }), "browser-nonce"))
+      .resolves.toEqual({ ...identity, verifiedEmail: email });
     for (const payload of [{ email }, { email, email_verified: false }, { email: "invalid", email_verified: true }]) {
       await expect(verifier.verify(token(payload), "browser-nonce")).resolves.toEqual(identity);
     }

@@ -30,11 +30,23 @@ CREATE TABLE identity.identity_external_identity (
   issuer varchar(255) NOT NULL,
   subject varchar(255) NOT NULL,
   created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  email_lookup_hmac varchar(64),
+  email_ciphertext varchar(768),
+  email_verified_at timestamptz,
+  CONSTRAINT ck_identity_external_identity_email CHECK (
+    (email_lookup_hmac IS NULL AND email_ciphertext IS NULL AND email_verified_at IS NULL)
+    OR (provider = 'google' AND issuer = 'https://accounts.google.com'
+      AND email_lookup_hmac IS NOT NULL AND email_lookup_hmac ~ '^[a-f0-9]{64}$'
+      AND email_ciphertext IS NOT NULL AND email_ciphertext LIKE 'v1.%'
+      AND email_verified_at IS NOT NULL)
+  ),
   CONSTRAINT pk_identity_external_identity PRIMARY KEY (id),
   CONSTRAINT uq_identity_external_identity_subject UNIQUE (provider, issuer, subject),
   CONSTRAINT fk_identity_external_identity_user FOREIGN KEY (user_id) REFERENCES identity.identity_user(id) ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE INDEX ix_identity_external_identity_user ON identity.identity_external_identity(user_id);
+
+CREATE INDEX ix_identity_external_identity_email ON identity.identity_external_identity(email_lookup_hmac) WHERE email_lookup_hmac IS NOT NULL;
 
 CREATE TABLE identity.identity_email_credential (
   id uuid NOT NULL,

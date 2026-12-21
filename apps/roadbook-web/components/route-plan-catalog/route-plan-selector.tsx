@@ -360,13 +360,12 @@ export function RoutePlanSelector({
               </div>
             </form>
           ) : null}
-          <div className="plan-selector__list">
+          <div className="plan-selector__list" aria-busy={!catalogReady}>
             {catalogStatus}
-            {!catalogReady ? (
-              <p key="loading" className="empty-list plan-selector__loading" role="status">正在读取路线…</p>
-            ) : catalog.length === 0 && !catalogStatus ? (
+            {!catalogReady && !catalogStatus && <span className="sr-only" role="status">正在读取路线…</span>}
+            {catalog.length === 0 && !catalogStatus ? (
               <>
-                <p className="empty-list plan-selector__empty-hint">还没有路线方案，点击上方新建规划开始。</p>
+                <p className="empty-list plan-selector__empty-hint">搜索地点，或点击「新建规划」开始。</p>
                 {isEmptyCatalog && (
                   <div className="plan-selector__start">
                     <strong>从一个地点开始</strong>

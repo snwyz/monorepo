@@ -60,11 +60,15 @@ describe("身份登录用例", () => {
   });
   it("Google 仅使用已验证的 subject，不按邮箱合并账号", async () => {
     const f = fixture();
-    f.google.verify.mockResolvedValue({ subject: "subject", displayName: "Google 用户", maskedEmail: "qa•••@example.com" });
+    f.google.verify.mockResolvedValue({ subject: "subject", displayName: "Google 用户", verifiedEmail: "qauser@example.com" });
     const session = await f.service.verifyGoogle("header.payload.signature", "nonce", "ip");
     expect(session.account.maskedEmail).toBe("qa•••@example.com");
     expect(f.google.verify).toHaveBeenCalledWith("header.payload.signature", "nonce");
-    expect(f.repository.loginGoogle).toHaveBeenCalledWith("subject", "Google 用户", expect.any(Object));
+    const call = vi.mocked(f.repository.loginGoogle).mock.calls[0];
+    expect(call[0]).toBe("subject");
+    expect(call[3]?.lookup).toBe(f.crypto.digest("google-email", "qauser@example.com"));
+    expect(call[3]?.ciphertext).toMatch(/^v1\./);
+    expect(JSON.stringify([call, session])).not.toContain("qauser@example.com");
   });
 });
 

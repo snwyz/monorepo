@@ -7,7 +7,7 @@ import test from "node:test";
 import ts from "typescript";
 
 // 独立检查真实画布如何使用两家 SDK，不请求网络、不读取生成产物。
-async function setup(provider) {
+async function setup(provider, zoom = 15) {
   const layers = [];
   const maps = [];
   class Coordinate {
@@ -73,7 +73,7 @@ async function setup(provider) {
   const adapter = await Adapter.create({ key: "test-key" });
   const selections = [];
   const canvas = adapter.createMap({ clientWidth: 1200, clientHeight: 720 }, {
-    zoom: 15, onRouteLegSelect: (id) => selections.push(id),
+    ...(zoom === null ? {} : { zoom }), onRouteLegSelect: (id) => selections.push(id),
   });
   return {
     canvas, map: maps[0], layers, selections,
@@ -87,6 +87,14 @@ const path = [{ longitude: 110.01, latitude: 29.99 }, { longitude: 110.05, latit
 const leg = { id: "outbound", path, roadSections: [{ name: "107省道", path }] };
 
 for (const provider of ["amap", "tencent"]) {
+  test(`${provider} 未提供视野时以成都中心和层级 11 建图`, async () => {
+    const { map } = await setup(provider, null);
+    const { center, zoom } = map.options;
+    assert.equal(zoom, 11);
+    assert.equal(provider === "amap" ? center[0] : center.longitude, 104.063749);
+    assert.equal(provider === "amap" ? center[1] : center.latitude, 30.657297);
+  });
+
   test(`${provider}: 高程只读图层独立更新，浏览位置不平移且销毁后释放`, async () => {
     const fixture = await setup(provider);
     fixture.canvas.setRouteLegs([leg]);

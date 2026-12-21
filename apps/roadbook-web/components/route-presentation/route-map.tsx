@@ -317,100 +317,94 @@ export function RouteMap({
   useEffect(() => {
     if (!adapter || !containerRef.current) return;
     let disposed = false;
-    let canvas: WebMapCanvas | null = null;
     let firstReady = false;
     const container = containerRef.current;
-    void adapter.resolveInitialLocation().then((coordinate) => {
-      if (disposed) return;
-      const nextCanvas = adapter.createMap(container, {
-        center: coordinate ?? undefined,
-        zoom: 11,
-        onDoubleClick: (value) => {
-          // 手机端地图点击选点暂缓开放，待交互方案确认；保留桌面端双击选点。
-          if (window.matchMedia("(max-width: 760px)").matches) return;
-          eventHandlersRef.current.onDoubleClick(value);
-        },
-        onMapBackgroundSelect: () => (
-          eventHandlersRef.current.onClearRouteLegSelection()
-        ),
-        onMarkerSelect: (id) => eventHandlersRef.current.onSelectControlPoint(id),
-        onChargingStationSelect: (id) => eventHandlersRef.current.onSelectChargingStation(id),
-        onRouteLegSelect: (id) => eventHandlersRef.current.onSelectRouteLeg(id),
-        onRouteLegInsert: (routeLegId, value) => (
-          eventHandlersRef.current.onInsertRouteLegControlPoint(routeLegId, value)
-        ),
-        onFeaturedRouteControlPointSelect: (id) => (
-          eventHandlersRef.current.onSelectFeaturedControlPoint(id)
-        ),
-        onFeaturedRouteMarkerSelect: (id) => (
-          eventHandlersRef.current.onSelectFeaturedMarker(id)
-        ),
-        onLoading: () => setMapVisualReady(false),
-        onReady: () => {
-          if (disposed) return;
-          setMapVisualReady(true);
-          if (!firstReady && ["localhost", "127.0.0.1"].includes(window.location.hostname)) {
-            console.debug("[Roadbook performance]", JSON.stringify({ name: "MapReady", value: Math.round(performance.now()) }));
-          }
-          firstReady = true;
-        },
-      });
-      canvas = nextCanvas;
-      canvasRef.current = nextCanvas;
-      appliedFitRoutePlanSequenceRef.current = null;
-      appliedFeaturedRouteIdRef.current = null;
-      if (coordinate) {
-        nextCanvas.setUserLocation({
-          coordinate,
-          approximate: true,
-        });
-      }
-      nextCanvas.setControlPoints(
-        getMapControlPoints(controlPointsRef.current, selectedControlPointIdRef.current),
-      );
-      nextCanvas.setFeaturedRoads(featuredRoadsRef.current);
-      nextCanvas.setFeaturedRouteControlPoints(featuredControlPointsRef.current);
-      nextCanvas.setFeaturedRouteMarkers(featuredMarkersRef.current);
-      nextCanvas.setChargingStations(chargingStationsRef.current);
-      fitPendingRoutePlan(nextCanvas);
-      fitFeaturedRouteIfNeeded(nextCanvas);
-      nextCanvas.setRouteLegs(
-        (routeRef.current?.legs ?? []).map((leg, index) => ({
-          id: leg.id,
-          path: leg.path,
-          roadSections: leg.roadSections,
-          isReturn: routeRef.current?.scope === "round-trip" && index === routeRef.current.legs.length - 1,
-          selected: leg.id === selectedRouteLegIdRef.current,
-          stale: routeUpdatingRef.current,
-        })),
-      );
-      nextCanvas.setRouteLegInsertion(getRouteLegInsertion(
-        routeUpdatingRef.current ? null : routeRef.current,
-        controlPointsRef.current,
-        selectedRouteLegIdRef.current,
-      ));
-      fitRouteGeometryIfNeeded(nextCanvas, routeRef.current);
-      checkedRouteViewportRef.current = routeRef.current;
-      void adapter.resolveAuthorizedLocation().then((preciseCoordinate) => {
-        if (
-          preciseCoordinate &&
-          !disposed &&
-          canvasRef.current === nextCanvas &&
-          controlPointsRef.current.length === 0 &&
-          !featuredRouteIdRef.current
-        ) {
-          nextCanvas.setUserLocation({
-            coordinate: preciseCoordinate,
-            approximate: false,
-          });
-          nextCanvas.setView(preciseCoordinate, 14);
+    const canvas = adapter.createMap(container, {
+      zoom: 11,
+      onDoubleClick: (value) => {
+        // 手机端地图点击选点暂缓开放，待交互方案确认；保留桌面端双击选点。
+        if (window.matchMedia("(max-width: 760px)").matches) return;
+        eventHandlersRef.current.onDoubleClick(value);
+      },
+      onMapBackgroundSelect: () => (
+        eventHandlersRef.current.onClearRouteLegSelection()
+      ),
+      onMarkerSelect: (id) => eventHandlersRef.current.onSelectControlPoint(id),
+      onChargingStationSelect: (id) => eventHandlersRef.current.onSelectChargingStation(id),
+      onRouteLegSelect: (id) => eventHandlersRef.current.onSelectRouteLeg(id),
+      onRouteLegInsert: (routeLegId, value) => (
+        eventHandlersRef.current.onInsertRouteLegControlPoint(routeLegId, value)
+      ),
+      onFeaturedRouteControlPointSelect: (id) => (
+        eventHandlersRef.current.onSelectFeaturedControlPoint(id)
+      ),
+      onFeaturedRouteMarkerSelect: (id) => (
+        eventHandlersRef.current.onSelectFeaturedMarker(id)
+      ),
+      onLoading: () => setMapVisualReady(false),
+      onReady: () => {
+        if (disposed) return;
+        setMapVisualReady(true);
+        if (!firstReady && ["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+          console.debug("[Roadbook performance]", JSON.stringify({ name: "MapReady", value: Math.round(performance.now()) }));
         }
-      });
+        firstReady = true;
+      },
+    });
+    canvasRef.current = canvas;
+    appliedFitRoutePlanSequenceRef.current = null;
+    appliedFeaturedRouteIdRef.current = null;
+    canvas.setControlPoints(
+      getMapControlPoints(controlPointsRef.current, selectedControlPointIdRef.current),
+    );
+    canvas.setFeaturedRoads(featuredRoadsRef.current);
+    canvas.setFeaturedRouteControlPoints(featuredControlPointsRef.current);
+    canvas.setFeaturedRouteMarkers(featuredMarkersRef.current);
+    canvas.setChargingStations(chargingStationsRef.current);
+    fitPendingRoutePlan(canvas);
+    fitFeaturedRouteIfNeeded(canvas);
+    canvas.setRouteLegs(
+      (routeRef.current?.legs ?? []).map((leg, index) => ({
+        id: leg.id,
+        path: leg.path,
+        roadSections: leg.roadSections,
+        isReturn: routeRef.current?.scope === "round-trip" && index === routeRef.current.legs.length - 1,
+        selected: leg.id === selectedRouteLegIdRef.current,
+        stale: routeUpdatingRef.current,
+      })),
+    );
+    canvas.setRouteLegInsertion(getRouteLegInsertion(
+      routeUpdatingRef.current ? null : routeRef.current,
+      controlPointsRef.current,
+      selectedRouteLegIdRef.current,
+    ));
+    fitRouteGeometryIfNeeded(canvas, routeRef.current);
+    checkedRouteViewportRef.current = routeRef.current;
+    // 授权定位可以晚到，用户已操作地图时不再移动镜头。
+    let interacted = false;
+    const keepViewport = () => { interacted = true; };
+    const gestures = ["pointerdown", "wheel", "keydown"];
+    for (const event of gestures) container.addEventListener(event, keepViewport, { capture: true, passive: true });
+    void adapter.resolveAuthorizedLocation().then((preciseCoordinate) => {
+      if (
+        preciseCoordinate &&
+        !disposed &&
+        canvasRef.current === canvas &&
+        controlPointsRef.current.length === 0 &&
+        !featuredRouteIdRef.current
+      ) {
+        canvas.setUserLocation({
+          coordinate: preciseCoordinate,
+          approximate: false,
+        });
+        if (!interacted) canvas.setView(preciseCoordinate, 14);
+      }
     });
     return () => {
       disposed = true;
       canvasRef.current = null;
-      canvas?.destroy();
+      for (const event of gestures) container.removeEventListener(event, keepViewport, true);
+      canvas.destroy();
     };
   }, [
     adapter,
@@ -539,16 +533,7 @@ export function RouteMap({
       className="route-map"
       aria-label={`${provider === "amap" ? "高德" : "腾讯"}地图路线工作区`}
     >
-      <div className="route-map__fallback" aria-hidden="true">
-        <span className="route-map__road route-map__road--one" />
-        <span className="route-map__road route-map__road--two" />
-        <span className="route-map__river" />
-        <span className="route-map__loading">正在定位并加载地图…</span>
-      </div>
-      <div
-        ref={containerRef}
-        className={`route-map__canvas${mapVisualReady ? " is-ready" : ""}`}
-      />
+      <div ref={containerRef} className="route-map__canvas" aria-busy={!mapVisualReady} />
       {mapVisualReady ? (
         <div className="map-center-location" aria-hidden="true">
           <span className="loc_icon center_icon" />

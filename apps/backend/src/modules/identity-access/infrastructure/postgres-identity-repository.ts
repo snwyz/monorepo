@@ -1,3 +1,4 @@
+import { supportsGoogleEmail } from "./google-email-storage";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { AuthError, MAX_CODE_ATTEMPTS, type Account, type EmailPurpose } from "../domain/model";
@@ -163,12 +164,19 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
         await consume(connection, id);
       });
     },
-    async loginGoogle(subject, displayName, proof) {
+    async loginGoogle(subject, displayName, proof, email) {
       return transaction(async connection => {
         await lock(connection, `google:${subject}`);
         const existing = await connection.query<{ user_id: string }>("SELECT user_id FROM identity.identity_external_identity WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1", [subject]);
         const userId = existing.rows[0]?.user_id ?? await createUser(connection, displayName);
         if (!existing.rowCount) await connection.query("INSERT INTO identity.identity_external_identity (id, user_id, provider, issuer, subject) VALUES ($1, $2, 'google', 'https://accounts.google.com', $3)", [randomUUID(), userId, subject]);
+        // 旧库仍可登录。补存与会话同事务，只更新已验签 subject 对应的外部身份。
+        if (email && await supportsGoogleEmail(connection)) {
+          await connection.query(`UPDATE identity.identity_external_identity
+            SET email_lookup_hmac = $2, email_ciphertext = $3, email_verified_at = clock_timestamp()
+            WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1 AND user_id = $4`,
+          [subject, email.lookup, email.ciphertext, userId]);
+        }
         return issueSession(connection, userId, proof);
       });
     },

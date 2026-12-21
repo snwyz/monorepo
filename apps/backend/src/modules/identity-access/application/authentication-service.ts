@@ -1,4 +1,4 @@
-import { AuthError, CODE_TTL_MS, RESEND_MS, SESSION_TTL_MS, normalizeEmail, requireChallengeId, requireCode, requirePassword, type EmailPurpose } from "../domain/model";
+import { AuthError, CODE_TTL_MS, RESEND_MS, SESSION_TTL_MS, maskEmail, normalizeEmail, requireChallengeId, requireCode, requirePassword, type EmailPurpose } from "../domain/model";
 import type { AuthenticationService, EmailGateway, GoogleIdentityVerifier, IdentityCryptography, IdentityRepository, LoginRateLimiter, RateRule } from "../domain/ports";
 
 interface Dependencies {
@@ -100,8 +100,10 @@ export function createAuthenticationService({ repository, limiter, mail, google,
       await limiter.consume([rule(`google:ip:${ipKey(ip)}`, 20, 600_000), rule("google:global", 100, 60_000)]);
       const identity = await google.verify(credential, nonce);
       const { token, proof } = session(`google:${nonce}`);
-      const user = await repository.loginGoogle(identity.subject, identity.displayName, proof);
-      const account = identity.maskedEmail ? { ...user, maskedEmail: identity.maskedEmail } : user;
+      const email = identity.verifiedEmail;
+      const contact = email ? { lookup: crypto.digest("google-email", email), ciphertext: crypto.encrypt(email) } : undefined;
+      const user = await repository.loginGoogle(identity.subject, identity.displayName, proof, contact);
+      const account = email ? { ...user, maskedEmail: maskEmail(email) } : user;
       return { token, account, expiresAt: proof.expiresAt };
     },
     getAccount: token => repository.findSession(crypto.digest("session", token)),

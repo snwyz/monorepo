@@ -3,6 +3,12 @@ export interface MapCoordinate {
   longitude: number;
 }
 
+/** 成都天府广场附近（GCJ-02），只表示默认视野，不代表用户所在位置。 */
+export const DEFAULT_WEB_MAP_CENTER: Readonly<MapCoordinate> = {
+  latitude: 30.657297,
+  longitude: 104.063749,
+};
+
 export interface WebMapLocation {
   coordinate: MapCoordinate;
   approximate: boolean;
@@ -166,7 +172,6 @@ export interface WebMapCanvas {
 export interface WebMapAdapter {
   readonly provider: WebMapProvider;
   createMap(container: HTMLElement, options?: WebMapOptions): WebMapCanvas;
-  resolveInitialLocation(): Promise<MapCoordinate | null>;
   resolveAuthorizedLocation(): Promise<MapCoordinate | null>;
   resolveCurrentLocation(): Promise<WebMapLocation>;
   searchPlaces(keyword: string): Promise<PlaceCandidate[]>;

@@ -77,8 +77,8 @@ function subscribeToLocation(change: () => void) {
 }
 
 export function RoutePlanningWorkspace() {
-  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => null);
-  if (query === null) return <main className="planning-workspace" aria-busy="true" />;
+  // 构建和水合首帧共用无参数的目录视图。分享、指定路线只在客户端解析。
+  const query = useSyncExternalStore(subscribeToLocation, () => window.location.search, () => "");
   const params = new URLSearchParams(query);
   return <AccountAccessProvider><PlanningWorkspaceContent token={params.get("r")}
     initialPlanId={params.has("r") ? null : params.get("plan")} /></AccountAccessProvider>;
@@ -92,6 +92,7 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
   const routes = useUnifiedRoutes(workspace, sharing ? undefined : account?.id);
   const { library, catalog } = routes;
   const countReady = workspace.catalogReady && !workspace.catalogError && !checking && !error && !routes.status?.loading && !routes.status?.listError;
+  const waitingForCatalog = !catalog.length && (checking || routes.status?.loading);
   useEffect(() => {
     if (workspace.draftStatus === "failed") {
       appToast.fail("本机暂存失败，最新编辑仍保留。请返回当前规划重试暂存后，再切换路线。");
@@ -551,11 +552,11 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
       <RouteMap
         key={mapEpoch}
         elevationHandle={elevationMapRef}
-        providerControl={sharing || taskReplaced ? null :
+        providerControl={taskReplaced ? null :
           <MapProviderSwitch
             provider={workspace.mapProvider}
             loading={workspace.mapStatus === "loading"}
-            onProviderChange={workspace.setMapProvider}
+            onProviderChange={sharing ? undefined : workspace.setMapProvider}
           />
         }
         mobileOcclusion={mapOcclusion}
@@ -670,11 +671,11 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
             onHistory={publication.onHistory}
             catalogStatus={workspace.catalogError
               ? <button type="button" className="route-sync-issue" onClick={workspace.retryCatalog}>本机目录读取失败 · 重试</button>
-              : checking || error ? <p role="status">{error || "正在检查会话…"}</p>
+              : error ? <p role="status">{error}</p>
               : routes.status?.listError
               ? <button type="button" className="route-sync-issue" onClick={() => void library?.refresh()}>路线列表更新失败 · 重试</button>
-              : routes.status?.loading && !catalog.length ? <p role="status" className="empty-list">正在读取路线…</p> : null}
-            catalogReady={workspace.catalogReady}
+              : null}
+            catalogReady={workspace.catalogReady && !waitingForCatalog}
             activePlan={temporary ? null : workspace.activePlan}
             open={desktopCatalogOpen}
             onOpenChange={(open) => {

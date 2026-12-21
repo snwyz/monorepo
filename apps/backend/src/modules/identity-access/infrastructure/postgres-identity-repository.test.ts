@@ -96,3 +96,44 @@ describe("账号邮箱投影", () => {
     }
   });
 });
+
+describe("Google 已验证邮箱补存", () => {
+  const contact = { lookup: "a".repeat(64), ciphertext: "v1.synthetic" };
+  function googleFixture(existing: boolean, enabled: boolean, rejectProof = false) {
+    const f = fixture(validChallenge, {});
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => {
+      const result = await original(sql, args);
+      if (sql.includes("SELECT user_id FROM identity.identity_external_identity")) {
+        return { rows: existing ? [{ user_id: "existing-user" }] : [], rowCount: Number(existing) };
+      }
+      if (sql.includes("pg_catalog.pg_attribute")) return { rows: [{ enabled }], rowCount: 1 };
+      if (rejectProof && sql.includes("INSERT INTO identity.identity_auth_session")) return { rows: [], rowCount: 0 };
+      return result;
+    });
+    return f;
+  }
+  it.each([true, false])("仅更新此 subject，兼容新老用户。已有身份 %s", async existing => {
+    const f = googleFixture(existing, true);
+    await f.repository.loginGoogle("sub", "用户", proof, contact);
+    const insert = f.statements.find(({ sql }) => sql.includes("INSERT INTO identity.identity_external_identity"));
+    expect(Boolean(insert)).toBe(!existing);
+    const update = f.statements.find(({ sql }) => sql.includes("UPDATE identity.identity_external_identity"));
+    expect(update?.args).toEqual(["sub", contact.lookup, contact.ciphertext, existing ? "existing-user" : insert?.args?.[1]]);
+    expect(f.statements.some(({ sql }) => sql.includes("INSERT INTO identity.identity_email_credential"))).toBe(false);
+    expect(f.statements.at(-1)?.sql).toBe("COMMIT");
+  });
+  it("无验证邮箱或旧库均可签发会话，不覆盖历史联系信息", async () => {
+    for (const enabled of [true, false]) {
+      const f = googleFixture(true, enabled);
+      await f.repository.loginGoogle("sub", "用户", proof, enabled ? undefined : contact);
+      expect(f.statements.some(({ sql }) => sql.includes("UPDATE identity.identity_external_identity"))).toBe(false);
+      expect(f.statements.at(-1)?.sql).toBe("COMMIT");
+    }
+  });
+  it("重复登录证明回滚邮箱更新", async () => {
+    const f = googleFixture(true, true, true);
+    await expect(f.repository.loginGoogle("sub", "用户", proof, contact)).rejects.toMatchObject({ code: "expired" });
+    expect(f.statements.at(-1)?.sql).toBe("ROLLBACK");
+  });
+});

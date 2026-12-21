@@ -10,7 +10,7 @@
 - 旧模型与枚举已废除；public 无业务表，新版与旧接口不做兼容。
 - 服务端 UUID 主键；预算例外为 UTC 日业务主键。时间均为 timestamptz；摘要为用途隔离 HMAC-SHA256；邮箱 AES-256-GCM 带 v1 密文。
 - PK/UQ/FK/CHECK/index 名称固定在 SQL 中；表名、schema 不接受用户输入。Prisma 不能表达的 CHECK 以基线 SQL 维护，后续 diff 不得无意删去。
-- 数据库不保存 IP、User-Agent、Google 头像、Google 邮箱或外部 access/refresh token。Google 已验证邮箱仅用于生成会话级脱敏提示，随会话绑定的 HttpOnly Cookie 返回，不进入邮箱凭据表。日志不记录连接串、验证码、邮件正文或供应商异常原文。
+- 数据库不保存 IP、User-Agent、Google 头像或外部 access/refresh token。Google 已验证邮箱用于会话级脱敏提示。2026-12-20 本地版本增加外部身份加密联系信息，供账号运维查询，未迁移、未部署。Google 地址不进入邮箱登录凭据表。日志不记录连接串、验证码、邮件正文或供应商异常原文。
 - 负责人：项目维护者；实际用户量、存储增长、查询计划与 RPO/RTO 尚未实测。按功能建六表，不创建后续会员/路线/UGC 空表。
 
 完整字段类型、长度、默认值见基线 SQL 和 Prisma 模型，下列卡片记录语义、事务、查询与治理。
@@ -39,7 +39,15 @@
 | 写用例 | Google 验签后按 subject 事务锁，查找/创建关联与会话同事务；subject 不来自浏览器自由指定字段 |
 | 查询 | 复合唯一索引定位身份，user_id 索引支持归属与后续撤销查询 |
 | 删除/治理 | 不按邮箱自动合并；绑定、解绑、注销另立双验证用例；无供应商 token 字段 |
-| 容量/发布 | 目前每个 Google 登录身份一行；不导入旧 openid；新增独立表、无回填 |
+| 容量/发布 | 每个 Google 登录身份一行。不导入旧 openid，不批量回填历史邮箱 |
+
+### 3.1 Google 已验证邮箱补存（2026-12-20，本地实现）
+
+- 身份与访问上下文沿用外部身份表、原主键、外键、删除规则与运行权限。新增 email_lookup_hmac varchar(64)、email_ciphertext varchar(768)、email_verified_at timestamptz。三列同时为空表示尚未保存。非空时要求为 Google 官方身份，检索摘要为 64 位小写十六进制，密文为 v1 格式。验证时间记录服务端最近接收已验证地址的时刻。
+- 仅在验签、受众、有效期、nonce 和 email_verified 严格为真等条件通过且地址可规范化时补存或更新。会话签发失败整笔回滚。声明缺失、未验证或格式不支持时保留上次验证结果。Web 仍只显示本次登录的脱敏提示。
+- 用途 google-email 的 HMAC 与邮箱凭据用途隔离。只按 provider、issuer、subject 定位身份。相同邮箱允许对应多个 UUID，不能据此登录、找回密码或合并。注销、解绑时将联系信息与外部身份一并纳入清理和备份恢复后的删除传播。
+- [只读工具](账号只读查询.md)按摘要精确匹配。非空部分索引 ix_identity_external_identity_email 预期每次命中少量身份，写入增加一个索引维护成本。无新增外键。上线前在获准的验证库核对查询计划、锁等待、非唯一命中、重复证明回滚与最小权限。复核邮箱用途说明和密钥备份。
+- 新库采用更新后的基线。既有库独立授权后由结构所有者执行 [增量脚本](../../../packages/db/prisma/enable-google-email.sql)，包含约束检查与普通索引创建，会占用表锁。未升级时跳过补存。旧版本回退可保留可空列，无需删除数据。
 
 ## 4. identity.identity_email_credential / IdentityEmailCredential
 

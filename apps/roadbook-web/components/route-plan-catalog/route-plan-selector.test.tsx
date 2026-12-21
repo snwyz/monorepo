@@ -15,6 +15,21 @@ const props = {
 };
 const management = () => screen.queryByRole("button", { name: "管理已存路线" });
 
+it("目录读取中和空目录复用同一组操作提示，不提前宣称路线为空", () => {
+  const view = render(<RoutePlanSelector {...props} catalog={[]} catalogReady={false} />);
+  const desktopHint = screen.getByText("从一个地点开始");
+  const mobileHint = screen.getByText("搜索地点，或点击「新建规划」开始。");
+  expect(screen.getByRole("status").textContent).toBe("正在读取路线…");
+  expect(screen.queryByText(/还没有路线方案/)).toBeNull();
+  view.rerender(<RoutePlanSelector {...props} catalog={[]} />);
+  expect(screen.getByText("从一个地点开始")).toBe(desktopHint);
+  expect(screen.getByText("搜索地点，或点击「新建规划」开始。")).toBe(mobileHint);
+  expect(screen.queryByRole("status")).toBeNull();
+  view.rerender(<RoutePlanSelector {...props} />);
+  expect(desktopHint.isConnected).toBe(false);
+  expect(mobileHint.isConnected).toBe(false);
+});
+
 it("空目录和未选中路线的目录均无备份、批量清除或空菜单", () => {
   const view = render(<RoutePlanSelector {...props} catalog={[]} />);
   expect(screen.getByText("从一个地点开始")).toBeTruthy();

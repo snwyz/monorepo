@@ -1,5 +1,5 @@
 import { OAuth2Client } from "google-auth-library";
-import { AuthError, maskEmail, normalizeEmail } from "../domain/model";
+import { AuthError, normalizeEmail } from "../domain/model";
 import type { GoogleIdentityVerifier } from "../domain/ports";
 import { constantTimeEqual } from "./cryptography";
 import { createGoogleCertificateProvider } from "./google-certificate-provider";
@@ -21,13 +21,13 @@ export function createGoogleIdentityVerifier(clientId: string, relayKey?: string
         const payload = ticket.getPayload() as (ReturnType<typeof ticket.getPayload> & { nonce?: string }) | undefined;
         if (!payload || typeof payload.sub !== "string" || !payload.sub || payload.sub.length > 255 || !Number.isSafeInteger(payload.exp) || payload.exp * 1000 <= Date.now() ||
             !payload.nonce || !constantTimeEqual(payload.nonce, nonce)) throw new Error("Google 身份验证失败");
-        // 邮箱只作展示。缺失、未验证或格式不支持时仍以已验签的 sub 登录。
-        let maskedEmail: string | undefined;
+        // 邮箱只用于脱敏展示和运维查询。缺失、未验证或格式不支持时仍以已验签的 sub 登录。
+        let verifiedEmail: string | undefined;
         if (payload.email_verified === true && payload.email) {
-          try { maskedEmail = maskEmail(normalizeEmail(payload.email)); }
+          try { verifiedEmail = normalizeEmail(payload.email); }
           catch { /* 不记录个人资料。 */ }
         }
-        return { subject: payload.sub, ...(maskedEmail ? { maskedEmail } : {}), displayName: (payload.name ?? "旅行者").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 100) || "旅行者" };
+        return { subject: payload.sub, ...(verifiedEmail ? { verifiedEmail } : {}), displayName: (payload.name ?? "旅行者").replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 100) || "旅行者" };
       } catch { throw new AuthError("google-failed"); }
     },
   };

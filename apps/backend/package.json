@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "dev:local": "bash dev-infrastructure/run-backend.sh",
+    "users": "tsx src/operations/users.ts",
+    "users:local": "bash dev-infrastructure/run-backend.sh --users",
+    "users:configured": "bash dev-infrastructure/run-backend.sh --users --configured",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "test": "vitest run",

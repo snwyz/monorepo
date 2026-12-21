@@ -21,14 +21,15 @@ function setup(code: number | null, state = "granted") {
 }
 
 describe("腾讯已授权定位的可恢复失败", () => {
-  it.each([1, 2, 3])("浏览器错误码 %s 保留 IP 降级且输出可诊断的警告", async (code) => {
+  it.each([1, 2, 3])("浏览器错误码 %s 仅在主动定位时降级到 IP 并输出可诊断的警告", async (code) => {
     const { adapter } = setup(code);
-    const initial = await adapter.resolveInitialLocation();
     expect(await adapter.resolveAuthorizedLocation()).toBeNull();
     expect(console.warn).toHaveBeenCalledWith("[roadbook/map][location] authorized:precise-failed", {
       error: expect.objectContaining({ code: "SERVICE_FAILED", causeCode: code, message: expect.any(String) }),
     });
-    expect(await adapter.resolveCurrentLocation()).toEqual({ coordinate: initial, approximate: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await adapter.resolveCurrentLocation()).toEqual({ coordinate: { latitude: 30, longitude: 104 }, approximate: true });
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(console.error).not.toHaveBeenCalled();
   });
   it("应用超时返回 null，并释放在途请求以便再次定位", async () => {
@@ -51,6 +52,7 @@ describe("腾讯已授权定位的可恢复失败", () => {
     vi.stubGlobal("navigator", { permissions: { query: vi.fn(async () => { throw new Error("不支持权限查询"); }) }, geolocation: { getCurrentPosition } });
     expect(await adapter.resolveAuthorizedLocation()).toBeNull();
     expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
     expect(console.error).not.toHaveBeenCalled();
   });
   it("无效位置仍保留 error，不把异常坐标当作普通定位降级", async () => {

@@ -18,7 +18,7 @@
     min-height: 0;
     overscroll-behavior: none;
   }
-  .planning-workspace .route-map, .planning-workspace .route-map__canvas, .planning-workspace .route-map__fallback { min-height: 0; }
+  .planning-workspace .route-map, .planning-workspace .route-map__canvas { min-height: 0; }
   .workspace-task-sheet {
     position: fixed;
     z-index: 65;

@@ -13,6 +13,7 @@ function setup() {
   const window = { location: { hostname: "test.invalid", origin: "https://test.invalid" } };
   const context = vm.createContext({
     window,
+    navigator: { permissions: { query: async () => ({ state: "prompt" }) } },
     console,
     URLSearchParams,
     setTimeout,
@@ -41,9 +42,9 @@ function setup() {
     execute((specifier) => load(resolve(dirname(path), `${specifier}.ts`)), module, module.exports);
     return module.exports;
   }
-  const { AmapWebAdapter } = load(fileURLToPath(new URL("../src/amap-web.ts", import.meta.url)));
+  const { AmapWebAdapter, amapSdkUrl } = load(fileURLToPath(new URL("../src/amap-web.ts", import.meta.url)));
   return {
-    AmapWebAdapter,
+    AmapWebAdapter, amapSdkUrl,
     requests,
     scripts,
     sdkReady() {
@@ -56,65 +57,52 @@ function setup() {
   };
 }
 
-test("SDK 未完成时已发起 IP 请求，IP 先完成时复用结果", async () => {
+test("并发创建只请求一次 SDK，预加载与执行 URL 一致，未授权时无 IP 请求", async () => {
+  const fixture = setup();
+  const key = " test/key ";
+  const first = fixture.AmapWebAdapter.create({ key });
+  const second = fixture.AmapWebAdapter.create({ key });
+  assert.equal(fixture.scripts.length, 1);
+  assert.equal(fixture.scripts[0].src, fixture.amapSdkUrl(key));
+  assert.equal(fixture.scripts[0].src, "https://webapi.amap.com/maps?v=2.0&key=test%2Fkey");
+  assert.equal(fixture.requests.length, 0);
+  fixture.sdkReady();
+  for (const adapter of await Promise.all([first, second])) {
+    assert.equal(await adapter.resolveAuthorizedLocation(), null);
+  }
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("主动定位失败才请求 IP，不会返回默认地图中心作为用户位置", async () => {
   const fixture = setup();
   const creation = fixture.AmapWebAdapter.create({ key: "test-key" });
-  assert.equal(fixture.scripts.length, 1);
-  assert.equal(fixture.requests.length, 1);
+  fixture.sdkReady();
+  const adapter = await creation;
+  assert.equal(fixture.requests.length, 0);
+  const location = adapter.resolveCurrentLocation();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(fixture.requests[0].url, "/api/amap/ip-location");
   fixture.ipReady();
-  fixture.sdkReady();
-  const adapter = await creation;
-  const coordinate = await adapter.resolveInitialLocation();
-  assert.equal(coordinate.latitude, 31);
-  assert.equal(coordinate.longitude, 111);
-  assert.equal(await adapter.resolveInitialLocation(), coordinate);
-  assert.equal(fixture.requests.length, 1);
+  const result = await location;
+  assert.equal(result.approximate, true);
+  assert.equal(result.coordinate.longitude, 111);
+  assert.equal(result.coordinate.latitude, 31);
 });
 
-test("SDK 先完成时仍等待 IP，不提前返回默认中心", async () => {
-  const fixture = setup();
-  const creation = fixture.AmapWebAdapter.create({ key: "test-key" });
-  fixture.sdkReady();
-  const adapter = await creation;
-  let finished = false;
-  const location = adapter.resolveInitialLocation().then((coordinate) => { finished = true; return coordinate; });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(finished, false);
-  fixture.ipReady();
-  assert.equal((await location).longitude, 111);
-});
-
-test("IP 先失败不会产生未处理拒绝，SDK 就绪后允许地图降级", async () => {
-  const fixture = setup();
-  const creation = fixture.AmapWebAdapter.create({ key: "test-key" });
-  fixture.requests[0].reject(new Error("模拟定位网络失败"));
-  await new Promise((resolve) => setImmediate(resolve));
-  fixture.sdkReady();
-  assert.equal(await (await creation).resolveInitialLocation(), null);
-});
-
-test("SDK 失败后可重试，新适配器不复用上次位置", async () => {
+test("SDK 失败后重试不发起定位请求", async () => {
   const fixture = setup();
   const failed = fixture.AmapWebAdapter.create({ key: "test-key" });
   fixture.scripts[0].listeners.error(new Error("模拟 SDK 失败"));
   await assert.rejects(failed, { code: "LOAD_FAILED" });
   const retry = fixture.AmapWebAdapter.create({ key: "test-key" });
-  fixture.ipReady(1, "120,40;122,42");
   fixture.sdkReady();
-  const adapter = await retry;
-  fixture.ipReady(0);
-  assert.equal((await adapter.resolveInitialLocation()).longitude, 121);
-  assert.equal(fixture.requests.length, 2);
+  assert.equal((await retry).provider, "amap");
+  assert.equal(fixture.requests.length, 0);
 });
 
-test("缺少 Key 时不发起网络请求，非法 IP 数据降级为 null", async () => {
+test("缺少 Key 时不发起网络请求", async () => {
   const fixture = setup();
   await assert.rejects(fixture.AmapWebAdapter.create({ key: " " }), { code: "MISSING_KEY" });
   assert.equal(fixture.requests.length, 0);
   assert.equal(fixture.scripts.length, 0);
-  const creation = fixture.AmapWebAdapter.create({ key: "test-key" });
-  fixture.ipReady(0, "invalid");
-  fixture.sdkReady();
-  assert.equal(await (await creation).resolveInitialLocation(), null);
 });

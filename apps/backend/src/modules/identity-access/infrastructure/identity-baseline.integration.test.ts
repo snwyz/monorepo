@@ -6,6 +6,7 @@ import { Client, Pool } from "pg";
 import { NestFactory } from "@nestjs/core";
 import type { INestApplication } from "@nestjs/common";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createDirectory } from "../../../operations/user-directory";
 import { AppModule } from "../../../app.module";
 import { createIdentityCryptography } from "./cryptography";
 import { createPostgresIdentityRepository } from "./postgres-identity-repository";
@@ -90,6 +91,20 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("新基线跨�
     expect(results.every(value => value.status === "rejected")).toBe(true);
     expect((await pool.query("SELECT attempt_count,status FROM identity.identity_email_challenge WHERE id=$1", [value.id])).rows[0]).toEqual({ attempt_count: 5, status: "locked" });
     await expect(repository.consumeEmailChallenge(value.id, value.browserHash, value.codeDigest, proof())).rejects.toMatchObject({ code: "attempt-limit" });
+  });
+  it("存量 Google 身份补存、重复证明回滚、按邮箱查询均不创建邮箱登录凭据", async () => {
+    const subject = randomUUID();
+    const email = "google-contact@example.com";
+    const contact = (value: string) => ({ lookup: crypto.digest("google-email", value), ciphertext: crypto.encrypt(value) });
+    const account = await repository.loginGoogle(subject, "合成身份", proof());
+    const second = proof();
+    await repository.loginGoogle(subject, "合成身份", second, contact(email));
+    await expect(repository.loginGoogle(subject, "合成身份", second, contact("other@example.com"))).rejects.toMatchObject({ code: "expired" });
+    const directory = createDirectory("1".repeat(64), "2".repeat(64));
+    const result = await directory(setup, { action: "find", reveal: false }, email);
+    expect(result.记录.map(user => user.id)).toEqual([account.id]);
+    expect(JSON.stringify(result)).toContain("go•••@example.com");
+    expect((await setup.query("SELECT 1 FROM identity.identity_email_credential WHERE user_id = $1", [account.id])).rowCount).toBe(0);
   });
   it("Google subject并发唯一，重复证明只签发一次", async () => {
     const subject = randomUUID(); const shared = proof();

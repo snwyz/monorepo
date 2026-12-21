@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@11.27.0",
   "scripts": {
+    "dev:roadbook-admin": "pnpm -C apps/roadbook-admin dev",
     "dev:backend": "pnpm --filter backend dev",
     "dev:roadbook-mini-app": "pnpm --filter roadbook-mini-app dev:weapp",
     "dev:roadbook-web": "pnpm --filter roadbook-web dev",

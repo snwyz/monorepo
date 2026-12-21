@@ -21,7 +21,7 @@ import type {
   WebMapRouteLegInsertion,
   WebMapViewportPadding,
 } from "./web-types";
-import { AmapWebError } from "./web-types";
+import { AmapWebError, DEFAULT_WEB_MAP_CENTER } from "./web-types";
 import { bindAmapMarkerCompositing } from "./amap-marker-compositing";
 import {
   RouteLegCache,
@@ -131,10 +131,6 @@ declare global {
 }
 
 const SDK_ID = "roadbook-amap-web-sdk";
-const DEFAULT_CENTER: MapCoordinate = {
-  latitude: 34.3416,
-  longitude: 108.9398,
-};
 const MAX_PRECISE_LOCATION_ACCURACY_METERS = 50_000;
 let sdkPromise: Promise<AmapNamespace> | null = null;
 
@@ -948,6 +944,11 @@ class AmapCanvasImpl implements WebMapCanvas {
   }
 }
 
+/** 首屏预加载和适配器必须使用相同的 URL，才能复用同一次请求。 */
+export function amapSdkUrl(key: string) {
+  return `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key.trim())}`;
+}
+
 function loadAmapSdk(options: AmapWebAdapterOptions) {
   if (typeof window === "undefined") {
     return Promise.reject(
@@ -979,7 +980,7 @@ function loadAmapSdk(options: AmapWebAdapterOptions) {
     if (!existing) {
       script.id = SDK_ID;
       script.async = true;
-      script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(options.key)}`;
+      script.src = amapSdkUrl(options.key);
       document.head.appendChild(script);
     }
   });
@@ -998,10 +999,7 @@ export class AmapWebAdapter implements WebMapAdapter {
   private routeCalculationVersion = 0;
   private readonly routeLegCache = new RouteLegCache();
 
-  private constructor(
-    private readonly amap: AmapNamespace,
-    private readonly initialLocation: Promise<MapCoordinate | null>,
-  ) {}
+  private constructor(private readonly amap: AmapNamespace) {}
 
   static async create(options: AmapWebAdapterOptions) {
     if (!options.key.trim()) {
@@ -1010,23 +1008,11 @@ export class AmapWebAdapter implements WebMapAdapter {
         "MISSING_KEY",
       );
     }
-    const sdk = loadAmapSdk({ ...options, key: options.key.trim() });
-    // IP 定位不依赖 SDK；立即处理失败，避免 SDK 尚未就绪时产生未处理拒绝。
-    // Promise 仅属于本次适配器，切换供应商后不会复用旧位置。
-    const initialLocation =
-      typeof window === "undefined"
-        ? Promise.resolve(null)
-        : getIpLocation().catch((error: unknown) => {
-            locationDebug("warn", "initial:ip-failed", {
-              error: debugError(error),
-            });
-            return null;
-          });
-    return new AmapWebAdapter(await sdk, initialLocation);
+    return new AmapWebAdapter(await loadAmapSdk(options));
   }
 
   createMap(container: HTMLElement, options: WebMapOptions = {}): WebMapCanvas {
-    const center = options.center ?? DEFAULT_CENTER;
+    const center = options.center ?? DEFAULT_WEB_MAP_CENTER;
     const map = new this.amap.Map(container, {
       center: toPosition(center),
       zoom: options.zoom ?? 11,
@@ -1044,14 +1030,6 @@ export class AmapWebAdapter implements WebMapAdapter {
       () => this.resolveCurrentLocation(),
       options,
     );
-  }
-
-  async resolveInitialLocation(): Promise<MapCoordinate | null> {
-    const coordinate = await this.initialLocation;
-    if (!coordinate) return null;
-    this.searchLocation = coordinate;
-    this.currentLocation = { coordinate, approximate: true };
-    return coordinate;
   }
 
   async resolveAuthorizedLocation(): Promise<MapCoordinate | null> {

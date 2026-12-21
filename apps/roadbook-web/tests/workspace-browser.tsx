@@ -6,7 +6,6 @@ import "@/components/ui/glass-surfaces.css";
 import { RoutePlanningWorkspace } from "@/components/route-planning/route-planning-workspace";
 
 const adapter = {
-  resolveInitialLocation: async () => null,
   resolveAuthorizedLocation: async () => null,
   resolveCurrentLocation: async () => {
     if (new URLSearchParams(location.search).get("testOrigin") === "precise") {

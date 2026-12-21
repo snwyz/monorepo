@@ -30,6 +30,10 @@ model IdentityExternalIdentity {
   provider  String   @db.VarChar(64)
   issuer    String   @db.VarChar(255)
   subject   String   @db.VarChar(255)
+  /// 已验证的外部邮箱仅供运维查询。部分索引和成组约束由 SQL 管理。
+  emailLookupHmac String? @map("email_lookup_hmac") @db.VarChar(64)
+  emailCiphertext String? @map("email_ciphertext") @db.VarChar(768)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   user IdentityUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "fk_identity_external_identity_user")
 
