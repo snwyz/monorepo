@@ -1,5 +1,17 @@
 # 上海生产环境执行记录
 
+## 2026-12-22 本机 Admin 发布入口（本地实现，尚未生产切换）
+
+见[后端发布与回滚](../../../roadbook-admin/README.md#后端发布与回滚)。本次只读检查确认线上仍使用下文的两份 Compose 文件，当前镜像摘要前缀为 `636a302cc59a`。预发业务容器已关闭，共享网关仍在服务生产。Admin 的发布路径不启动预发，也不改动共享网关。
+
+首次通过 Admin 切换时，主机在 `/opt/roadbook/production` 创建版本记录 `admin-releases.json` 和覆盖文件 `compose.admin-release.yml`。后者只指定后端镜像。文件存在后，人工维护须使用原项目 `roadbook-production`、原环境文件 `/etc/roadbook/production/compose.env`，按以下顺序合并配置。漏掉最后一份会重新选中旧镜像。
+
+1. `compose.production.yml`
+2. `compose.route-cache.yml`
+3. `compose.admin-release.yml`
+
+切换时对生产目录加互斥锁，锁内复核容器 ID 和镜像。人工操作不会自动遵守该锁，切勿并行重建。回滚只涉及应用版本。版本记录损坏、主机不可达、镜像丢失或数据库不兼容时，先人工核对容器和原始配置，禁止盲目删卷或重置数据。
+
 ## 2026-12-17 游客保存与分享 Web 发布
 
 [生产入口](https://qqmap.app/) 对应 `dpl_AtEtJVprFWaFsnxHbZY9qcddd4fn`，区域 iad1。仅 Web 变更。保留生产数据库、容器、网关与资源配置。预览与主域复查见[验证记录](../../../roadbook-web/docs/验证文档.md)。如需回退本次 Web 发布，上一版本为 `dpl_3a5B1yBPQrCz5ipyGXyNa3MqSwsk`，保留已保存的云端路线和分享。

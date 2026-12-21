@@ -1,0 +1,64 @@
+.step-logs {
+  margin-top: 16px;
+}
+.log-toolbar,
+.log-toolbar strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.log-toolbar strong {
+  margin-right: auto;
+  color: var(--teal);
+}
+.log-console {
+  margin: 12px 0;
+  padding: 14px;
+  height: min(400px, 51dvh);
+  color: #e4eeef;
+  background: #10262a;
+  border-radius: 12px;
+  font:
+    13px/1.75 ui-monospace,
+    "SFMono-Regular",
+    monospace;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.log-console p {
+  color: #abc2c3;
+}
+.log-line {
+  display: grid;
+  grid-template-columns: 8ch 2.2em minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 3px;
+}
+.log-line time {
+  color: #acc1c4;
+}
+.log-line span:first-of-type {
+  color: #8acfee;
+}
+.log-line[data-level="success"] span {
+  color: #7ce6b2;
+}
+.log-line[data-level="error"] span,
+.log-console [role="alert"] {
+  color: #ffb39f;
+}
+@media (max-width: 520px) {
+  .log-line {
+    column-gap: 8px;
+    row-gap: 0;
+    grid-template-columns: 8ch 1fr;
+  }
+  .log-line span:last-child {
+    grid-column: 1 / -1;
+  }
+  .log-toolbar strong {
+    width: 100%;
+  }
+}

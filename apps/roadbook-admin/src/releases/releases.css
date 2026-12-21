@@ -1,0 +1,73 @@
+.releases,
+.release-panel,
+.release-confirm {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.release-panel {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(16px, 2.4vw, 28px);
+}
+.release-panel .ant-table-cell .ant-btn-link {
+  gap: 4px;
+  padding-inline: 0;
+}
+.release-panel .ant-table-thead > tr > th.ant-table-cell {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.release-panel .ant-table-wrapper .ant-table-pagination {
+  margin-bottom: 0;
+}
+.history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.release-panel p,
+.release-confirm p {
+  color: var(--muted);
+}
+.releases code,
+.release-confirm code {
+  font:
+    500 14px ui-monospace,
+    monospace;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+.release-row,
+.release-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.release-row {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.release-row small {
+  margin-top: 5px;
+}
+.release-confirm {
+  padding: 12px 0;
+}
+.release-history .between {
+  flex-wrap: wrap;
+}
+.history-detail {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.history-detail code {
+  white-space: normal;
+  color: var(--teal);
+}

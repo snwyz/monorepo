@@ -59,5 +59,5 @@ export const time = (value: string | null | undefined) =>
       }).format(new Date(value))
     : "—";
 export const short = (id: string) => id.slice(0, 8);
-export type View = "overview" | "users" | "plans" | "shares";
+export type View = "overview" | "users" | "plans" | "shares" | "releases";
 export type Navigate = (view: View, owner?: string) => void;

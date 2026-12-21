@@ -1,16 +1,19 @@
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { RouteError } from "./backend";
 import { failure } from "./database";
 import type { Environment, Command, Edit, Query } from "../src/contracts";
 import { ensure } from "./validation";
+import { Releases, type ReleaseAccess, type Approval } from "./releases/service";
 
-type Handler = (env: Environment, request: Command) => Promise<unknown>;
+export type Handler = (env: Environment, request: Command) => Promise<unknown>;
 type Assets = Map<string, { type: string; data: Uint8Array | string }>;
+type DevelopmentAssets = (req: IncomingMessage, res: ServerResponse, nonce: string) => Promise<void>;
 const secret = () => randomBytes(32).toString("base64url");
 interface PageState {
   environment: Environment;
   epoch: number;
+  approval?: Approval;
   pending?: { edit: Edit; key: string; ticket: string; expires: number };
 }
 
@@ -30,7 +33,15 @@ async function body(req: IncomingMessage) {
   }
 }
 
-export function adminServer(assets: Assets, run: Handler) {
+export function localOrigin(server: Server, req: IncomingMessage) {
+  const address = server.address();
+  if (!address || typeof address === "string" || req.socket.remoteAddress !== "127.0.0.1") return;
+  const host = "127.0.0.1:" + address.port;
+  if (req.headers.host === host) return "http://" + host;
+}
+
+export function adminServer(assets: Assets | DevelopmentAssets, run: Handler, access?: ReleaseAccess) {
+  const releases = access && new Releases(access);
   // 标签页标识只隔离环境和确认单。每次刷新均从本地库开始。
   const pages = new Map<string, PageState>();
   let saving = false;
@@ -38,9 +49,12 @@ export function adminServer(assets: Assets, run: Handler) {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
+    const origin = localOrigin(server, req);
+    const nonce = origin && typeof assets === "function" && req.method === "GET" ? secret() : "";
+    const development = nonce ? ` 'nonce-${nonce}'; connect-src 'self' ws://${req.headers.host}` : "";
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      `default-src 'self'; script-src 'self'${development}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
     );
     const send = (data: unknown, status = 200) => {
       res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
@@ -48,18 +62,20 @@ export function adminServer(assets: Assets, run: Handler) {
     };
     let writing = false;
     try {
-      const address = server.address();
-      const host = address && typeof address !== "string" ? "127.0.0.1:" + address.port : "";
-      if (req.socket.remoteAddress !== "127.0.0.1" || req.headers.host !== host)
-        return send({ error: "主机不合法" }, 403);
+      if (!origin) return send({ error: "主机不合法" }, 403);
       if (req.method === "GET") {
+        if (typeof assets === "function") {
+          if (req.headers.origin && req.headers.origin !== origin)
+            return send({ error: "请求来源无效" }, 403);
+          return await assets(req, res, nonce);
+        }
         const asset = assets.get(req.url!);
         if (!asset) return send({}, 404);
         res.writeHead(200, { "Content-Type": asset.type });
         res.end(asset.data);
         return;
       }
-      if (req.method !== "POST" || req.url !== "/api" || req.headers.origin !== "http://" + host)
+      if (req.method !== "POST" || req.url !== "/api" || req.headers.origin !== origin)
         return send({ error: "请求来源无效" }, 403);
       const data = await body(req);
       ensure(data && typeof data.action === "string");
@@ -79,9 +95,48 @@ export function adminServer(assets: Assets, run: Handler) {
         tab.environment = data.target;
         tab.epoch++;
         tab.pending = undefined;
+        tab.approval = undefined;
         return send({ environment: tab.environment, epoch: tab.epoch });
       }
       const current = () => pages.get(pageId) === tab && tab.epoch === epoch;
+      if (data.action.startsWith("release")) {
+        ensure(releases, "未启用后端发布服务");
+        // 历史和进度只读本机。线上状态走固定的只读 SSH 查询，不能传入切换计划。
+        if (data.action === "releaseHistory" || data.action === "releaseHistoryLogs") {
+          ensure(releases.history, "未启用本机发布记录库");
+          const result = data.action === "releaseHistory"
+            ? await releases.history.list(data.cursor, releases.busy ? releases.job?.id : undefined)
+            : await releases.history.logs(data.jobId, data.step, data.before, data.errorsOnly);
+          ensure(current(), "环境已变化");
+          return send(result);
+        }
+        if (data.action === "releaseProgress") return send({ job: releases.job });
+        if (data.action === "releaseLogs")
+          return send(releases.logs(data.jobId, data.step, data.after));
+        if (data.action === "releaseStatus") {
+          const status = await releases.status();
+          ensure(current(), "环境已变化");
+          return send({ ...status, job: releases.job });
+        }
+        ensure(environment === "production", "请先切换到线上生产环境");
+        if (data.action === "releaseCancel") {
+          if (tab.approval?.ticket === data.ticket) tab.approval = undefined;
+          return send({ ok: true });
+        }
+        if (releases.busy) return send({ error: "已有后端切换任务，请稍候" }, 409);
+        const approval = tab.approval;
+        tab.approval = undefined;
+        if (data.action === "releasePrepare") {
+          const draft = await releases.prepare(data);
+          ensure(current() && !saving, "环境已变化");
+          tab.approval = draft;
+          return send({ ticket: draft.ticket, plan: draft.plan });
+        }
+        ensure(data.action === "releaseStart");
+        return send({ job: releases.start(approval, data.ticket) });
+      }
+      if (environment === "production" && releases?.busy && data.action === "commit")
+        return send({ error: "后端切换期间暂停生产编辑" }, 409);
       if (data.action === "preview") {
         tab.pending = undefined;
         const key = randomUUID();

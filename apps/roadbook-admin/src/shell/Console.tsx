@@ -3,6 +3,7 @@ import { App, Dropdown, Spin } from "antd";
 import {
   ChevronDown,
   Cloud,
+  PackageCheck,
   LayoutDashboard,
   Link,
   Monitor,
@@ -16,11 +17,13 @@ import { OverviewPage } from "../overview/Overview";
 const Accounts = lazy(() => import("../accounts/Accounts"));
 const Plans = lazy(() => import("../planning/Plans"));
 const Shares = lazy(() => import("../shares/Shares"));
+const Releases = lazy(() => import("../releases/Releases"));
 const menus = [
   { id: "overview", title: "数据概览", icon: LayoutDashboard },
   { id: "users", title: "用户管理", icon: Users },
   { id: "plans", title: "路线管理", icon: Route },
   { id: "shares", title: "分享管理", icon: Link },
+  { id: "releases", title: "后端发布", icon: PackageCheck },
 ] as const;
 function Brand() {
   return (
@@ -54,7 +57,7 @@ export function Console() {
         try {
           const next = await request<Session>({ ...session, action: "switch", target });
           set(next);
-          navigate("overview");
+          navigate(location.view === "releases" ? "releases" : "overview");
         } catch (e) {
           message.error((e as Error).message);
         }
@@ -120,6 +123,8 @@ export function Console() {
                   <Accounts navigate={navigate} />
                 ) : location.view === "plans" ? (
                   <Plans owner={location.owner} navigate={navigate} />
+                ) : location.view === "releases" ? (
+                  <Releases onProduction={() => switchEnv("production")} />
                 ) : (
                   <Shares owner={location.owner} navigate={navigate} />
                 )}
