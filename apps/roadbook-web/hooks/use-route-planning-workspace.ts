@@ -107,22 +107,30 @@ export function useRoutePlanningWorkspace() {
     return controlPoint.id;
   }, [runtime, origin, setStartPointMessage, setStartPointStatus]);
 
+  const originRequest = useRef(0);
+  const chooseOriginManually = useCallback(() => {
+    originRequest.current += 1;
+    setStartPointStatus("manual-required");
+    setStartPointMessage(null);
+  }, [setStartPointStatus, setStartPointMessage]);
   const startPlanAtCurrentLocation = useCallback((planId: string) => {
     if (!adapter) {
       setStartPointStatus("manual-required");
       setStartPointMessage("地图服务尚未连接，请搜索地点添加起点");
       return Promise.resolve(false);
     }
+    const request = ++originRequest.current;
     const originActivation = runtime.session.state.getState().activation;
     const originGeneration = runtime.map.state.getState().generation;
-    const current = () => runtime.session.state.getState().activation === originActivation
+    const current = () => originRequest.current === request && runtime.session.state.getState().activation === originActivation
       && runtime.map.state.getState().generation === originGeneration
       && runtime.session.state.getState().activePlan?.revision === 0;
     setStartPointStatus("locating");
-    setStartPointMessage("正在获取当前位置作为起点…");
+    setStartPointMessage(null);
     const promise = (async () => {
       try {
         const location = await adapter.resolveCurrentLocation();
+        if (!current()) return false;
         if (location.approximate) {
           throw new Error("无法获取精确位置，请搜索地点添加起点");
         }
@@ -399,7 +407,7 @@ export function useRoutePlanningWorkspace() {
     wantsReturn: calculation.context.wantsReturn, flushDraft: runtime.persistence.flush,
     activePlan, catalog, catalogReady, catalogError, retryCatalog: runtime.session.refreshCatalog, draftStatus, retrySave, leavePlan, candidateOrigin, replacePlace,
     selectedControlPointId, selectedRouteLegId, pendingControlPointId,
-    mapFocusRequest, fitRoutePlanRequest, startPointStatus, startPointMessage,
+    mapFocusRequest, fitRoutePlanRequest, startPointStatus, startPointMessage, chooseOriginManually,
     canUndo: history.length > 0, createPlan, loadPlan, renamePlan, deletePlan, clearPlans,
     exportRoutes: runtime.exportRoutes, importRoutes: runtime.importRoutes,
     addPlaceCandidate, addCoordinate, insertRouteLegControlPoint, insertPlaceCandidate,

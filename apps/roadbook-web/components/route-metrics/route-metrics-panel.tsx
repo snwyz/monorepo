@@ -66,7 +66,7 @@ export function RouteMetricsPanel({
           <button
             type="button"
             className="metric-grid__item metric-grid__toggle"
-            aria-label={returnRouteLoading ? "正在计算返程，点击取消并保留单程" : `当前显示${travelScopeLabel}里程和用时，点击切换为${nextTravelScopeLabel}路线`}
+            aria-label={returnRouteLoading ? "单程里程，点击取消返程" : `当前显示${travelScopeLabel}里程和用时，点击切换为${nextTravelScopeLabel}路线`}
             aria-pressed={includeReturn}
             title={returnRouteLoading ? "取消返程计算" : `切换为${nextTravelScopeLabel}里程、用时和路线`}
             onClick={onToggleReturn}
@@ -78,7 +78,7 @@ export function RouteMetricsPanel({
         <div className="metric-grid__item"><ClockIcon /><span><small>{durationLabel}</small><strong aria-live="polite">{formatDuration(duration)}</strong></span></div>
       </div>
       <footer role="status" title={returnRouteError ?? undefined}>
-        {stale ? "上次计算结果 · 等待当前路线更新" : returnRouteLoading ? "正在计算返程 · 再次点击可取消" : returnRouteError ? "返程计算失败，保留单程 · 点击里程重试" : `数据来自${provider === "amap" ? "高德" : "腾讯"}地图 · 预计值`}
+        {stale ? "上次结果" : returnRouteError ? "返程计算失败，保留单程 · 点击里程重试" : `数据来自${provider === "amap" ? "高德" : "腾讯"}地图 · 预计值`}
       </footer>
     </aside>
   );

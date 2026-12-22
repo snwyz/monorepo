@@ -44,7 +44,7 @@ export function RouteLegDetail({ index, from, to, mode, provider, status, error,
         </div>
       </fieldset>
       <div className="route-leg-feedback" role="status" aria-live="polite">
-        <span>{updating ? "正在更新道路与用时，地图暂显示上次结果。" : error ? error : mode === "driving" ? "汽车路段遵循全程驾车策略。" : `此段按${routeTravelModeLabels[mode]}道路规划，不使用高速策略。`}</span>
+        <span>{updating ? "上次结果" : error ? error : mode === "driving" ? "汽车路段遵循全程驾车策略。" : `此段按${routeTravelModeLabels[mode]}道路规划，不使用高速策略。`}</span>
         {error && status === "failed" ? <button type="button" className="route-leg-retry" aria-label="重新计算" title="重新计算" onClick={onRetry}><RotateCw size={16} aria-hidden="true" /></button> : null}
       </div>
       <a className="route-leg-navigation" href={createMapNavigationUri({ provider, from, to, travelMode: mode })}>

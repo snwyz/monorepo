@@ -1,6 +1,6 @@
 // 在内存中打包合成入口，浏览器仅可读取本次打包结果及模拟响应。
 import { build } from "vite";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const bundles = await build({
@@ -166,14 +166,11 @@ try {
         await button("打开全局搜索").waitFor();
         if (word === "甲") {
           await checkGuidance(width <= 760 ? "搜索地点选择终点" : "双击地图选择终点");
-          await button("甲的更多操作").click();
-          await button("替换起点").click();
-          await search.waitFor();
-          await page.waitForFunction(() => document.activeElement?.getAttribute("type") === "search");
-          await button("返回上级").click();
+          await verifyStartPointMenu(page);
         }
       }
       await checkGuidance(width <= 760 ? "搜索添加途经点，长按拖拽排序" : "双击地图添加途经点，长按拖拽排序");
+      await verifyWaypointAxis(page);
       if (width === 1366) {
         await button("重试暂存").click();
         await button("重试暂存").waitFor({state:"hidden"});
@@ -184,9 +181,12 @@ try {
         await button("关闭登录").click();
         assert(!requests.some(path => path.endsWith("/shares")));
       }
+      await verifyStartPointMenu(page);
       await button("乙的更多操作").click();
-      await button("替换终点").waitFor();
-      await page.keyboard.press("Escape");
+      await button("替换终点").click();
+      await search.waitFor();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("type") === "search");
+      await button("返回上级").click();
       await preference.click();
       await page.getByRole("option", {name:"不走高速"}).click();
       await page.getByRole("combobox", {name:"路线偏好，当前不走高速"}).waitFor();
@@ -208,8 +208,27 @@ try {
       await button("新建规划").waitFor();
       if (width > 760) {
         await page.getByRole("button", {name:/加载路线/}).first().click();
-        await button("乙的更多操作").click();
-        await button("删除乙").click();
+        if (width === 1366) {
+          await button("乙的更多操作").click();
+          await button("替换终点").click();
+          await search.fill("新终点");
+          await page.locator(".search-place-result").first().click();
+          await page.locator(".workspace-confirm-place").click();
+          await button("新终点的更多操作").waitFor();
+          assert.equal(await page.locator(".address-row").count(),2);
+          const rows = page.locator(".address-row__select");
+          const from = await rows.first().boundingBox(), to = await rows.last().boundingBox();
+          await page.mouse.move(from.x+40,from.y+24);
+          await page.mouse.down();
+          await page.locator(".address-sequence.is-dragging").waitFor();
+          await page.mouse.move(to.x+40,to.y+28,{steps:12});
+          await page.mouse.up();
+          await rows.first().getByText("新终点",{exact:true}).waitFor();
+          await verifyStartPointMenu(page);
+        }
+        const removalTarget = width === 1366 ? "新终点" : "乙";
+        await button(removalTarget + "的更多操作").click();
+        await button("删除" + removalTarget).click();
         await button("删除").click();
         await button("新建规划").waitFor();
         assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("roadbook.route-plan-catalog.v1"))),[]);
@@ -223,22 +242,15 @@ try {
         await canvas.dblclick({position:{x:850,y:340}});
         await page.locator(".address-row").nth(1).waitFor();
         await checkGuidance("双击地图添加途经点，长按拖拽排序");
-        await page.locator(".address-row__more").first().click();
-        await button("替换起点").click();
-        await search.fill("新起点");
-        await page.locator(".search-place-result").first().click();
-        await page.locator(".workspace-confirm-place").click();
-        await button("新起点的更多操作").waitFor();
-        assert.equal(await page.locator(".address-row").count(),2);
-        const rows = page.locator(".address-row__select");
-        const from = await rows.first().boundingBox(), to = await rows.last().boundingBox();
-        await page.mouse.move(from.x+40,from.y+24);
-        await page.mouse.down();
-        await page.locator(".address-sequence.is-dragging").waitFor();
-        await page.mouse.move(to.x+40,to.y+28,{steps:12});
-        await page.mouse.up();
-        await page.locator(".address-sequence:last-of-type").getByText("新起点",{exact:true}).waitFor();
+        await page.locator(".address-row__more").last().click();
+        await page.getByText("取消本次选点", {exact:true}).waitFor();
+        assert(await page.locator(".route-point-menu button").evaluate(item =>
+          item.offsetHeight === 44 && item.scrollWidth <= item.clientWidth), "取消选点应完整显示在一行");
+        assert.equal(await button("替换终点").count(), 0);
+        await page.keyboard.press("Escape");
       }
+      // 同一窗口此前可能在允许动效时访问过分享页，只检查本次导航。
+      const shareRequestStart = requests.length;
       await page.goto("http://localhost/s/aB_0-zXY1234567890cdeQ?plan=private");
       await button("保存到我的路线").waitFor();
       const sharedPanel = page.locator('section[aria-label="分享路线"]');
@@ -248,13 +260,15 @@ try {
       await sharedPanel.getByText("共 2 站").waitFor();
       const poster = sharedPanel.locator('img[src$="/shared-route-mobius.webp"]');
       await poster.evaluate(img => img.decode());
+      // 解码完成时封面可能仍处在开场缩放的第一帧，等展开后再比较动静图。
+      await poster.evaluate(img => Promise.all(img.parentElement.getAnimations().map(effect => effect.finished)));
       const size = await poster.boundingBox();
       const cover = await poster.locator("..").boundingBox();
       const title = await sharedPanel.getByRole("heading", {name:"合成路线"}).boundingBox();
       assert(cover && title && title.y > cover.y && title.y + title.height < cover.y + cover.height,
         "路线标题应叠在渐隐的光轨背景上");
       assert(await poster.locator("..").evaluate(node => getComputedStyle(node).maskImage.includes("linear-gradient")));
-      assert(!requests.includes("/shared-route-mobius.gif"), "减少动态效果时不应加载动图");
+      assert(!requests.slice(shareRequestStart).includes("/shared-route-mobius.gif"), "减少动态效果时不应加载动图");
       if (width === 390 || width === 1366) {
         await page.emulateMedia({ reducedMotion: "no-preference" });
         const motion = sharedPanel.locator('img[src$="/shared-route-mobius.gif"]');
@@ -414,6 +428,10 @@ async function verifySharedTrajectory(page, content, width) {
   const checkLoading = async text => {
     const indicator = page.getByRole("status").filter({hasText:text});
     await indicator.waitFor();
+    const ring = indicator.locator('svg[data-slot="spinner"]');
+    assert.deepEqual(await ring.evaluate(svg => [
+      svg.clientWidth, svg.clientHeight, svg.lastElementChild.getAnimations().length,
+    ]), [30, 16, width > 760 ? 1 : 0], "分享进度应使用中号环并遵守减少动态效果设置");
     assert(await indicator.evaluate(node => {
       const box = node.getBoundingClientRect();
       return Math.abs(box.x * 2 + box.width - innerWidth) < 2 &&
@@ -454,11 +472,11 @@ async function verifySharedTrajectory(page, content, width) {
     requestAnimationFrame(inspect);
   }));
   release();
-  await checkLoading(/正在加载轨迹… 0\/6/);
+  await checkLoading(/加载路线 · 0\/6/);
   const save = panel.getByRole("button", {name:"保存到我的路线"});
   const top = (await save.boundingBox()).y;
   await page.locator('[data-drawn="1"]').waitFor();
-  await checkLoading(/正在加载轨迹… 1\/6/);
+  await checkLoading(/加载路线 · 1\/6/);
   assert((await poster.boundingBox()).width > (await panel.boundingBox()).width);
   assert.equal(await panel.getByText("6.0 公里").count(), 0);
   const total = panel.getByText("6.0 公里");
@@ -477,7 +495,7 @@ async function verifySharedTrajectory(page, content, width) {
   await total.waitFor();
   assert.equal(requests, 6);
   assert.equal(reads, 2);
-  assert.equal(await page.getByText(/正在加载轨迹/).count(), 0);
+  assert.equal(await page.getByText(/加载路线 ·/).count(), 0);
   offline = true;
   await refresh();
   await panel.getByText("读取分享失败，请重试").waitFor();
@@ -498,6 +516,62 @@ async function verifySharedTrajectory(page, content, width) {
   await page.unroute("**/api/shared-routes", preview);
   await page.unroute("**/api/amap/route?*", leg);
   console.log(width, "七点分享首段及全程毫秒", first, elapsed, "加载期间布局偏移", shift, "恢复新增算路 0，撤销清屏通过");
+}
+
+async function verifyStartPointMenu(page) {
+  await page.locator(".address-row__more").first().click();
+  const menu = page.locator(".route-point-menu");
+  await menu.getByText("删除点位", {exact:true}).waitFor();
+  assert.equal(await menu.getByRole("button").count(), 1, "起点菜单只保留删除点位");
+  const remove = menu.getByRole("button");
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  const layout = await remove.evaluate(item => {
+    const trigger = document.querySelector('.address-row__more[aria-expanded="true"]').getBoundingClientRect();
+    const panel = item.closest(".route-point-menu").getBoundingClientRect();
+    const icon = item.querySelector("svg").getBoundingClientRect();
+    const label = document.createRange();
+    label.selectNodeContents(item.lastChild);
+    const text = label.getBoundingClientRect();
+    return {
+      size: [panel.width, panel.height],
+      rightOffset: panel.right - trigger.right,
+      gap: text.left - icon.right,
+      centerOffset: (text.right + icon.left - panel.right - panel.left) / 2,
+      color: getComputedStyle(item).color,
+    };
+  });
+  assert.deepEqual(layout.size, [116, 44]);
+  assert(Math.abs(layout.rightOffset) < 1, "菜单右侧对齐更多按钮");
+  assert(Math.abs(layout.gap - 8) < 0.5 && Math.abs(layout.centerOffset) < 0.5, "图文间距 8px，整组居中");
+  assert.equal(layout.color, "rgb(61, 61, 61)");
+  await remove.hover();
+  await expect(remove).toHaveCSS("color", "rgb(180, 35, 24)");
+  await expect(remove).toHaveCSS("background-color", "rgb(255, 243, 242)");
+  await page.keyboard.press("Escape");
+  await menu.waitFor({state:"hidden"});
+}
+
+async function verifyWaypointAxis(page) {
+  const axis = await page.locator(".address-list__body").evaluate(list => {
+    const points = [...list.querySelectorAll(".address-row__point")];
+    const [start, end] = points.map(point => point.getBoundingClientRect());
+    const line = list.querySelector(".leg-link__connector");
+    const bounds = line.getBoundingClientRect();
+    const center = rect => rect.left + rect.width / 2;
+    return {
+      gaps: [bounds.top - start.bottom, end.top - bounds.bottom],
+      aligned: [start, end].every(point => Math.abs(center(point) - center(bounds)) < 0.5),
+      colors: points.map(point => getComputedStyle(point).backgroundColor),
+      gradient: getComputedStyle(line).backgroundImage,
+      radius: parseFloat(getComputedStyle(line).borderRadius),
+      width: bounds.width,
+    };
+  });
+  assert(axis.aligned, "点位与路线轴应居中对齐");
+  assert.deepEqual(axis.gaps, [4, 4]);
+  assert.deepEqual(axis.colors, ["rgb(7, 239, 162)", "rgb(7, 239, 162)"]);
+  assert.match(axis.gradient, /linear-gradient/);
+  assert(axis.radius >= axis.width / 2, "路线轴两端应为圆角");
 }
 
 async function verifyStickySearch(page) {

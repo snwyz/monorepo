@@ -96,10 +96,11 @@ function SortableAddressSequence({
     transition,
     isDragging,
   } = useSortable({ id: point.id });
-  const endpoint = index === 0 ? "起点" : index === controlPointCount - 1 ? "终点" : null;
+  const canReplaceDestination = controlPointCount > 1 && index === controlPointCount - 1 && !isPending;
   const openingSearch = useRef(false);
   const legId = nextPoint ? `${point.id}:${nextPoint.id}` : null;
-  const isUnresolved = point.address === "未识别地址" || point.address === "地址解析中…";
+  const resolvingAddress = point.address === "地址解析中…";
+  const isUnresolved = point.address === "未识别地址" || resolvingAddress;
   const verticalTransform = transform ? { ...transform, x: 0 } : null;
   const {
     swipeOffset,
@@ -157,10 +158,12 @@ function SortableAddressSequence({
             aria-pressed={isSelected}
             title={controlPointCount > 1 ? "点击定位，长按拖拽排序" : "点击定位"}
           >
-            <span className="point-number">{index + 1}</span>
+            <span className="address-row__point">
+              <span className="sr-only">{index + 1}</span>
+            </span>
             <span className="address-row__copy">
               <span className="address-row__title"><strong>{point.name}</strong></span>
-              <small>{point.address}</small>
+              <small>{resolvingAddress ? "\u00a0" : point.address}</small>
             </span>
             {controlPointCount > 1 && <span className="address-row__drag" aria-hidden="true"><GripVerticalIcon /></span>}
           </button>
@@ -200,13 +203,13 @@ function SortableAddressSequence({
                 if (openingSearch.current) event.preventDefault();
                 openingSearch.current = false;
               }}>
-              {endpoint && !isPending && (
+              {canReplaceDestination && (
                 <PopoverClose asChild>
                   <button type="button" onClick={() => {
                     openingSearch.current = true;
                     onReplaceEndpoint(index);
                   }}>
-                    <Replace size={16} aria-hidden="true" />替换{endpoint}
+                    <Replace size={16} aria-hidden="true" />替换终点
                   </button>
                 </PopoverClose>
               )}

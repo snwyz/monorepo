@@ -63,7 +63,9 @@ it("点击复制才同步白名单快照，剪贴板写入成功后才提示并�
   render(ui());
   expect(writeText).not.toHaveBeenCalled();
   click("复制链接");
-  expect(screen.getByRole("button", { name:"正在复制…" })).toBeDisabled();
+  const copying = screen.getByRole("button", { name: "正在复制…" });
+  expect(copying).toBeDisabled();
+  expect(copying.querySelector('[data-slot="spinner"]')).toHaveAttribute("data-size", "sm");
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(location.origin + "/s/" + "bB_0-zXY1234567890cdeQ"));
   expect(appToast.success).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();

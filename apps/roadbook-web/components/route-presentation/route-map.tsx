@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionContent } from "@/components/ui/mobius-loader";
 import type {
   DrivingRoute,
   DrivingRouteLeg,
@@ -13,14 +14,16 @@ import type {
   WebMapFeaturedRouteMarker,
   WebMapFitOptions,
   WebMapProvider,
+  WebMapRouteLeg,
   WebMapRouteLegInsertion,
 } from "@roadbook/map/web";
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 import {
   ROUTE_PLAN_CONTROL_POINT_LIMIT,
   type ControlPoint,
 } from "@/domain/route-planning/model";
+import { getRouteLegIds } from "@/domain/route-planning/route-leg-travel-mode";
 import { LocateIcon } from "@/components/route-presentation/tool-icons";
 import { bindMapViewportGestureGuard } from "@/components/route-presentation/map-viewport-gesture-guard";
 
@@ -102,6 +105,28 @@ function getMapControlPoints(points: ControlPoint[], selectedId: string | null):
   }));
 }
 
+function getMapRouteLegs(
+  points: ControlPoint[], route: DrivingRoute | null, partialLegs: DrivingRouteLeg[] | undefined,
+  updating: boolean, selectedId: string | null,
+): WebMapRouteLeg[] {
+  const project = (leg: DrivingRouteLeg, stale: boolean, isReturn = false) => ({
+    id: leg.id, path: leg.path, roadSections: leg.roadSections,
+    selected: leg.id === selectedId, stale, isReturn,
+  });
+  const visible = partialLegs?.map(leg => project(leg, false)) ?? [];
+  if (!route) return visible;
+  // 重算时只保留新点序中尚未替换的旧路段，避免旧连线跨过新插入的地点。
+  const pending = partialLegs
+    ? new Set(getRouteLegIds(points).slice(partialLegs.length, route.scope === "round-trip" ? undefined : -1))
+    : null;
+  route.legs.forEach((leg, index) => {
+    if (!pending || pending.has(leg.id)) {
+      visible.push(project(leg, updating, route.scope === "round-trip" && index === route.legs.length - 1));
+    }
+  });
+  return visible;
+}
+
 function getRouteCoordinates(route: DrivingRoute) {
   return route.legs.flatMap((leg) => leg.path);
 }
@@ -180,7 +205,11 @@ export function RouteMap({
   }, [route, routeUpdating, provider, featuredRouteId]);
   const controlPointsRef = useRef(controlPoints);
   const routeRef = useRef(route);
-  const partialLegsRef = useRef(partialLegs);
+  const mapLegs = useMemo(
+    () => getMapRouteLegs(controlPoints, route, partialLegs, routeUpdating, selectedRouteLegId),
+    [controlPoints, route, partialLegs, routeUpdating, selectedRouteLegId],
+  );
+  const mapLegsRef = useRef(mapLegs);
   const routeUpdatingRef = useRef(routeUpdating);
   const selectedControlPointIdRef = useRef(selectedControlPointId);
   const selectedRouteLegIdRef = useRef(selectedRouteLegId);
@@ -205,6 +234,7 @@ export function RouteMap({
   const previousControlPointIdsRef = useRef<string[]>([]);
   const checkedRouteViewportRef = useRef<DrivingRoute | null>(null);
   const [locationMessage, setLocationMessage] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
   const [mapVisualReady, setMapVisualReady] = useState(false);
   useEffect(() => {
     const container = containerRef.current;
@@ -250,11 +280,11 @@ export function RouteMap({
 
   useEffect(() => {
     routeRef.current = route;
-    partialLegsRef.current = partialLegs;
+    mapLegsRef.current = mapLegs;
     routeUpdatingRef.current = routeUpdating;
     selectedControlPointIdRef.current = selectedControlPointId;
     selectedRouteLegIdRef.current = selectedRouteLegId;
-  }, [route, partialLegs, routeUpdating, selectedControlPointId, selectedRouteLegId]);
+  }, [route, mapLegs, routeUpdating, selectedControlPointId, selectedRouteLegId]);
 
   useEffect(() => {
     featuredRouteIdRef.current = featuredRouteId;
@@ -368,16 +398,7 @@ export function RouteMap({
     canvas.setChargingStations(chargingStationsRef.current);
     fitPendingRoutePlan(canvas);
     fitFeaturedRouteIfNeeded(canvas);
-    canvas.setRouteLegs(
-      (routeRef.current?.legs ?? partialLegsRef.current ?? []).map((leg, index) => ({
-        id: leg.id,
-        path: leg.path,
-        roadSections: leg.roadSections,
-        isReturn: routeRef.current?.scope === "round-trip" && index === routeRef.current.legs.length - 1,
-        selected: leg.id === selectedRouteLegIdRef.current,
-        stale: routeUpdatingRef.current && !partialLegsRef.current,
-      })),
-    );
+    canvas.setRouteLegs(mapLegsRef.current);
     canvas.setRouteLegInsertion(getRouteLegInsertion(
       routeUpdatingRef.current ? null : routeRef.current,
       controlPointsRef.current,
@@ -487,16 +508,7 @@ export function RouteMap({
   }, [controlPoints, fitRoutePlanRequest]);
 
   useEffect(() => {
-    canvasRef.current?.setRouteLegs(
-      (route?.legs ?? partialLegs ?? []).map((leg, index) => ({
-        id: leg.id,
-        path: leg.path,
-        roadSections: leg.roadSections,
-        isReturn: route?.scope === "round-trip" && index === route.legs.length - 1,
-        selected: leg.id === selectedRouteLegId,
-        stale: routeUpdating && !partialLegs,
-      })),
-    );
+    canvasRef.current?.setRouteLegs(mapLegs);
     if (!route) {
       checkedRouteViewportRef.current = null;
       return;
@@ -506,7 +518,7 @@ export function RouteMap({
     // 路段选择只改变高亮；方式重算后也保留正在观察的视野。
     if (selectedRouteLegId) return;
     fitRouteGeometryIfNeeded(canvasRef.current, route);
-  }, [fitRouteGeometryIfNeeded, route, partialLegs, routeUpdating, selectedRouteLegId]);
+  }, [fitRouteGeometryIfNeeded, route, mapLegs, routeUpdating, selectedRouteLegId]);
 
   useEffect(() => {
     canvasRef.current?.setRouteLegInsertion(getRouteLegInsertion(
@@ -520,7 +532,8 @@ export function RouteMap({
     try {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      setLocationMessage("正在定位…");
+      setLocationMessage(null);
+      setLocating(true);
       const result = await canvas.locate();
       setLocationMessage(
         result.approximate
@@ -529,6 +542,8 @@ export function RouteMap({
       );
     } catch (error) {
       setLocationMessage(error instanceof Error ? error.message : "定位失败");
+    } finally {
+      setLocating(false);
     }
     window.setTimeout(() => setLocationMessage(null), 2400);
   };
@@ -553,10 +568,12 @@ export function RouteMap({
         <button
           type="button"
           onClick={locate}
-          aria-label="定位到当前位置"
+          disabled={locating}
+          aria-busy={locating}
+          aria-label={locating ? "正在定位" : "定位到当前位置"}
           title="定位"
         >
-          <LocateIcon />
+          <ActionContent pending={locating}><LocateIcon /></ActionContent>
         </button>
       </div>
       {locationMessage ? (

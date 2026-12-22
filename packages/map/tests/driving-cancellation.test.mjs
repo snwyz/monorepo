@@ -93,7 +93,7 @@ function resolveLeg(provider, request, distance = 1000) {
   const route = provider === "amap"
     ? { status: "1", route: { paths: [{ distance, duration: 120, traffic_lights: 2, steps: [{ polyline: "110,30;111,31" }] }] } }
     : { status: 0, result: { routes: [{ distance, duration: 2, traffic_light_count: 2, polyline: [30, 110, 1000000, 1000000] }] } };
-  request.resolve({ ok: true, json: async () => route });
+  request.resolve({ ok: true, headers: { get: () => null }, json: async () => route });
 }
 
 for (const provider of ["amap", "tencent-map"]) {
@@ -123,6 +123,48 @@ for (const provider of ["amap", "tencent-map"]) {
       assert.equal(requests.length, count);
     });
   }
+  test(`${provider}: 普通规划串行请求，只回报尚未完成的连续路段，缓存命中也回报`, async () => {
+    const { adapter, requests } = setup(provider);
+    const controls = [...points, { id: "c", latitude: 32, longitude: 112 }, { id: "d", latitude: 33, longitude: 113 }];
+    const progress = [];
+    const calculate = () => adapter.calculateRoute(controls, "recommend", "one-way", {}, undefined, undefined, {
+      planId: "test", onProgress: legs => progress.push(legs),
+    });
+    const pending = calculate();
+    for (let index = 0; index < 3; index++) {
+      await tick();
+      assert.equal(requests.length, index + 1);
+      assert.equal(progress.length, index);
+      adapter.nextDrivingRequestAt = 0;
+      resolveLeg(provider, requests[index]);
+    }
+    assert.equal((await pending).legs.length, 3);
+    assert.deepEqual(progress.map(legs => Array.from(legs, leg => leg.id)), [["a:b"], ["a:b", "b:c"]]);
+    await calculate();
+    assert.equal(requests.length, 3);
+    assert.deepEqual(progress.map(legs => legs.length), [1, 2, 1, 2]);
+  });
+  test(`${provider}: 分享预览保留两个在途请求，后段先到不能越过起点绘制`, async () => {
+    const { adapter, requests } = setup(provider);
+    const controls = [...points, { id: "c", latitude: 32, longitude: 112 }, { id: "d", latitude: 33, longitude: 113 }];
+    const progress = [];
+    const pending = adapter.calculateRoute(controls, "recommend", "one-way", {}, undefined, "test", {
+      planId: "shared", onProgress: legs => progress.push(Array.from(legs, leg => leg.id)),
+    });
+    await tick();
+    await adapter.drivingRequestQueue;
+    assert.equal(requests.length, 2);
+    adapter.nextDrivingRequestAt = 0;
+    resolveLeg(provider, requests[1]);
+    await tick();
+    assert.equal(requests.length, 3);
+    assert.deepEqual(progress, []);
+    resolveLeg(provider, requests[0]);
+    await tick();
+    assert.deepEqual(progress, [["a:b", "b:c"]]);
+    resolveLeg(provider, requests[2]);
+    assert.equal((await pending).legs.length, 3);
+  });
   test(`${provider}: 补算返程只发送末点到起点的一次请求`, async () => {
     const { adapter, requests } = setup(provider);
     const pending = adapter.calculateDrivingRoute([points[1], points[0]], "recommend", "one-way");

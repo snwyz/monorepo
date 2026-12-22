@@ -12,7 +12,6 @@ interface Props {
   plan?: RoutePlan;
   route: DrivingRoute | null;
   partialLegs?: DrivingRouteLeg[];
-  loadingTrajectory?: boolean;
   failed?: boolean;
   unavailable?: boolean;
   round: boolean;
@@ -24,7 +23,7 @@ interface Props {
 }
 
 export function RouteShareCard({
-  plan, route, partialLegs, loadingTrajectory, failed, unavailable, round, sharerAlias,
+  plan, route, partialLegs, failed, unavailable, round, sharerAlias,
   onRetry, onClose, closeLabel = "返回地图", children,
 }: Props) {
   return (
@@ -43,7 +42,7 @@ export function RouteShareCard({
               <span><Clock3 aria-hidden="true" />约 {formatRouteDuration(route.durationMinutes)}</span>
             </> : onRetry ? (
               <button type="button" className={styles.retry} onClick={onRetry}>路线计算失败，重试</button>
-            ) : unavailable ? <span>地图暂不可用，无法加载轨迹</span> : loadingTrajectory ? null : <span>正在计算里程和用时…</span>}
+            ) : unavailable ? <span>地图暂不可用，无法加载轨迹</span> : null}
           </div>
         </>}
         {children}

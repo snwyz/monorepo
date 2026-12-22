@@ -36,13 +36,13 @@ export function ElevationPanel(props: ElevationPanelProps) {
       <button ref={trigger} type="button" className="elevation-panel__trigger" onClick={() => { setLoaded(true); setOpen((value) => !value); }} aria-expanded={open} aria-controls="route-elevation-content">
       <span className="elevation-panel__icon"><MountainIcon /></span>
       <span className="elevation-panel__heading"><strong>路线海拔</strong></span>
-      <span className="elevation-panel__status">{props.updating ? "更新中" : "估算"}</span>
+      <span className="elevation-panel__status">估算</span>
       <ChevronDownIcon className={open ? "is-rotated" : ""} />
       </button>
       {desktop ? <RouteElevationHelp key={open ? "expanded" : "collapsed"} /> : null}
     </div>
     <div id="route-elevation-content" className="elevation-panel__content" inert={!open} aria-hidden={!open}>
-      {loaded ? <Suspense fallback={<ElevationAnalysisStatus kind="loading" title="正在分析沿线海拔" />}>
+      {loaded ? <Suspense fallback={<ElevationAnalysisStatus kind="loading" title="分析沿线海拔" />}>
         <ElevationAnalysisView {...props} enabled={open && desktop} />
       </Suspense> : null}
     </div>

@@ -1,0 +1,35 @@
+.loop {
+  animation: reveal 0s 300ms backwards;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  fill: none;
+  stroke: var(--rb-loader-stroke, #12685e);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.loop[data-size="sm"] { width: 22px; height: 12px; }
+.loop[data-size="md"] { width: 30px; height: 16px; }
+.loop[data-size="lg"] { width: 44px; height: 22px; }
+
+.action, .label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+}
+.action { position: relative; }
+.action > .loop { position: absolute; }
+.label { animation: reveal 0s 300ms reverse forwards; }
+
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .loop path:last-child {
+    stroke-dasharray: 42 58;
+    animation: trace 1.25s linear infinite;
+  }
+}
+
+@keyframes trace { to { stroke-dashoffset: -100; } }

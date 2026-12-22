@@ -1,5 +1,6 @@
 "use client";
 
+import { MobiusLoader } from "@/components/ui/mobius-loader";
 import type { PlaceCandidate } from "@roadbook/map/web";
 import Image from "next/image";
 import { ChevronRight } from "lucide-react";
@@ -66,7 +67,7 @@ interface GlobalSearchProps {
   categories: FeaturedRouteCategory[];
   onSearchPlaces: (keyword: string) => Promise<PlaceCandidate[]>;
   onSelectPlace: (candidate: PlaceCandidate) => void | Promise<void>;
-  onLoadFeaturedRoute: (route: FeaturedDrivingRoute) => void | Promise<void>;
+  onLoadFeaturedRoute: (route: FeaturedDrivingRoute, signal: AbortSignal) => void | Promise<void>;
 }
 
 const mobileQuery = "(max-width: 760px)";
@@ -188,6 +189,12 @@ export function GlobalSearch({
     setState(loaded ? "closed" : "discovering");
     if (loaded) window.requestAnimationFrame(() => triggerRef.current?.focus({ preventScroll: true }));
   }, []);
+
+  const loadPreview = async (signal: AbortSignal) => {
+    if (!previewRoute) return;
+    await onLoadFeaturedRoute(previewRoute, signal);
+    if (!signal.aborted) closePreview(true);
+  };
 
   const openPreview = useCallback((route: FeaturedDrivingRoute) => {
     recordQuery(route.name);
@@ -503,7 +510,7 @@ export function GlobalSearch({
               </button>
             ))}
             <div className="search-filter-divider"><span>地点</span></div>
-            {placeStatus === "loading" ? <p className="search-message"><span className="spinner" />正在搜索地点…</p> : null}
+            {placeStatus === "loading" ? <p className="search-message" role="status" aria-label="正在搜索地点"><MobiusLoader /></p> : null}
             {placeStatus === "unavailable" ? <p className="search-message">{placeSearchDisabledReason ?? "当前无法搜索地点"}</p> : null}
             {placeStatus === "empty" ? <p className="search-message">没有找到匹配地点。</p> : null}
             {placeStatus === "failed" ? (
@@ -532,14 +539,14 @@ export function GlobalSearch({
       </section>
 
       {state === "preview-dialog" && previewRoute ? (isMobile ? (
-        <Suspense fallback={<p role="status">正在加载路线介绍…</p>}>
-          <FeaturedRoutePreviewDialog route={previewRoute} inline onClose={() => closePreview()}
-            onLoad={async () => { await onLoadFeaturedRoute(previewRoute); closePreview(true); }} />
+        <Suspense fallback={<p className="workspace-section-loading" role="status" aria-label="正在加载路线介绍…"><MobiusLoader size="lg" /></p>}>
+          <FeaturedRoutePreviewDialog key={previewRoute.id} route={previewRoute} inline onClose={() => closePreview()}
+            onLoad={loadPreview} />
         </Suspense>
       ) : createPortal(
         <Suspense fallback={null}>
-          <FeaturedRoutePreviewDialog route={previewRoute} onClose={() => closePreview()}
-            onLoad={async () => { await onLoadFeaturedRoute(previewRoute); closePreview(true); }} />
+          <FeaturedRoutePreviewDialog key={previewRoute.id} route={previewRoute} onClose={() => closePreview()}
+            onLoad={loadPreview} />
         </Suspense>, document.body,
       )) : null}
     </>

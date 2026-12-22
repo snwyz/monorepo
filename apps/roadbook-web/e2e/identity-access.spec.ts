@@ -211,7 +211,7 @@ test("登录面板底部仅保留居中的 Google 图标，加载不移动表单
   const submit = panel.getByRole("button", { name: "登录", exact: true });
   await expect(panel.getByText("继续你的旅程")).toHaveCount(0);
   await expect(panel.getByText("首次登录将自动创建账户")).toHaveCount(0);
-  await expect(panel.getByText("正在准备 Google 登录…")).toBeVisible();
+  await expect(panel.getByRole("status", { name: "正在准备 Google 登录" })).toBeVisible();
   const before = await submit.boundingBox();
   const panelBefore = await panel.boundingBox();
   release();

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionContent } from "@/components/ui/mobius-loader";
 import { Link2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DrivingRoute, WebMapProvider } from "@roadbook/map/web";
@@ -103,9 +104,11 @@ export default function RouteShareDialog({ plan, route, onRetry, provider, inclu
       <RouteShareCard plan={{ ...plan, name }} route={route} onRetry={onRetry} round={includeReturn}
         sharerAlias={alias} onClose={onClose} closeLabel="关闭分享弹窗">
         {conflict && <p className={styles.feedback}>云端版本已变化，另存为新路线后可复制链接，不会覆盖其他设备的修改。</p>}
-        <button type="button" className={styles.save} disabled={copying} onClick={copy}>
-          <Link2 size={18} aria-hidden="true" />
-          {copying ? "正在复制…" : conflict ? "另存并复制链接" : "复制链接"}
+        <button type="button" className={styles.save} disabled={copying} onClick={copy}
+          aria-busy={copying} aria-label={copying ? "正在复制…" : undefined}>
+          <ActionContent pending={copying}>
+            <Link2 size={18} aria-hidden="true" />{conflict ? "另存并复制链接" : "复制链接"}
+          </ActionContent>
         </button>
         {manualUrl && <>
           <p className={styles.feedback} role="status">浏览器未能写入剪贴板，请选中链接手动复制。</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionContent } from "@/components/ui/mobius-loader";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useId, useState } from "react";
 import styles from "./email-login.module.css";
@@ -39,8 +40,11 @@ export function EmailCodeField({ value, onChange, seconds, disabled, sending, on
   const input = <input id={id} name="email-code" type="text" inputMode="numeric" autoComplete="one-time-code"
     aria-label="邮箱验证码" maxLength={6} placeholder={recovery ? "" : "6 位验证码"} value={value}
     onChange={event => onChange(event.target.value)} />;
-  const resend = <button type="button" className={styles.resend} disabled={disabled || sending || seconds > 0} onClick={onSend}>
-    {sending ? "正在发送…" : seconds ? recovery ? `${seconds} 秒后可重新发送` : `${seconds} 秒后重发` : recovery ? "重新发送" : "获取验证码"}
+  const resend = <button type="button" className={styles.resend} disabled={disabled || sending || seconds > 0} onClick={onSend}
+    aria-busy={sending} aria-label={sending ? "正在发送验证码" : undefined}>
+    <ActionContent pending={sending}>
+      {seconds ? recovery ? `${seconds} 秒后可重新发送` : `${seconds} 秒后重发` : recovery ? "重新发送" : "获取验证码"}
+    </ActionContent>
   </button>;
   if (recovery) return <div className={styles.verification}>
     <div className={styles.digits}>

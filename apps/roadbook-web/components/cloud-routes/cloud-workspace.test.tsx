@@ -127,10 +127,10 @@ it("未返回详情先显示封面，往返逐段呈现，失败可重试，失�
   const poster = screen.getByRole("region", {name:"分享路线"}).querySelector("img");
   expect(poster).toHaveAttribute("src", "/shared-route-mobius.webp");
   expect(screen.getByText("正在加载路线…")).toBeInTheDocument();
-  await screen.findByText("正在加载轨迹… 0/2 段");
+  await screen.findByText("加载路线 · 0/2");
   expect(poster).toBeInTheDocument();
   act(() => state.calculate.mock.calls[0][6].onProgress([{ distanceMeters: 12000, durationMinutes: 20 }]));
-  expect(screen.getByText("正在加载轨迹… 1/2 段")).toBeInTheDocument();
+  expect(screen.getByText("加载路线 · 1/2")).toBeInTheDocument();
   expect(screen.getByText("12.0 公里 · 20 分钟")).toBeInTheDocument();
   expect(screen.queryByText("12.0 公里")).toBeNull();
   await act(async () => fail());

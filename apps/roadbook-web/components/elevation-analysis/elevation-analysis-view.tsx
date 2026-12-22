@@ -17,10 +17,10 @@ export function ElevationAnalysisView(props: ElevationPanelProps & { enabled: bo
     onHighlight([]);
     return () => { onHighlight([]); onBrowse(null); };
   }, [props.enabled, analysis.key, onHighlight, onBrowse]);
-  if (!props.route || !geometry) return <ElevationAnalysisStatus kind="empty" title={props.updating ? "路线更新中" : "沿线海拔待分析"} description={props.updating ? "路线更新后即可查看沿线海拔" : analysis.error ?? "生成路线后查看沿线海拔"} />;
+  if (!props.route || !geometry) return <ElevationAnalysisStatus kind="empty" title="沿线海拔待分析" description={props.updating ? undefined : analysis.error ?? "生成路线后查看沿线海拔"} />;
   if (!profile || !summary) return analysis.state?.status === "failed"
     ? <ElevationAnalysisStatus kind="failed" title="海拔暂不可用" description={analysis.state.message ?? "请稍后重新尝试"} onRetry={analysis.retry} />
-    : <ElevationAnalysisStatus kind="loading" title="正在分析沿线海拔" completed={analysis.state?.completed} total={analysis.state?.total} />;
+    : <ElevationAnalysisStatus kind="loading" title="分析沿线海拔" completed={analysis.state?.completed} total={analysis.state?.total} />;
   return <div className="elevation-analysis">
     <RouteElevationChart key={`${analysis.key}:${props.selectedLegId}`} samples={profile.samples} range={analysis.viewRange} summary={summary} sections={sections} onBrowse={props.enabled ? onBrowse : ignoreBrowse} />
     <div className="elevation-chart__notice" role="status">数据为实验室数据，仅供参考</div>

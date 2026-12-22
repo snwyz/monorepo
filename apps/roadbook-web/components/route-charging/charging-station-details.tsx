@@ -26,7 +26,9 @@ export function ChargingStationDetails({ station, provider, addDisabledReason, o
       <div><span>最高功率</span><strong>{power ?? "—"}<small> kW</small></strong></div>
     </div>
     <div className="charging-details__freshness" role="status">
-      <span>{result ? `${updatedAt} 查询${stale ? " · 缓存待更新" : " · 桩位会变化"}${error ? " · 更新失败" : loading ? " · 更新中" : ""}` : error ?? "正在查询桩位…"}</span>
+      <span>
+        {result ? `${updatedAt} 查询${stale ? " · 缓存待更新" : " · 桩位会变化"}${error ? " · 更新失败" : ""}` : error ?? ""}
+      </span>
       <button type="button" onClick={retry} disabled={loading} aria-label="刷新充电站详情" title="刷新桩位"><RotateCw size={13} aria-hidden="true" /></button>
     </div>
     <p className="charging-details__address">{station.address || "暂无详细地址"}</p>

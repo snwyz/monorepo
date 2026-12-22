@@ -21,9 +21,11 @@ describe("路段详情的交通方式", () => {
     const onRetry = vi.fn();
     const props = { index: 0, from, to, mode: "cycling" as const, provider: "tencent" as const, status: "updating" as const, error: null, onModeChange: vi.fn(), onRetry, onBack: vi.fn() };
     const { rerender } = render(<RouteLegDetail {...props} />);
-    expect(screen.getByRole("status")).toHaveTextContent("暂显示上次结果");
+    expect(screen.getByRole("status")).toHaveTextContent("上次结果");
+    expect(screen.getByRole("status").querySelector('[data-slot="spinner"]')).toBeNull();
     rerender(<RouteLegDetail {...props} status="failed" error="骑行不可达" />);
     expect(screen.getByRole("status")).toHaveTextContent("骑行不可达");
+    expect(screen.getByRole("status").querySelector('[data-slot="spinner"]')).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "重新计算" }));
     expect(onRetry).toHaveBeenCalledOnce();
     expect(screen.getByRole("radio", { name: "骑行" })).toBeChecked();

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { ActionContent } from "@/components/ui/mobius-loader";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 import { RoadbookMark } from "@/components/branding/roadbook-mark";
@@ -11,7 +12,7 @@ interface FeaturedRoutePreviewDialogProps {
   route: FeaturedDrivingRoute;
   inline?: boolean;
   onClose: () => void;
-  onLoad: () => void | Promise<void>;
+  onLoad: (signal: AbortSignal) => void | Promise<void>;
 }
 
 export function FeaturedRoutePreviewDialog({
@@ -24,13 +25,24 @@ export function FeaturedRoutePreviewDialog({
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
+  const request = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  const close = useCallback(() => {
+    request.current?.abort();
+    onClose();
+  }, [onClose]);
+
   const loadRoute = async () => {
-    if (loading) return;
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     setLoadError("");
     try {
-      await onLoad();
+      await onLoad(controller.signal);
     } catch (error) {
+      if (controller.signal.aborted) return;
+      request.current = null;
       setLoadError(error instanceof Error ? error.message : "热门路线加载失败");
       setLoading(false);
     }
@@ -46,7 +58,7 @@ export function FeaturedRoutePreviewDialog({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        close();
         return;
       }
       if (inline || event.key !== "Tab" || !focusable?.length) return;
@@ -65,7 +77,7 @@ export function FeaturedRoutePreviewDialog({
       document.removeEventListener("keydown", handleKeyDown);
       previous?.focus();
     };
-  }, [inline, onClose]);
+  }, [inline, close]);
 
   return (
     <div className={`featured-preview-layer${inline ? " is-inline" : ""}`}>
@@ -73,7 +85,7 @@ export function FeaturedRoutePreviewDialog({
         type="button"
         className="featured-preview-layer__backdrop"
         aria-label="关闭热门路线预览"
-        onClick={onClose}
+        onClick={close}
       />
       <div
         ref={dialogRef}
@@ -87,7 +99,8 @@ export function FeaturedRoutePreviewDialog({
           type="button"
           className="featured-preview-dialog__close"
           aria-label={inline ? "返回搜索" : "关闭路线预览"}
-          onClick={onClose}
+          title={loading ? "取消加载并返回搜索" : undefined}
+          onClick={close}
         >
           <CloseIcon />
         </button>
@@ -119,9 +132,11 @@ export function FeaturedRoutePreviewDialog({
             type="button"
             className="featured-preview-dialog__load"
             disabled={loading}
+            aria-busy={loading}
+            aria-label={loading ? "正在加载路线" : undefined}
             onClick={() => void loadRoute()}
           >
-            {loading ? "正在加载路线…" : "在地图中查看"}
+            <ActionContent pending={loading}>在地图中查看</ActionContent>
           </button>
         </div>
       </div>

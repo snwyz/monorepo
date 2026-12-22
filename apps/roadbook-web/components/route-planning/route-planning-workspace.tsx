@@ -23,6 +23,7 @@ import {
 import { RoutePointGuidance } from "./route-point-guidance";
 import { ArrowUpRight, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { MobiusLoader } from "@/components/ui/mobius-loader";
 import type { PlaceCandidate, MapCoordinate } from "@roadbook/map/web";
 
 import { WorkspaceTaskSheet, WorkspaceSheetPage } from "@/components/route-presentation/workspace-task-sheet";
@@ -170,6 +171,7 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
       : null;
   }, [points, weatherTargetId]);
   const isFeaturedMode = Boolean(activeFeaturedRoute);
+  const planning = points.length >= 2 && (workspace.routeStatus === "updating" || workspace.returnRouteLoading);
   const active = workspace.activePlan;
   const temporary = Boolean(active && points.length < 2);
   const defaultIntent = (): SearchIntent => activeFeaturedRoute ? { kind: "featured", routeId: activeFeaturedRoute.id }
@@ -202,10 +204,8 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
   const searchPlaceholder =
     isFeaturedMode
       ? "搜索地点，添加到我的标记"
-      : workspace.startPointStatus === "locating"
-      ? (workspace.startPointMessage ?? "正在获取当前位置作为起点…")
       : workspace.startPointStatus === "manual-required" && points.length === 0
-        ? (workspace.startPointMessage ?? "定位失败，请搜索地点添加起点")
+        ? (workspace.startPointMessage ?? "请搜索地点添加起点")
         : points.length === 0
           ? "搜索地点，规划当前位置出发路线"
           : "搜索地点，继续添加控制点";
@@ -325,8 +325,9 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
     [activeFeaturedRoute, addPlaceMarker, searchIntent, cancelInsertion, revealRoute, workspace],
   );
 
-  const loadFeaturedRoute = useCallback(async (route: FeaturedDrivingRoute) => {
-    const loadedRoute = await featuredRouteRepository.loadById(route.id);
+  const loadFeaturedRoute = useCallback(async (route: FeaturedDrivingRoute, signal: AbortSignal) => {
+    const loadedRoute = await featuredRouteRepository.loadById(route.id, signal);
+    if (signal.aborted) return;
     if (!loadedRoute) throw new Error("热门路线不存在或已下线");
     setWeatherTargetId(null);
     openFeaturedRoute(loadedRoute);
@@ -486,12 +487,12 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
       planId: workspace.activePlan.id, fromId: station.fromControlPointId, toId: station.toControlPointId,
       routeContext: workspace.routeContext,
     }, { id: station.id, name: station.name, address: station.address, coordinate: station.coordinate });
-    if (inserted) { charging.selectStation(null); revealRoute(); appToast.info("已加入途经点，正在更新路线"); }
+    if (inserted) { charging.selectStation(null); revealRoute(); }
     else appToast.info("路线已变化，请等待沿途站点更新");
   };
   const chargingStatus = !chargingEnabled ? "点击图标，在地图上显示全程超充"
-    : workspace.routeStatus !== "ready" ? "等待路线更新 · 图层保持开启"
-    : charging.loading ? "正在更新全程超充…"
+    : workspace.routeStatus !== "ready" || charging.loading
+      ? (charging.result ? `${charging.result.stations.length} 座超充 · 上次结果` : "")
     : charging.error ? (charging.result ? "更新失败，保留上次站点" : "站点暂不可用")
     : charging.result?.stations.length === 0 ? "全程沿途 2 公里内暂无超充站"
     : `${charging.result?.stations.length ?? 0} 座超充 · 点击地图图标查看${charging.result?.stale ? " · 缓存目录" : ""}`;
@@ -563,7 +564,7 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
         adapter={workspace.adapter}
         provider={workspace.mapProvider}
         controlPoints={displayPoints}
-        partialLegs={sharing ? shared.geometry.partialLegs : undefined}
+        partialLegs={sharing ? shared.geometry.partialLegs : previewing || isFeaturedMode ? undefined : workspace.partialLegs}
         route={sharing ? shared.geometry.route : previewing || isFeaturedMode ? null : workspace.route}
         selectedControlPointId={!sharing && previewing ? candidate?.id ?? null : readOnly || isFeaturedMode ? null : workspace.selectedControlPointId}
         selectedRouteLegId={readOnly || isFeaturedMode ? null : workspace.selectedRouteLegId}
@@ -592,8 +593,10 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
 
 
       {sharing && !loginPanel && <SharedRouteLoading access={shared} />}
-      {!sharing && !isFeaturedMode && workspace.routeStatus === "updating" && points.length >= 2 ? (
-        <RouteCalculationFeedback controlPointCount={points.length} onCancel={workspace.cancelRouteCalculation} />
+      {!sharing && !isFeaturedMode && planning ? (
+        <RouteCalculationFeedback returning={workspace.returnRouteLoading}
+          completed={workspace.partialLegs?.length ?? 0} total={points.length - 1}
+          onCancel={workspace.returnRouteLoading ? workspace.toggleReturnRoute : workspace.cancelRouteCalculation} />
       ) : null}
 
       {workspace.mapStatus === "unavailable" ? (
@@ -714,8 +717,8 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
           {!isFeaturedMode && weatherTarget ? (
             <Suspense
               fallback={(
-                <div data-glass="desktop" className="workspace-weather-loading" role="status">
-                  正在加载天气卡片…
+                <div data-glass="desktop" className="workspace-weather-loading" role="status" aria-label="正在加载天气卡片…">
+                  <MobiusLoader size="lg" />
                 </div>
               )}
             >
@@ -732,7 +735,7 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
 
         <WorkspaceSheetPage active={!searchOpen && business === "planning" && Boolean(selectedChargingStation)} desktopActive={desktopPanelPage === "charging"}>
         {!isFeaturedMode && selectedChargingStation ? (
-          <Suspense fallback={<section className="route-charging-loading" role="status">正在加载充电站详情…</section>}>
+          <Suspense fallback={<section className="route-charging-loading" role="status" aria-label="正在加载充电站详情…"><MobiusLoader size="lg" /></section>}>
             <RouteChargingPanel
               station={selectedChargingStation} provider={workspace.mapProvider}
               stale={!charging.current || Boolean(charging.result?.stale)}
@@ -749,9 +752,18 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
               pointCount={points.length}
               atLimit={controlPointLimitReached}
               originAddress={workspace.candidateOrigin?.address}
-              onChangeOrigin={() => openEndpoint(0)}
+              locating={workspace.startPointStatus === "locating" && !points.length}
+              onChangeOrigin={() => {
+                if (workspace.startPointStatus === "locating") workspace.chooseOriginManually();
+                openEndpoint(0);
+              }}
             />
-            {points.length > 0 && <Suspense fallback={<div className="workspace-section-loading" style={{ height: points.length * 112 - 48 }} role="status">正在加载…</div>}>
+            {points.length > 0 && <Suspense fallback={
+              <div className="workspace-section-loading route-address-list-loading" style={{ height: points.length * 112 - 48 }}
+                role="status" aria-busy="true" aria-label={planning ? undefined : "正在加载路线地点"}>
+                {!planning && <MobiusLoader />}
+              </div>
+            }>
               <RouteAddressList
                 routeActions={<>
                   {publication.issueButton}
@@ -825,7 +837,7 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
         </WorkspaceSheetPage>
         <WorkspaceSheetPage active={!searchOpen && business === "planning" && !weatherTarget} desktopActive={desktopPanelPage === "planning" || desktopPanelPage === "leg"}>
         {selectedLeg && workspace.activePlan ? (
-          <Suspense fallback={<div className="workspace-leg-detail route-leg-loading" role="status">正在加载路段…</div>}>
+          <Suspense fallback={<div className="workspace-leg-detail route-leg-loading" role="status" aria-label="正在加载路段…">{!planning && <MobiusLoader size="lg" />}</div>}>
             <RouteLegDetail
               index={workspace.route!.legs.indexOf(selectedLeg)}
               from={points.find((point) => point.id === selectedLeg.fromControlPointId)!}
@@ -839,23 +851,25 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
         ) : null}
         {!isFeaturedMode && points.length >= 2 && (!workspace.route || workspace.routeStatus === "failed") ? (
           <aside data-glass="desktop" className="route-metrics widget workspace-metrics-loading" aria-label="路线摘要" role="status">
-            <div className="workspace-metrics-loading__header">
-              <strong>{workspace.routeStatus === "cancelled" ? "已取消路线生成" : workspace.routeStatus === "failed" ? "路线暂不可用" : "正在计算路线"}</strong>
-              {workspace.routeStatus === "cancelled" || workspace.routeStatus === "failed" ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="workspace-metrics-loading__retry"
-                  onClick={workspace.retryRouteCalculation}
-                  disabled={workspace.mapStatus !== "ready" || !workspace.adapter}
-                  title={workspace.mapStatus !== "ready" ? "地图服务连接后可再次生成" : "按当前控制点和策略再次生成"}
-                >
-                  <RotateCw size={16} aria-hidden="true" />
-                  再次生成
-                </Button>
-              ) : null}
-            </div>
-            <span>{workspace.routeStatus === "cancelled" ? "控制点已保留，可点击再次生成。" : workspace.routeStatus === "failed" ? workspace.routeError ?? "可调整途经点或路线偏好后重试。" : "预计里程与用时将在这里显示"}</span>
+            {workspace.routeStatus === "cancelled" || workspace.routeStatus === "failed" ? (
+              <>
+                <div className="workspace-metrics-loading__header">
+                  <strong>{workspace.routeStatus === "cancelled" ? "已取消规划" : "路线暂不可用"}</strong>
+                  <Button type="button" variant="ghost" className="workspace-metrics-loading__retry"
+                    onClick={workspace.retryRouteCalculation} disabled={workspace.mapStatus !== "ready" || !workspace.adapter}
+                    title={workspace.mapStatus !== "ready" ? "地图连接后可重新规划" : "重新规划"}>
+                    <RotateCw size={16} aria-hidden="true" />
+                    重新规划
+                  </Button>
+                </div>
+                {workspace.routeStatus === "failed" && <span>{workspace.routeError ?? "请调整途经点或路线偏好后重试。"}</span>}
+              </>
+            ) : (
+              <div className="metric-grid" aria-hidden="true">
+                <div className="metric-grid__item"><strong>— 公里</strong></div>
+                <div className="metric-grid__item"><strong>— 小时</strong></div>
+              </div>
+            )}
           </aside>
         ) : null}
         {!isFeaturedMode && workspace.route && workspace.routeStatus !== "failed" ? (
@@ -876,7 +890,7 @@ function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { init
         <WorkspaceSheetPage active={!searchOpen && business === "guide" && !guideDetail} desktopActive={desktopPanelPage === "guide"}>
           <button type="button" className="workspace-add-place workspace-mobile-only" onClick={() => searchRef.current?.open()} disabled={Boolean(searchDisabledReason)}>＋ 添加我的标记</button>
         {activeFeaturedRoute ? (
-          <Suspense fallback={<div data-glass="desktop" className="featured-route-panel widget workspace-section-loading" role="status">正在加载…</div>}>
+          <Suspense fallback={<div data-glass="desktop" className="featured-route-panel widget workspace-section-loading" role="status" aria-label="正在加载专题路线…"><MobiusLoader size="lg" /></div>}>
             <FeaturedRoutePanel
               provider={workspace.mapProvider}
               route={activeFeaturedRoute}

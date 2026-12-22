@@ -1,5 +1,5 @@
 import { assign, createActor, fromPromise, setup } from "xstate";
-import type { DrivingRoute, WebMapAdapter, WebMapProvider } from "@roadbook/map/web";
+import type { DrivingRoute, DrivingRouteLeg, WebMapAdapter, WebMapProvider } from "@roadbook/map/web";
 import type { RouteCalculationStatus, RoutePlan } from "@/domain/route-planning/model";
 import { routeCalculationIdentity, type PublishedRouteContext } from "@/domain/route-planning/calculation-context";
 import { appendReturnLeg } from "@/domain/route-planning/route-travel-scope";
@@ -23,8 +23,16 @@ interface CalculationContext {
   returnError: string | null;
   wantsReturn: boolean;
   staleRoute: DrivingRoute | null;
+  partialLegs?: DrivingRouteLeg[];
+}
+interface CalculationTask {
+  input: RouteCalculationInput;
+  returning: boolean;
+  oneWay?: DrivingRoute | null;
+  onProgress?: (legs: DrivingRouteLeg[]) => void;
 }
 type CalculationEvent =
+  | { type: "PROGRESS"; batch: number; legs: DrivingRouteLeg[] }
   | { type: "INPUT"; input: RouteCalculationInput }
   | { type: "CANCEL" }
   | { type: "RETRY" }
@@ -33,13 +41,16 @@ type CalculationEvent =
 const machine = setup({
   types: { context: {} as CalculationContext, events: {} as CalculationEvent },
   actors: {
-    calculate: fromPromise<DrivingRoute, { input: RouteCalculationInput; returning: boolean; oneWay?: DrivingRoute | null }>(async ({ input: task, signal }) => {
+    calculate: fromPromise<DrivingRoute, CalculationTask>(async ({ input: task, signal }) => {
       const { plan, adapter } = task.input;
       if (!plan || !adapter) throw new Error("地图服务未连接");
       const points = task.returning
         ? [plan.controlPoints[plan.controlPoints.length - 1], plan.controlPoints[0]]
         : plan.controlPoints;
-      const route = await adapter.calculateRoute(points, plan.strategy, "one-way", plan.legTravelModes ?? {}, signal, undefined, { planId: plan.id });
+      const route = await adapter.calculateRoute(points, plan.strategy, "one-way", plan.legTravelModes ?? {}, signal, undefined, {
+        planId: plan.id,
+        onProgress: task.onProgress,
+      });
       if (!task.returning) return route;
       if (!route.legs[0] || !task.oneWay) throw new Error("没有返回有效的返程路段");
       return appendReturnLeg(task.oneWay, route.legs[0]);
@@ -110,8 +121,18 @@ const machine = setup({
     debouncing: { after: { 400: "calculating" } },
     calculating: {
       entry: assign({ sourceRevision: ({ context }) => context.input.plan?.revision ?? 0 }),
+      on: {
+        PROGRESS: {
+          guard: ({ context, event }) => event.batch === context.batch,
+          actions: assign({ partialLegs: ({ event }) => event.legs }),
+        },
+      },
+      exit: assign({ partialLegs: undefined }),
       invoke: {
-        src: "calculate", input: ({ context }) => ({ input: context.input, returning: false }),
+        src: "calculate", input: ({ context, self }) => ({
+          input: context.input, returning: false,
+          onProgress: (legs: DrivingRouteLeg[]) => self.send({ type: "PROGRESS", batch: context.batch, legs }),
+        }),
         onDone: { target: "ready.oneWay", actions: assign(({ context, event }) => ({
           oneWay: event.output, roundTrip: null, staleRoute: context.wantsReturn ? context.staleRoute : null,
         })) },
@@ -166,7 +187,7 @@ export function queryRouteCalculation(snapshot: ReturnType<ReturnType<typeof cre
     mapProvider: context.input.provider, requestBatch: context.batch, route,
   } : null;
   return {
-    route, published, routeStatus: status,
+    route, partialLegs: context.partialLegs, published, routeStatus: status,
     routeError: status === "failed" ? context.error ?? "地图服务未连接，控制点已保留但暂时无法算路。" : null,
     includeReturn: roundTrip || returning,
     returnRouteLoading: returning,

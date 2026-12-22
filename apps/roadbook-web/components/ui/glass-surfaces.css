@@ -205,7 +205,7 @@
   .global-search kbd, .global-search__close, .global-search__clear,
   .search-history-row button, .search-category-row button,
   .featured-route-legend > span, .featured-preview-dialog__roads span,
-  .elevation-panel__icon, .route-calculation-feedback__icon,
+  .elevation-panel__icon,
   .ui-switch:not([data-state="checked"]),
   .workspace-task-sheet__navigation button, .workspace-add-place,
   [data-slot="button"][data-variant="secondary"]
@@ -221,9 +221,6 @@
 ) {
   background: var(--glass-control-white);
   border-color: var(--glass-control-border);
-}
-[data-glass] .address-row:not(.is-selected) .point-number {
-  background: var(--glass-control-white);
 }
 [data-glass][data-glass] :is(
   .plan-selector__create, .global-search__close, .global-search__clear,
@@ -260,7 +257,7 @@
 @media (max-width: 760px) {
   /* 普通内容行透出面板材质；左滑时的遮挡实色仍由前面的规则负责。 */
   .workspace-task-sheet[data-glass] .address-row:not(.is-swiping) { background: transparent; }
-  .workspace-task-sheet[data-glass] .address-row.is-selected:not(.is-swiping) { background: rgba(10,132,255,.08); }
+  .workspace-task-sheet[data-glass] .address-row.is-selected:not(.is-swiping) { background: var(--point-selection); }
   .workspace-task-sheet[data-glass] .leg-row { background: transparent; }
 }
 @media (forced-colors: active) {
@@ -272,7 +269,6 @@
 .plan-row-shell + .plan-row-shell,
 .search-route-result + .search-route-result,
 .search-place-result + .search-place-result,
-.address-sequence + .address-sequence,
 .featured-route-place + .featured-route-place {
   margin-top: 8px;
 }
@@ -288,7 +284,7 @@
 .address-row { border-radius: 12px; }
 @supports (mask-composite: exclude) or (-webkit-mask-composite: xor) {
   :is([data-glass="inset"], .plan-row, .search-route-result, .search-place-result, .featured-route-card,
-      .address-row, .featured-route-place, .workspace-discovery button,
+      .featured-route-place, .workspace-discovery button,
       .global-search__toolbar, .global-search__bar)::after {
     content: "";
     position: absolute;

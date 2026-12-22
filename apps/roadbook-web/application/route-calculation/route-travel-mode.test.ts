@@ -15,6 +15,51 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("交通方式与路线流程", () => {
+  it("逐段预览不发布全程，改点、取消、失败和重试隔离不同批次", async () => {
+    const pending: Array<{
+      progress: (legs: DrivingRoute["legs"]) => void;
+      resolve: (value: DrivingRoute) => void;
+      reject: (error: Error) => void;
+    }> = [];
+    const calculateRoute: WebMapAdapter["calculateRoute"] = (_points, _strategy, _scope, _modes, _signal, _token, options) =>
+      new Promise((resolve, reject) => pending.push({ progress: options!.onProgress!, resolve, reject }));
+    const adapter = { calculateRoute } as WebMapAdapter;
+    const actor = createRouteCalculationActor(); actor.start();
+    const current = () => queryRouteCalculation(actor.getSnapshot());
+    const input = { plan: { ...plan, controlPoints: [...points, { ...points[1], id: "c", longitude: 106 }] },
+      activation: 1, provider: "amap" as const, adapter, connection: "ready" as const };
+    const first = route().legs;
+    const updated = route("a", "b", "walking").legs;
+    const full = { ...route(), legs: [...updated, ...route("b", "c").legs] };
+    try {
+      actor.send({ type: "INPUT", input });
+      await vi.advanceTimersByTimeAsync(400);
+      pending[0].progress(first);
+      expect(current()).toMatchObject({ partialLegs: first, route: null, published: null, routeStatus: "updating" });
+      actor.send({ type: "INPUT", input: { ...input, plan: changeRouteLegTravelMode(input.plan, "a:b", "walking") } });
+      expect(current().partialLegs).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(400);
+      pending[1].progress(updated);
+      pending[0].progress(first);
+      expect(current().partialLegs).toEqual(updated);
+      actor.send({ type: "CANCEL" });
+      expect(current().partialLegs).toBeUndefined();
+      actor.send({ type: "RETRY" });
+      await vi.advanceTimersByTimeAsync(400);
+      pending[1].progress(updated);
+      expect(current().partialLegs).toBeUndefined();
+      pending[2].progress(updated);
+      pending[2].reject(new Error("第二段不可达"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(current()).toMatchObject({ routeStatus: "failed", published: null, partialLegs: undefined });
+      actor.send({ type: "RETRY" });
+      await vi.advanceTimersByTimeAsync(400);
+      pending[3].progress(updated);
+      pending[3].resolve(full);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(current()).toMatchObject({ routeStatus: "ready", published: { route: full }, partialLegs: undefined });
+    } finally { actor.stop(); }
+  });
   it("编辑取消旧任务、保留旧路段但不发布旧指标，失败后重试使用当前方式", async () => {
     const calculateRoute = vi.fn().mockResolvedValueOnce(route()).mockRejectedValueOnce(new Error("步行不可达")).mockResolvedValueOnce(route("a", "b", "walking"));
     const adapter = { calculateRoute } as unknown as WebMapAdapter;

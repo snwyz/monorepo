@@ -15,6 +15,8 @@ it("首次网络失败后恢复官方按钮，One Tap 受限时仍可点击", as
     initialize: vi.fn(), renderButton, prompt() { throw new Error(); }, cancel: vi.fn(), disableAutoSelect: vi.fn(),
   });
   render(panel);
+  expect(screen.getByRole("status")).toHaveAccessibleName("正在准备 Google 登录");
+  expect(screen.getByRole("status").querySelector('[data-slot="spinner"]')).toHaveAttribute("data-size", "sm");
   await act(async () => { await vi.advanceTimersByTimeAsync(600); });
   expect(renderButton).toHaveBeenCalledOnce();
   expect(renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), expect.objectContaining({ type: "icon", shape: "circle" }));

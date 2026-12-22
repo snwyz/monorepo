@@ -1288,7 +1288,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
           cache?.put(cacheKey, leg, cacheScope?.planId, expiresAt);
         }
         return leg;
-      }, shareToken ? cacheScope?.onProgress : undefined);
+      }, { concurrency: shareToken && cacheScope?.onProgress ? 2 : 1, onProgress: cacheScope?.onProgress });
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {
         scope,

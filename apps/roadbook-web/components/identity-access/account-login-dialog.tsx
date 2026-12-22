@@ -1,5 +1,6 @@
 "use client";
 
+import { MobiusLoader } from "@/components/ui/mobius-loader";
 import { lazy, Suspense, useLayoutEffect, useRef } from "react";
 import type { Account } from "@/domain/identity-access/model";
 import styles from "./account-entry.module.css";
@@ -38,7 +39,7 @@ export function AccountLoginDialog({ inSheet = false, ...props }: AccountLoginPr
         props.onClose();
       }}
     >
-      <Suspense fallback={<p role="status" className={styles.loading}>正在打开登录…</p>}>
+      <Suspense fallback={<p role="status" aria-label="正在打开登录…" className={styles.loading}><MobiusLoader size="lg" /></p>}>
         <AccountLoginForm inSheet={inSheet} {...props} />
       </Suspense>
     </dialog>

@@ -111,7 +111,8 @@ function isGeometryPayload(value: unknown): value is GeometryPayload {
 }
 
 export class StaticFeaturedDrivingRouteRepository {
-  private geometryRequest: Promise<ReturnType<typeof hydrateGeometry>> | null = null;
+  // 仅复用已完成的几何，关闭预览不影响下一次独立请求。
+  private geometry: ReturnType<typeof hydrateGeometry> | null = null;
 
   list() {
     return featuredRoutes;
@@ -121,22 +122,21 @@ export class StaticFeaturedDrivingRouteRepository {
     return featuredRoutes.find((route) => route.id === id) ?? null;
   }
 
-  async loadById(id: string) {
+  async loadById(id: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
     const route = this.findById(id);
     if (!route) return null;
-    this.geometryRequest ??= fetch(
-      "/featured-routes/golden-grand-loop-geometry.json",
-      { cache: "no-cache" },
-    ).then(async (response) => {
+    if (!this.geometry) {
+      const response = await fetch("/featured-routes/golden-grand-loop-geometry.json", {
+        cache: "no-cache", signal,
+      });
       if (!response.ok) throw new Error("热门路线数据加载失败，请稍后重试");
       const payload: unknown = await response.json();
+      signal?.throwIfAborted();
       if (!isGeometryPayload(payload)) throw new Error("热门路线数据格式无效");
-      return hydrateGeometry(payload);
-    }).catch((error) => {
-      this.geometryRequest = null;
-      throw error;
-    });
-    return { ...route, ...await this.geometryRequest };
+      this.geometry = hydrateGeometry(payload);
+    }
+    return { ...route, ...this.geometry };
   }
 
   search(query: string) {

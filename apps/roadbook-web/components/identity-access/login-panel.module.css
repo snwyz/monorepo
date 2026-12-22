@@ -42,14 +42,13 @@
 .feedback { min-height: 32px; padding: 6px 0; color: var(--rb-color-text); font-size: 12px; line-height: 20px; }
 .feedback[role="alert"] { color: #9c271e; }
 .primary {
+  --rb-loader-stroke: currentColor;
   width: 100%; min-height: 46px; border-radius: 999px; background: var(--rb-color-ink); color: var(--rb-color-surface);
   font-size: 16px; font-weight: 600; display: flex; gap: 8px; align-items: center; justify-content: center;
 }
 .primary:hover:not(:disabled) { background: #212121; }
 .primary:active:not(:disabled) { background: #333; }
 .primary:disabled { background: #626568; cursor: default; }
-.spinner { width: 17px; height: 17px; animation: spin .9s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 .hint { display: flex; justify-content: center; align-items: center; gap: 20px; min-height: 42px; color: var(--rb-color-text); font-size: 13px; text-align: center; }
 .hint button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; gap: 4px; font-size: 14px; }
 .hint button:hover { text-decoration: underline; }
@@ -75,7 +74,7 @@
   .fields { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loginPanel, .spinner { animation: none; }
+  .loginPanel { animation: none; }
 }
 @media (forced-colors: active) {
   .switcher input:checked + span, .primary { outline: 2px solid ButtonText; }

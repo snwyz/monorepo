@@ -5,7 +5,7 @@ import type { DrivingRouteLeg } from "./web-types";
 export async function loadRouteLegs<T>(
   connections: T[],
   load: (connection: T) => Promise<DrivingRouteLeg>,
-  onProgress?: (legs: DrivingRouteLeg[]) => void,
+  { concurrency, onProgress }: { concurrency: 1 | 2; onProgress?: (legs: DrivingRouteLeg[]) => void },
 ) {
   const legs: DrivingRouteLeg[] = [];
   let next = 0;
@@ -25,6 +25,6 @@ export async function loadRouteLegs<T>(
       }
     }
   }
-  await Promise.all(onProgress ? [worker(), worker()] : [worker()]);
+  await Promise.all(Array.from({ length: concurrency }, worker));
   return legs;
 }

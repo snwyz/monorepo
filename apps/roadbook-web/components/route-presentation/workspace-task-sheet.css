@@ -19,6 +19,9 @@
     overscroll-behavior: none;
   }
   .planning-workspace .route-map, .planning-workspace .route-map__canvas { min-height: 0; }
+  .planning-workspace .route-calculation-feedback {
+    translate: 0 calc((var(--sheet-drag) - var(--sheet-visible) - var(--sheet-bottom)) / 2);
+  }
   .workspace-task-sheet {
     position: fixed;
     z-index: 65;
@@ -153,7 +156,7 @@
     overflow: visible; border: 0; border-radius: 18px; box-shadow: none;
   }
   .workspace-task-sheet .address-list .address-list__body { display: block; max-height: none; overflow: visible; }
-  .workspace-task-sheet .address-row { min-height: 68px; padding-block: 10px; }
+  .workspace-task-sheet .address-sequence { --point-row-height: 68px; --point-axis-x: 18px; }
   .workspace-task-sheet .address-row strong { font-size: 16px; }
   .workspace-task-sheet .featured-route-panel { position: static; order: 3; width: 100%; max-height: none; flex: 0 0 auto; box-shadow: none; border: 0; border-radius: 18px; }
   .workspace-task-sheet .featured-route-panel__body { max-height: none; }
@@ -184,7 +187,13 @@
   .planning-workspace[data-sheet-dragging="true"] :is(.workspace-task-sheet, .map-controls) { transition: none; }
 }
 
+.workspace-weather-loading, .route-leg-loading, .workspace-section-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .workspace-section-loading { min-height: 180px; padding: 16px; color: var(--rb-color-muted); }
+.route-address-list-loading { align-items: flex-start; }
 @media (max-width: 760px) {
   .workspace-task-sheet { border: 0; background: transparent; box-shadow: none; overflow: visible; }
   .workspace-task-sheet::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: calc(var(--sheet-visible) - var(--sheet-drag)); border: 1px solid rgba(255,255,255,.9); border-radius: 28px; background: transparent; box-shadow: 0 -2px 24px rgba(28,28,30,.10); pointer-events: none; }
@@ -232,10 +241,8 @@
   .workspace-task-sheet[data-detent="compact"] .workspace-discovery { display: none; }
   .workspace-task-sheet .address-list { background: transparent; border-radius: 0; }
   .workspace-task-sheet .address-list__body { padding: 0; }
-  .workspace-task-sheet .address-row { background: transparent; padding-inline: 6px; }
-  .workspace-task-sheet .address-row__select { padding-left: 0; }
+  .workspace-task-sheet .address-row { background: transparent; padding-right: 6px; }
   .workspace-task-sheet .address-row__copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .workspace-task-sheet .leg-row { min-height: 40px; }
   .workspace-task-sheet .route-metrics { order: 2; height: 96px; min-height: 96px; border-radius: 0; background: transparent; }
   .workspace-task-sheet .route-metrics .metric-grid { height: 68px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 20px; padding: 0; border: 0; }
   .workspace-task-sheet .metric-grid__item { padding: 0; border: 0; min-height: 0; background: transparent; }

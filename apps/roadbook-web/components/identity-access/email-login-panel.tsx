@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronLeft, KeyRound, LoaderCircle, LockKeyhole, Mail, X } from "lucide-react";
+import { ActionContent } from "@/components/ui/mobius-loader";
+import { ChevronLeft, KeyRound, LockKeyhole, Mail, X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { normalizeEmail } from "@/domain/identity-access/model";
 import type { useEmailLogin } from "@/hooks/use-email-login";
@@ -111,8 +112,8 @@ export function EmailLoginPanel({ login, googleControl, inSheet, onClose, notice
           value={confirmation} onChange={value => change("confirmation", value)} />}
       </fieldset>
       <div className={styles.feedback} role={error ? "alert" : "status"}>{feedback}</div>
-      <button className={styles.primary} type="submit" disabled={busy || disabled}>
-        {primaryBusy && <LoaderCircle className={styles.spinner} aria-hidden />}{primaryBusy ? "处理中…" : canResume ? "继续验证" : action}
+      <button className={styles.primary} type="submit" disabled={busy || disabled} aria-busy={primaryBusy} aria-label={primaryBusy ? "处理中" : undefined}>
+        <ActionContent pending={primaryBusy}>{canResume ? "继续验证" : action}</ActionContent>
       </button>
     </form>
     {!entry && <div className={styles.hint}>

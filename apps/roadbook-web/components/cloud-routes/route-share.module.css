@@ -162,26 +162,14 @@
   pointer-events: none;
 }
 .progress span { width: 142px; text-align: start; }
-.progress svg {
-  width: 30px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-}
 @media (prefers-reduced-motion: no-preference) {
   .artwork { transition: transform 680ms cubic-bezier(.22,.7,.25,1); }
   @starting-style {
     .panel[data-opening] .artwork { transform: translate(0, 0) scale(.14); }
   }
-  .progress path:last-child {
-    stroke-dasharray: 42 58;
-    animation: trace 1.25s linear infinite;
-  }
 }
-@keyframes trace { to { stroke-dashoffset: -100; } }
 .save {
+  --rb-loader-stroke: currentColor;
   justify-content: center;
   gap: 8px;
   width: 100%;

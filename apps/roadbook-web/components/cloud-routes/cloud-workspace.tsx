@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionContent } from "@/components/ui/mobius-loader";
 import { BookmarkPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccountAccess } from "@/components/identity-access/account-entry";
@@ -52,14 +53,14 @@ export default function SharedRoutePanel({ access }: { access: ReturnType<typeof
   return (
     <RouteShareCard plan={plan ?? undefined} route={geometry.route} sharerAlias={preview?.sharerAlias}
       failed={!plan && Boolean(access.error)} closeLabel={!access.retry ? "关闭分享" : "返回地图"}
-      partialLegs={geometry.partialLegs} loadingTrajectory={geometry.pending} unavailable={geometry.unavailable}
+      partialLegs={geometry.partialLegs} unavailable={geometry.unavailable}
       round={preview?.content.scope === "round-trip"} onClose={() => openRouteWorkspace()}
       onRetry={geometry.error ? geometry.retry : undefined}>
       {plan && preview ? <>
         {preview.allowFork ? (
-          <button className={styles.save} ref={trigger} disabled={checking || access.busy} onClick={saveRoute}>
-            <BookmarkPlus size={18} aria-hidden="true" />
-            {access.busy ? "正在保存…" : "保存到我的路线"}
+          <button className={styles.save} ref={trigger} disabled={checking || access.busy} onClick={saveRoute}
+            aria-busy={access.busy} aria-label={access.busy ? "正在保存路线" : undefined}>
+            <ActionContent pending={access.busy}><BookmarkPlus size={18} aria-hidden="true" />保存到我的路线</ActionContent>
           </button>
         ) : <p className={styles.feedback}>此链接仅供查看</p>}
         {access.error && <p className={styles.feedback} role="alert">{access.error}</p>}

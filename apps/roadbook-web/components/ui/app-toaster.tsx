@@ -1,11 +1,11 @@
 "use client";
 
+import { MobiusLoader } from "@/components/ui/mobius-loader";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import {
   CircleCheckIcon,
   CircleXIcon,
   InfoIcon,
-  LoaderCircleIcon,
   XIcon,
 } from "lucide-react";
 
@@ -22,9 +22,9 @@ const PERSISTENT_DURATION_MS = 2_147_483_647;
 const variantIcon = {
   info: InfoIcon,
   success: CircleCheckIcon,
-  loading: LoaderCircleIcon,
+  loading: MobiusLoader,
   fail: CircleXIcon,
-} satisfies Record<ToastRecord["variant"], typeof InfoIcon>;
+} satisfies Record<ToastRecord["variant"], typeof InfoIcon | typeof MobiusLoader>;
 
 const variantLabel = {
   info: "提示",
@@ -58,11 +58,11 @@ function AppToast({ record }: { record: ToastRecord }) {
       <Icon
         aria-hidden="true"
         className={cn(
-          "mt-0.5 size-5",
+          "mt-0.5",
+          !loading && "size-5",
           record.variant === "success" && "text-[var(--rb-color-success)]",
           record.variant === "fail" && "text-destructive",
           record.variant === "info" && "text-muted-foreground",
-          loading && "animate-spin text-muted-foreground",
         )}
       />
       <div className="grid min-w-0 flex-1 gap-1">
