@@ -1,2 +1,6 @@
-// 复用地图工作区，分享码仅在浏览器解析，不在服务端渲染路线数据。
-export { default } from "../../page";
+import { WorkspacePage } from "../../workspace-page";
+
+// 服务端只输出分享封面，浏览器解析分享码并校验访问权限。
+export default function SharedRoutePage() {
+  return <WorkspacePage shared />;
+}

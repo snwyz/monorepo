@@ -36,7 +36,7 @@ export function SharedRouteCover() {
     <div ref={cover} className={styles.cover}>
       <div className={styles.artwork}>
         <Image src="/shared-route-mobius.webp" width={576} height={256} alt="" unoptimized
-          loading="eager" onLoad={() => setReady(true)} />
+          loading="eager" fetchPriority="high" onLoad={() => setReady(true)} />
         {visible && !failed && !paused && (
           <Image src="/shared-route-mobius.gif" width={576} height={256} alt="" unoptimized
             fetchPriority="low" onError={() => setFailed(true)} />

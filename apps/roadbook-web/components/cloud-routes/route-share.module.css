@@ -49,6 +49,16 @@
   padding-top: 0;
   margin-top: calc(var(--share-cover-height) * .44);
 }
+.panel[data-opening] { min-height: var(--share-cover-height); }
+.panel[data-opening] .artwork {
+  mask-image: none;
+  transform: translate(0, 0) scale(.44);
+}
+.failure { text-align: center; padding-bottom: 12px; }
+.failure [role="alert"] { font-size: 17px; font-weight: 600; }
+.failure p + p { margin-top: 6px; font-size: 13px; color: var(--share-muted); }
+.failure button:disabled { color: var(--share-muted); cursor: wait; }
+.failure button { margin-top: 16px; padding-inline: 22px; border-radius: 24px; }
 .cover {
   position: absolute;
   inset: 0 0 auto;
@@ -60,12 +70,13 @@
   position: absolute;
   inset: 0;
   opacity: .72;
+  transform: translate(3%, -10%);
   mask-image: linear-gradient(22deg, transparent 30%, rgb(0 0 0 / 14%) 46%, rgb(0 0 0 / 85%) 76%, black);
 }
 .artwork img {
   position: absolute;
-  left: 53%;
-  top: 40%;
+  left: 50%;
+  top: 50%;
   translate: -50% -50%;
   width: min(150%, 620px);
   max-width: none;
@@ -128,6 +139,48 @@
 .summary span { gap: 6px; }
 .summary span + span { border-left: 1px solid #dce0dd; padding-left: 14px; }
 .summary svg { flex: none; width: 16px; height: 16px; stroke-width: 1.8; color: #43564f; }
+.progress {
+  position: fixed;
+  z-index: 66;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  width: 222px;
+  max-width: calc(100vw - 24px);
+  min-height: 48px;
+  padding: 10px;
+  color: #12685e;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: var(--rb-shadow-widget);
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.progress span { width: 142px; text-align: start; }
+.progress svg {
+  width: 30px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .artwork { transition: transform 680ms cubic-bezier(.22,.7,.25,1); }
+  @starting-style {
+    .panel[data-opening] .artwork { transform: translate(0, 0) scale(.14); }
+  }
+  .progress path:last-child {
+    stroke-dasharray: 42 58;
+    animation: trace 1.25s linear infinite;
+  }
+}
+@keyframes trace { to { stroke-dashoffset: -100; } }
 .save {
   justify-content: center;
   gap: 8px;
@@ -183,9 +236,8 @@
     min-width: 0;
     --share-cover-height: clamp(144px, 50vw, 204px);
   }
+  .artwork { transform: translate(-3%, -1%); }
   .artwork img {
-    top: 49%;
-    left: 47%;
     width: min(150%, calc(var(--share-cover-height) * 2.85));
   }
   .content { padding-inline: 19px; padding-bottom: 4px; }

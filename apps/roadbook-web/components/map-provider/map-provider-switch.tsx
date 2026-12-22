@@ -8,7 +8,7 @@ import { useState } from "react";
 interface MapProviderSwitchProps {
   provider: WebMapProvider;
   loading: boolean;
-  onProviderChange?: (provider: WebMapProvider) => void;
+  onProviderChange: (provider: WebMapProvider) => void;
 }
 
 export function MapProviderSwitch({
@@ -18,14 +18,6 @@ export function MapProviderSwitch({
 }: MapProviderSwitchProps) {
   const [expanded, setExpanded] = useState(false);
   const name = provider === "amap" ? "高德地图" : "腾讯地图";
-
-  if (!onProviderChange) {
-    return (
-      <span className="map-provider-switch__trigger" role="img" aria-label={name} title={name}>
-        <LayersIcon />
-      </span>
-    );
-  }
 
   const chooseProvider = (nextProvider: WebMapProvider) => {
     if (nextProvider !== provider) onProviderChange(nextProvider);

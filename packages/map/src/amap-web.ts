@@ -1,3 +1,4 @@
+import { loadRouteLegs } from "./route-leg-loader";
 import type {
   AmapWebAdapterOptions,
   ClosedDrivingRoute,
@@ -1136,15 +1137,14 @@ export class AmapWebAdapter implements WebMapAdapter {
       }));
 
     try {
-      const legs: DrivingRouteLeg[] = [];
-      for (const { from, to, index } of connections) {
+      const legs = await loadRouteLegs(connections, async ({ from, to, index }) => {
         const travelMode = travelModes[`${from.id}:${to.id}`] ?? "driving";
         if (signal?.aborted) throw new Error("路线计算已取消");
         if (calculationVersion !== this.routeCalculationVersion) {
           throw new Error("路线计算已被更新");
         }
-        const cache = cacheScope?.cache ?? this.routeLegCache;
-        const cacheKey = cache.key(
+        const cache = shareToken ? cacheScope?.sharedCache : cacheScope?.cache ?? this.routeLegCache;
+        const cacheKey = cache?.key(
           from,
           to,
           strategy,
@@ -1153,11 +1153,8 @@ export class AmapWebAdapter implements WebMapAdapter {
           cacheScope?.planId,
         );
         let expiresAt: number | undefined;
-        const cachedLeg = shareToken ? undefined : cache.get(cacheKey);
-        if (cachedLeg) {
-          legs.push(cachedLeg);
-          continue;
-        }
+        const cachedLeg = cacheKey && cache?.get(cacheKey);
+        if (cachedLeg) return cachedLeg;
         const params = new URLSearchParams({
           from: `${from.latitude},${from.longitude}`,
           to: `${to.latitude},${to.longitude}`,
@@ -1181,7 +1178,7 @@ export class AmapWebAdapter implements WebMapAdapter {
               },
               cacheScope?.onDenied,
             ),
-          signal,
+          signal, Boolean(shareToken),
         );
         if (signal?.aborted) throw new Error("路线计算已取消");
         const route = response.route?.paths?.[0];
@@ -1192,7 +1189,7 @@ export class AmapWebAdapter implements WebMapAdapter {
         }
         const durationSeconds = Number(route.duration);
         const trafficLightCount = Number(route.traffic_lights);
-        legs.push({
+        const leg: DrivingRouteLeg = {
           id: `${from.id}:${to.id}`,
           fromControlPointId: from.id,
           toControlPointId: to.id,
@@ -1207,14 +1204,12 @@ export class AmapWebAdapter implements WebMapAdapter {
               : null,
           path,
           roadSections,
-        });
-        if (!shareToken) cache.put(
-          cacheKey,
-          legs[legs.length - 1],
-          cacheScope?.planId,
-          expiresAt,
-        );
-      }
+        };
+        if (cacheKey && (!shareToken || expiresAt !== undefined)) {
+          cache?.put(cacheKey, leg, cacheScope?.planId, expiresAt);
+        }
+        return leg;
+      }, shareToken ? cacheScope?.onProgress : undefined);
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {
         scope,
@@ -1371,22 +1366,16 @@ export class AmapWebAdapter implements WebMapAdapter {
     return request;
   }
 
-  private scheduleDrivingRequest<T>(
-    operation: () => Promise<T>,
-    signal?: AbortSignal,
-  ) {
-    const scheduled = this.drivingRequestQueue.then(async () => {
+  private scheduleDrivingRequest<T>(operation: () => Promise<T>, signal?: AbortSignal, shared = false) {
+    const slot = this.drivingRequestQueue.then(async () => {
       if (signal?.aborted) throw new Error("路线计算已取消");
       const remaining = this.nextDrivingRequestAt - Date.now();
       if (remaining > 0) await wait(remaining);
       if (signal?.aborted) throw new Error("路线计算已取消");
       this.nextDrivingRequestAt = Date.now() + 650;
-      return operation();
     });
-    this.drivingRequestQueue = scheduled.then(
-      () => undefined,
-      () => undefined,
-    );
+    const scheduled = slot.then(operation);
+    this.drivingRequestQueue = (shared ? slot : scheduled).then(() => undefined, () => undefined);
     return scheduled;
   }
 }

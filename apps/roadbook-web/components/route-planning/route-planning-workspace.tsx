@@ -1,5 +1,7 @@
 "use client";
 
+import { SharedRouteLoading } from "@/components/cloud-routes/shared-route-loading";
+import CloudWorkspace from "@/components/cloud-routes/cloud-workspace";
 import { useSharedRoute } from "@/components/cloud-routes/route-editor";
 import { routeWorkspaceEntry } from "@/infrastructure/route-plan/route-share-link";
 import { useWorkspaceNavigation } from "@/hooks/use-workspace-navigation";
@@ -70,23 +72,21 @@ const WeatherForecastCard = lazy(() =>
 const featuredRouteRepository = new StaticFeaturedDrivingRouteRepository();
 const RouteChargingPanel = lazy(() => import("@/components/route-charging/route-charging-panel").then((module) => ({ default: module.RouteChargingPanel })));
 
-const CloudWorkspace = lazy(() => import("@/components/cloud-routes/cloud-workspace"));
 
 function subscribeToLocation(change: () => void) {
   window.addEventListener("popstate", change);
   return () => window.removeEventListener("popstate", change);
 }
 
-export function RoutePlanningWorkspace() {
-  // 构建和水合首帧共用无参数的目录视图。分享、指定路线只在客户端解析。
+export function RoutePlanningWorkspace({ initialShare = false }: { initialShare?: boolean }) {
   const href = useSyncExternalStore(subscribeToLocation, () => window.location.href, () => "");
   const entry = href ? routeWorkspaceEntry(new URL(href)) : { token: null, initialPlanId: null };
-  return <AccountAccessProvider><PlanningWorkspaceContent {...entry} /></AccountAccessProvider>;
+  return <AccountAccessProvider><PlanningWorkspaceContent {...entry} openingShare={initialShare && !href} /></AccountAccessProvider>;
 }
 
-function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: string | null; token: string | null }) {
+function PlanningWorkspaceContent({ initialPlanId, token, openingShare }: { initialPlanId: string | null; token: string | null; openingShare: boolean }) {
   const { account, loginPanel, loginInSheet, cancel, checking, error, refresh } = useAccountAccess();
-  const sharing = token !== null;
+  const sharing = openingShare || token !== null;
   const workspace = useRoutePlanningWorkspace();
   const shared = useSharedRoute(token, workspace);
   const routes = useUnifiedRoutes(workspace, sharing ? undefined : account?.id);
@@ -552,17 +552,18 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
       <RouteMap
         key={mapEpoch}
         elevationHandle={elevationMapRef}
-        providerControl={taskReplaced ? null :
+        providerControl={sharing || taskReplaced ? null :
           <MapProviderSwitch
             provider={workspace.mapProvider}
             loading={workspace.mapStatus === "loading"}
-            onProviderChange={sharing ? undefined : workspace.setMapProvider}
+            onProviderChange={workspace.setMapProvider}
           />
         }
         mobileOcclusion={mapOcclusion}
         adapter={workspace.adapter}
         provider={workspace.mapProvider}
         controlPoints={displayPoints}
+        partialLegs={sharing ? shared.geometry.partialLegs : undefined}
         route={sharing ? shared.geometry.route : previewing || isFeaturedMode ? null : workspace.route}
         selectedControlPointId={!sharing && previewing ? candidate?.id ?? null : readOnly || isFeaturedMode ? null : workspace.selectedControlPointId}
         selectedRouteLegId={readOnly || isFeaturedMode ? null : workspace.selectedRouteLegId}
@@ -590,6 +591,7 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
       />
 
 
+      {sharing && !loginPanel && <SharedRouteLoading access={shared} />}
       {!sharing && !isFeaturedMode && workspace.routeStatus === "updating" && points.length >= 2 ? (
         <RouteCalculationFeedback controlPointCount={points.length} onCancel={workspace.cancelRouteCalculation} />
       ) : null}
@@ -617,7 +619,7 @@ function PlanningWorkspaceContent({ initialPlanId, token }: { initialPlanId: str
         {loginPanel}
         {!loginInSheet && !sharing && publication.dialog}
         <div hidden={taskReplaced} className="workspace-current-task">
-        {sharing ? <Suspense fallback={<p role="status">正在加载路线…</p>}><CloudWorkspace access={shared} /></Suspense> : <>
+        {sharing ? <CloudWorkspace access={shared} /> : <>
         <div data-glass="desktop" className={`workspace-route-panels${!isFeaturedMode && selectedChargingStation ? " is-charging" : ""}`} data-view={desktopPanelPage}>
         <div className="workspace-topbar">
           <WorkspaceSheetPage active={searchOpen || !planningDetail && !guideDetail}>

@@ -38,3 +38,13 @@ it("丢失回执后同一次 Fork 使用原幂等键，成功后可以主动再�
   expect(keys[0]).toBe(keys[1]);
   expect(keys[2]).not.toBe(keys[0]);
 });
+
+it("服务端限流与本地拦截向分享页提供同一重试时间", async () => {
+  const transport = vi.fn().mockResolvedValue(new Response("", { status:429, headers:{"Retry-After":"10"} }));
+  vi.stubGlobal("fetch", transport);
+  const api = cloudClient(undefined, "aB_0-zXY1234567890cdeQ");
+  const failure = await api.preview().catch(error => error);
+  expect(failure.retryAt).toBeGreaterThan(Date.now());
+  await expect(api.preview()).rejects.toMatchObject({ status:429, retryAt:failure.retryAt });
+  expect(transport).toHaveBeenCalledTimes(1);
+});

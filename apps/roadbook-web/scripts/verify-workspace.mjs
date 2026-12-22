@@ -15,7 +15,8 @@ const entry = [...assets.keys()].find(path => assets.get(path).isEntry);
 const style = [...assets.keys()].find(path => path.endsWith(".css"));
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const width of [760,761,390,1366]) {
+  const shareOnly = process.argv.includes("--share-only");
+  for (const width of shareOnly ? [390,1366] : [760,761,390,1366]) {
     const page = await browser.newPage({ viewport: { width, height:844 }, reducedMotion:"reduce" });
     page.setDefaultTimeout(3500);
     const errors = [], requests = [];
@@ -57,6 +58,15 @@ try {
       return route.abort();
     });
     try {
+      if (width === 390 || width === 1366) {
+        await verifySharedTrajectory(page, content, width);
+        if (shareOnly) {
+          account = {id:"receiver", displayName:"接收者"};
+          await verifySharedMapControls(page, width);
+        }
+        assert.deepEqual(errors, []);
+        if (shareOnly) continue;
+      }
       await page.goto("http://localhost/");
       const button = name => page.getByRole("button",{name,exact:true});
       await button("新建规划").waitFor();
@@ -354,6 +364,141 @@ try {
     } finally { await page.close(); }
   }
 } finally { await browser.close(); }
+
+async function verifySharedMapControls(page, width) {
+  await page.goto("http://localhost/s/aB_0-zXY1234567890cdeQ");
+  const tools = page.locator(".map-controls");
+  const save = page.getByRole("button", {name:"保存到我的路线"});
+  await save.waitFor();
+  assert.equal(await tools.locator(".map-provider-switch__trigger, .map-controls__divider").count(), 0);
+  await tools.getByRole("button", {name:"定位到当前位置"}).click();
+  await page.getByText("已定位到当前位置", {exact:true}).waitFor();
+  await save.click();
+  await page.locator(".address-row__more").first().waitFor();
+  const toggle = tools.getByRole("button", {name:/展开地图切换/});
+  await toggle.click();
+  await tools.getByRole("button", {name:"腾讯", exact:true}).click();
+  await page.locator('[aria-label="腾讯地图路线工作区"]').waitFor();
+  await tools.getByRole("button", {name:"腾讯地图，展开地图切换"}).waitFor();
+  console.log(width, "分享页隐藏切换与分隔线，定位可用，保存副本后切换腾讯地图通过");
+}
+
+async function verifySharedTrajectory(page, content, width) {
+  const controlPoints = Array.from({length:7}, (_, i) => ({
+    id:"s"+i, latitude:30, longitude:100+i, name:"合成地点"+i, address:"测试",
+  }));
+  if (width > 760) await page.emulateMedia({ reducedMotion:"no-preference" });
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  let reads = 0, requests = 0, revoked = false, offline = false;
+  const preview = async route => {
+    reads++;
+    await ready;
+    if (offline) return route.fulfill({status:503,json:{}});
+    return revoked ? route.fulfill({status:404,json:{}}) :
+      route.fulfill({json:{version:1, content:{ ...content, controlPoints }, allowFork:true, sharerAlias:"旅行者 A7D302"}});
+  };
+  const leg = async route => {
+    const index = requests++;
+    const [from, to] = controlPoints.slice(index, index + 2);
+    await new Promise(resolve => setTimeout(resolve, 850));
+    const polyline = [from,to].map(p => p.longitude + "," + p.latitude).join(";");
+    return route.fulfill({ headers:{"X-Route-Cache-Ttl-Ms":"60000"}, json:{
+      status:"1", route:{paths:[{distance:"1000",duration:"120",steps:[{polyline}]}]},
+    } });
+  };
+  await page.route("**/api/shared-routes", preview);
+  await page.route("**/api/amap/route?*", leg);
+  await page.goto("http://localhost/s/aB_0-zXY1234567890cdeQ");
+  const panel = page.getByRole("region", {name:"分享路线"});
+  const checkLoading = async text => {
+    const indicator = page.getByRole("status").filter({hasText:text});
+    await indicator.waitFor();
+    assert(await indicator.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return Math.abs(box.x * 2 + box.width - innerWidth) < 2 &&
+        Math.abs(box.y * 2 + box.height - innerHeight) < 2 && getComputedStyle(node).pointerEvents === "none";
+    }), "分享进度应位于屏幕中央且不拦截操作");
+  };
+  await checkLoading("正在加载路线…");
+  await panel.locator("img").first().evaluate(image => image.decode());
+  assert((await panel.boundingBox()).height >= 140);
+  assert.equal(await panel.getByText(/正在加载路线/).count(), 0);
+  const poster = panel.locator('img[src$=".webp"]');
+  assert((await poster.boundingBox()).width < (await panel.boundingBox()).width);
+  if (width <= 760) {
+    const handle = page.getByRole("button", {name:/调整面板高度/});
+    await handle.press("ArrowUp");
+    await checkLoading("正在加载路线…");
+    await handle.press("ArrowDown");
+  } else {
+    await poster.evaluate(img => Promise.all(img.parentElement.getAnimations().map(effect => effect.finished)));
+  }
+  const timing = page.evaluate(() => new Promise(resolve => {
+    const started = performance.now();
+    let first, shift = 0;
+    const observer = new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) if (!entry.hadRecentInput) shift += entry.value;
+    });
+    observer.observe({type:"layout-shift"});
+    const inspect = () => {
+      const count = Number(document.querySelector("[data-drawn]")?.dataset.drawn);
+      if (count && !first) first = performance.now() - started;
+      if (count !== 6) return requestAnimationFrame(inspect);
+      const elapsed = performance.now() - started;
+      requestAnimationFrame(() => {
+        observer.disconnect();
+        resolve({ first:Math.round(first), elapsed:Math.round(elapsed), shift });
+      });
+    };
+    requestAnimationFrame(inspect);
+  }));
+  release();
+  await checkLoading(/正在加载轨迹… 0\/6/);
+  const save = panel.getByRole("button", {name:"保存到我的路线"});
+  const top = (await save.boundingBox()).y;
+  await page.locator('[data-drawn="1"]').waitFor();
+  await checkLoading(/正在加载轨迹… 1\/6/);
+  assert((await poster.boundingBox()).width > (await panel.boundingBox()).width);
+  assert.equal(await panel.getByText("6.0 公里").count(), 0);
+  const total = panel.getByText("6.0 公里");
+  await total.waitFor({timeout:6500});
+  const { first, elapsed, shift } = await timing;
+  await page.locator('[data-drawn="6"]').waitFor();
+  assert.equal((await save.boundingBox()).y, top);
+  assert.equal(shift, 0, "分享加载期间已有内容应保持原位");
+  assert(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+  const refresh = async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+    await total.waitFor({state:"hidden"});
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  };
+  await refresh();
+  await total.waitFor();
+  assert.equal(requests, 6);
+  assert.equal(reads, 2);
+  assert.equal(await page.getByText(/正在加载轨迹/).count(), 0);
+  offline = true;
+  await refresh();
+  await panel.getByText("读取分享失败，请重试").waitFor();
+  offline = false;
+  await panel.getByRole("button", {name:"重试"}).click();
+  await total.waitFor();
+  assert.equal(reads, 4);
+  assert.equal(requests, 6);
+  revoked = true;
+  await refresh();
+  await panel.getByText("分享路线不可用").waitFor();
+  assert.equal(await panel.getByText("共 7 站").count(), 0);
+  assert.equal(await panel.getByRole("button", {name:"重试"}).count(), 0);
+  await panel.getByRole("button", {name:"返回地图"}).click();
+  await page.waitForURL("http://localhost/");
+  assert.equal(requests, 6);
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  await page.unroute("**/api/shared-routes", preview);
+  await page.unroute("**/api/amap/route?*", leg);
+  console.log(width, "七点分享首段及全程毫秒", first, elapsed, "加载期间布局偏移", shift, "恢复新增算路 0，撤销清屏通过");
+}
 
 async function verifyStickySearch(page) {
   const body = page.locator(".workspace-task-sheet__body");

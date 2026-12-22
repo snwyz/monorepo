@@ -14,14 +14,14 @@ export interface Link { id: string; version: number; allowFork: boolean; created
 export interface Result { id: string; version: number; token?: string; shareId?: string }
 
 export class CloudRouteError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly retryAt?: number) { super(message); }
 }
 
 export function cloudClient(actor: string | undefined, token: string | null) {
   const pending = new Map<string,string>();
   let retryAt = 0;
   async function request<T>(path: string, method = "GET", body?: object, requestKey?: string): Promise<T> {
-    if (retryAt > Date.now()) throw new CloudRouteError("请求频繁，请稍后重试", 429);
+    if (retryAt > Date.now()) throw new CloudRouteError("请求频繁，请稍后重试", 429, retryAt);
     const headers = new Headers();
     if (actor) headers.set("X-Route-Actor", actor);
     if (path.startsWith("shared-routes")) {
@@ -48,6 +48,7 @@ export function cloudClient(actor: string | undefined, token: string | null) {
     if (response.status === 401 && actor && typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("roadbook-session-expired", { detail: actor }));
     }
+    if (response.status === 429) throw new CloudRouteError("请求频繁，请稍后重试", 429, retryAt);
     const data = await response.json();
     if (!response.ok) throw new CloudRouteError(data.message ?? "云端请求失败，请重试", response.status);
     pending.delete(identity);

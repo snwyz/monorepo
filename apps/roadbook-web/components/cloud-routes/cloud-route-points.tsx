@@ -1,5 +1,5 @@
 import { Bike, CarFront, Footprints } from "lucide-react";
-import type { DrivingRoute } from "@roadbook/map/web";
+import type { DrivingRouteLeg } from "@roadbook/map/web";
 import type { RoutePlan } from "@/domain/route-planning/model";
 import { getRouteLegTravelMode, routeTravelModeLabels } from "@/domain/route-planning/route-leg-travel-mode";
 import { formatRouteDuration } from "./format-route-duration";
@@ -7,8 +7,8 @@ import styles from "./route-share.module.css";
 
 const modeIcons = { driving: CarFront, cycling: Bike, walking: Footprints };
 
-export function RoutePoints({ plan, route, round }: {
-  plan: RoutePlan; route: DrivingRoute | null; round: boolean;
+export function RoutePoints({ plan, legs, round }: {
+  plan: RoutePlan; legs?: DrivingRouteLeg[]; round: boolean;
 }) {
   const points = plan.controlPoints;
   return (
@@ -19,7 +19,7 @@ export function RoutePoints({ plan, route, round }: {
         const next = points[(index + 1) % points.length];
         const mode = getRouteLegTravelMode(plan, point.id + ":" + next.id);
         const Icon = modeIcons[mode];
-        const leg = route?.legs[index];
+        const leg = legs?.[index];
         const marker = index === 0 ? "起" : last && !round ? "终" : index + 1;
         return (
           <li key={point.id} className={styles.stop}>

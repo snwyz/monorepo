@@ -2,6 +2,7 @@
 
 import type {
   DrivingRoute,
+  DrivingRouteLeg,
   MapCoordinate,
   WebMapAdapter,
   WebMapCanvas,
@@ -31,6 +32,7 @@ interface RouteMapProps {
   provider: WebMapProvider;
   controlPoints: ControlPoint[];
   route: DrivingRoute | null;
+  partialLegs?: DrivingRouteLeg[];
   selectedControlPointId: string | null;
   selectedRouteLegId: string | null;
   routeUpdating: boolean;
@@ -138,6 +140,7 @@ export function RouteMap({
   provider,
   controlPoints,
   route,
+  partialLegs,
   selectedControlPointId,
   selectedRouteLegId,
   routeUpdating,
@@ -177,6 +180,7 @@ export function RouteMap({
   }, [route, routeUpdating, provider, featuredRouteId]);
   const controlPointsRef = useRef(controlPoints);
   const routeRef = useRef(route);
+  const partialLegsRef = useRef(partialLegs);
   const routeUpdatingRef = useRef(routeUpdating);
   const selectedControlPointIdRef = useRef(selectedControlPointId);
   const selectedRouteLegIdRef = useRef(selectedRouteLegId);
@@ -246,10 +250,11 @@ export function RouteMap({
 
   useEffect(() => {
     routeRef.current = route;
+    partialLegsRef.current = partialLegs;
     routeUpdatingRef.current = routeUpdating;
     selectedControlPointIdRef.current = selectedControlPointId;
     selectedRouteLegIdRef.current = selectedRouteLegId;
-  }, [route, routeUpdating, selectedControlPointId, selectedRouteLegId]);
+  }, [route, partialLegs, routeUpdating, selectedControlPointId, selectedRouteLegId]);
 
   useEffect(() => {
     featuredRouteIdRef.current = featuredRouteId;
@@ -364,13 +369,13 @@ export function RouteMap({
     fitPendingRoutePlan(canvas);
     fitFeaturedRouteIfNeeded(canvas);
     canvas.setRouteLegs(
-      (routeRef.current?.legs ?? []).map((leg, index) => ({
+      (routeRef.current?.legs ?? partialLegsRef.current ?? []).map((leg, index) => ({
         id: leg.id,
         path: leg.path,
         roadSections: leg.roadSections,
         isReturn: routeRef.current?.scope === "round-trip" && index === routeRef.current.legs.length - 1,
         selected: leg.id === selectedRouteLegIdRef.current,
-        stale: routeUpdatingRef.current,
+        stale: routeUpdatingRef.current && !partialLegsRef.current,
       })),
     );
     canvas.setRouteLegInsertion(getRouteLegInsertion(
@@ -483,13 +488,13 @@ export function RouteMap({
 
   useEffect(() => {
     canvasRef.current?.setRouteLegs(
-      (route?.legs ?? []).map((leg, index) => ({
+      (route?.legs ?? partialLegs ?? []).map((leg, index) => ({
         id: leg.id,
         path: leg.path,
         roadSections: leg.roadSections,
         isReturn: route?.scope === "round-trip" && index === route.legs.length - 1,
         selected: leg.id === selectedRouteLegId,
-        stale: routeUpdating,
+        stale: routeUpdating && !partialLegs,
       })),
     );
     if (!route) {
@@ -501,7 +506,7 @@ export function RouteMap({
     // 路段选择只改变高亮；方式重算后也保留正在观察的视野。
     if (selectedRouteLegId) return;
     fitRouteGeometryIfNeeded(canvasRef.current, route);
-  }, [fitRouteGeometryIfNeeded, route, routeUpdating, selectedRouteLegId]);
+  }, [fitRouteGeometryIfNeeded, route, partialLegs, routeUpdating, selectedRouteLegId]);
 
   useEffect(() => {
     canvasRef.current?.setRouteLegInsertion(getRouteLegInsertion(
@@ -541,8 +546,10 @@ export function RouteMap({
       ) : null}
       <div className="map-attribution">{provider === "amap" ? "高德地图" : "腾讯地图"}</div>
       <div data-glass="surface" className="map-controls" aria-label="地图工具">
-        {providerControl}
-        <span className="map-controls__divider" />
+        {providerControl && <>
+          {providerControl}
+          <span className="map-controls__divider" />
+        </>}
         <button
           type="button"
           onClick={locate}

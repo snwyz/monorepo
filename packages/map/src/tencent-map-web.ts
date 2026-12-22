@@ -1,3 +1,4 @@
+import { loadRouteLegs } from "./route-leg-loader";
 import type {
   ClosedDrivingRoute,
   DrivingRoute,
@@ -1240,18 +1241,17 @@ export class TencentMapWebAdapter implements WebMapAdapter {
       }));
 
     try {
-      const legs: DrivingRouteLeg[] = [];
-      for (const { from, to, index } of connections) {
+      const legs = await loadRouteLegs(connections, async ({ from, to, index }) => {
         const travelMode = travelModes[`${from.id}:${to.id}`] ?? "driving";
         if (signal?.aborted) throw new Error("路线计算已取消");
         if (calculationVersion !== this.routeCalculationVersion) {
           throw new Error("路线计算已被更新");
         }
-        const cache = cacheScope?.cache ?? this.routeLegCache;
-        const cacheKey = cache.key(from, to, strategy, travelMode, "tencent-map", cacheScope?.planId);
+        const cache = shareToken ? cacheScope?.sharedCache : cacheScope?.cache ?? this.routeLegCache;
+        const cacheKey = cache?.key(from, to, strategy, travelMode, "tencent-map", cacheScope?.planId);
         let expiresAt: number | undefined;
-        const cachedLeg = shareToken ? undefined : cache.get(cacheKey);
-        if (cachedLeg) { legs.push(cachedLeg); continue; }
+        const cachedLeg = cacheKey && cache?.get(cacheKey);
+        if (cachedLeg) return cachedLeg;
         const params = new URLSearchParams({
           from: `${from.latitude},${from.longitude}`,
           to: `${to.latitude},${to.longitude}`,
@@ -1262,7 +1262,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
           requestTencentMapProxy<TencentWebServiceResponse & {
             result?: { routes?: TencentDrivingRoute[] };
           }>(`/api/tencent-map/route?${params.toString()}`, signal, shareToken, expiry => { expiresAt = expiry; }, cacheScope?.onDenied),
-          signal,
+          signal, Boolean(shareToken),
         );
         if (signal?.aborted) throw new Error("路线计算已取消");
         const route = response.result?.routes?.[0];
@@ -1273,7 +1273,7 @@ export class TencentMapWebAdapter implements WebMapAdapter {
         if (path.length < 2) {
           throw new Error(`第 ${index + 1} 段没有返回有效路线`);
         }
-        legs.push({
+        const leg: DrivingRouteLeg = {
           id: `${from.id}:${to.id}`,
           fromControlPointId: from.id,
           toControlPointId: to.id,
@@ -1283,9 +1283,12 @@ export class TencentMapWebAdapter implements WebMapAdapter {
           trafficLightCount: travelMode === "driving" ? route.traffic_light_count ?? null : null,
           path,
           roadSections,
-        });
-        if (!shareToken) cache.put(cacheKey, legs[legs.length - 1], cacheScope?.planId, expiresAt);
-      }
+        };
+        if (cacheKey && (!shareToken || expiresAt !== undefined)) {
+          cache?.put(cacheKey, leg, cacheScope?.planId, expiresAt);
+        }
+        return leg;
+      }, shareToken ? cacheScope?.onProgress : undefined);
       const lightCounts = legs.map((leg) => leg.trafficLightCount);
       return {
         scope,
@@ -1533,16 +1536,16 @@ export class TencentMapWebAdapter implements WebMapAdapter {
     return coordinate;
   }
 
-  private scheduleDrivingRequest<T>(operation: () => Promise<T>, signal?: AbortSignal) {
-    const scheduled = this.drivingRequestQueue.then(async () => {
+  private scheduleDrivingRequest<T>(operation: () => Promise<T>, signal?: AbortSignal, shared = false) {
+    const slot = this.drivingRequestQueue.then(async () => {
       if (signal?.aborted) throw new Error("路线计算已取消");
       const remaining = this.nextDrivingRequestAt - Date.now();
       if (remaining > 0) await wait(remaining);
       if (signal?.aborted) throw new Error("路线计算已取消");
       this.nextDrivingRequestAt = Date.now() + 650;
-      return operation();
     });
-    this.drivingRequestQueue = scheduled.then(() => undefined, () => undefined);
+    const scheduled = slot.then(operation);
+    this.drivingRequestQueue = (shared ? slot : scheduled).then(() => undefined, () => undefined);
     return scheduled;
   }
 }
