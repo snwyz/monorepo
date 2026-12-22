@@ -27,7 +27,6 @@ http {
     map $uri $rb_kind {
         default other;
         ~^/api/auth/(context|session)$ session;
-        ~^/api/auth/password/ password;
         ~^/api/auth/email/ email;
         /api/auth/google google;
     }
@@ -60,7 +59,7 @@ http {
             proxy_set_header Host $host;
             proxy_set_header X-Forwarded-Proto https;
         }
-        location ~ "^/api/(auth/(context|session|email/code|email/verify|password/(login|register|verify-reset|reset)|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
+        location ~ "^/api/(auth/(context|session|email/code|email/verify|google|logout)|supplier-usage/(amap|tencent|tesla|elevation)(/outcome)?|supplier-data/tesla/(directory|details/[0-9]{1,12}))$" {
             limit_req zone=roadbook_preview_entry burst=100 nodelay;
             client_max_body_size 12k;
             client_body_timeout 5s;

@@ -9,14 +9,13 @@ export function signMailRequest(parameters: Record<string, string>, secret: stri
 interface MailConfiguration { accessKeyId: string; accessKeySecret: string; accountName: string; enabled: boolean }
 export function createAliyunEmailGateway(config: MailConfiguration, request = fetch): EmailGateway {
   return {
-    async sendCode(email, code, purpose = "login") {
+    async sendCode(email, code) {
       if (!config.enabled) return "failed";
-      const action = { login: "登录", register: "注册", reset: "重置密码" }[purpose];
       const parameters: Record<string, string> = {
         AccessKeyId: config.accessKeyId, Action: "SingleSendMail", Version: "2015-11-23", Format: "JSON",
         RegionId: "cn-hangzhou", SignatureMethod: "HMAC-SHA1", SignatureVersion: "1.0", SignatureNonce: randomUUID(), Timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
         AccountName: config.accountName, AddressType: "1", ReplyToAddress: "false", FromAlias: "Roadbook",
-        ToAddress: email, Subject: `Roadbook ${action}验证码`, TextBody: `你的${action}验证码是：${code}\n\n5 分钟内有效，请勿将验证码转发给他人。如果不是你本人操作，请忽略此邮件。`,
+        ToAddress: email, Subject: "Roadbook 登录验证码", TextBody: `你的登录验证码是：${code}\n\n5 分钟内有效，请勿将验证码转发给他人。如果不是你本人操作，请忽略此邮件。`,
       };
       parameters.Signature = signMailRequest(parameters, config.accessKeySecret);
       try {

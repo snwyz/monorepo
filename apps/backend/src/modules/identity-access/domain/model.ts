@@ -9,8 +9,7 @@ export interface LoginSession {
   token: string;
   expiresAt: Date;
 }
-export type EmailPurpose = "login" | "register" | "reset";
-export type AuthErrorCode = "password-required" | "invalid-password" | "password-mismatch" | "account-exists" | "no-account" | "invalid-email" | "invalid-code" | "expired" | "attempt-limit" | "rate-limited" | "unavailable" | "google-failed" | "forbidden" | "invalid-request";
+export type AuthErrorCode = "invalid-email" | "invalid-code" | "expired" | "attempt-limit" | "rate-limited" | "unavailable" | "google-failed" | "forbidden" | "invalid-request";
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode, public readonly retryAfter = 0) {
     super(code);
@@ -47,13 +46,5 @@ export function requireCode(value: unknown): string {
 }
 export function requireChallengeId(value: unknown): string {
   if (typeof value !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value)) throw new AuthError("invalid-request");
-  return value;
-}
-
-export function requirePassword(value: unknown, confirmation: unknown): string {
-  if (typeof value !== "string" || value.length > 128 || Array.from(value).length < 12 || !value.trim()) {
-    throw new AuthError("invalid-password");
-  }
-  if (confirmation !== value) throw new AuthError("password-mismatch");
   return value;
 }

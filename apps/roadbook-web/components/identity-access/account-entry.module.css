@@ -65,6 +65,7 @@
   .accountMenu[data-glass] { border: 1px solid CanvasText; }
 }
 .loading { margin: auto; width: fit-content; background: white; border-radius: 12px; padding: 10px; }
+.loading:empty { visibility: hidden; }
 .trigger[aria-expanded="true"] ~ .error { display: none; }
 .error { position: absolute; top: calc(100% + 8px); right: 0; width: 200px; padding: 10px; border-radius: 12px; background: #fff; color: #9a4839; font-size: 12px; }
 .dialog { position: fixed; inset: 0; padding: 0; border: 0; background: transparent; overflow: visible; width: min(404px, calc(100vw - 32px)); max-width: none; max-height: calc(100% - 32px); margin: auto; color: var(--rb-color-text-strong); }

@@ -11,10 +11,29 @@ function fixture() {
   const service = { verifyEmail: vi.fn().mockResolvedValue({ token: "a".repeat(43), account: { id: "user", displayName: "旅行者" }, expiresAt: new Date(Date.now() + 300000) }), verifyGoogle: vi.fn(), sendEmail: vi.fn(), getAccount: vi.fn(), logout: vi.fn() };
   const runtime = { config: { origin: "https://qqmap.app", secureCookies: true, googleClientId: "client", mail: { enabled: true } }, crypto, limiter: { consume: vi.fn() }, service } as unknown as AuthenticationRuntime;
   const handle = createAuthHttpHandler(async () => runtime, () => "test-ip");
-  const request = (headers: Record<string, string> = {}) => new Request("https://qqmap.app/api/auth/email/verify", { method: "POST", headers: { origin: "https://qqmap.app", "Content-Type": "application/json", cookie: `__Host-rb_login=${browser}`, "x-auth-csrf": crypto.digest("csrf", browser), ...headers }, body: JSON.stringify({ challengeId: "challenge", code: "123456" }) });
+  const request = (headers: Record<string, string> = {}, body: object = { challengeId: "challenge", code: "123456" }) => new Request("https://qqmap.app/api/auth/email/verify", { method: "POST", headers: { origin: "https://qqmap.app", "Content-Type": "application/json", cookie: `__Host-rb_login=${browser}`, "x-auth-csrf": crypto.digest("csrf", browser), ...headers }, body: JSON.stringify(body) });
   return { handle, service, request };
 }
 describe("登录响应与 Cookie", () => {
+  it.each(["password/register", "password/login", "password/verify-reset", "password/reset"])("已下线的接口 %s 返回 404 且不写 Cookie", async action => {
+    const { handle, request } = fixture();
+    const response = await handle(request(), action);
+    expect(response.status).toBe(404);
+    expect(response.headers.has("set-cookie")).toBe(false);
+  });
+  it.each(["register", "reset"])("拒绝旧发码用途 %s，不调用邮件服务", async purpose => {
+    const { handle, request, service } = fixture();
+    const response = await handle(request({}, { email: "test@example.com", purpose }), "email/code");
+    expect(response.status).toBe(400);
+    expect(service.sendEmail).not.toHaveBeenCalled();
+  });
+  it.each([undefined, "login"])("兼容新旧客户端的登录发码请求 %s", async purpose => {
+    const { handle, request, service } = fixture();
+    service.sendEmail.mockResolvedValue({ challengeId: "challenge" });
+    const response = await handle(request({}, { email: "test@example.com", purpose }), "email/code");
+    expect(response.status).toBe(200);
+    expect(service.sendEmail).toHaveBeenCalledWith("test@example.com", expect.any(String), "test-ip");
+  });
   it("只在认证事务成功后下发 HttpOnly 会话，响应没有令牌或成功提示字段", async () => {
     const f = fixture(); const response = await f.handle(f.request(), "email/verify");
     expect(response.status).toBe(200);

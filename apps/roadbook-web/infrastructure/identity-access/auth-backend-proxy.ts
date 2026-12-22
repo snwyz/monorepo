@@ -11,7 +11,7 @@ const unavailable = (stage: FailureStage, error?: unknown) => {
   console.warn("auth_backend_unavailable", { stage, code });
   return Response.json({ error: "unavailable", message: "登录服务暂时不可用，请稍后重试。" }, { status: 503, headers: responseHeaders });
 };
-const allowed = { GET: ["context", "session"], POST: ["email/code", "email/verify", "password/login", "password/register", "password/verify-reset", "password/reset", "google", "logout"] };
+const allowed = { GET: ["context", "session"], POST: ["email/code", "email/verify", "google", "logout"] };
 
 export function createAuthBackendProxy(env: NodeJS.ProcessEnv = process.env, transport: typeof fetch = fetch) {
   return createProxy(false, env, transport);

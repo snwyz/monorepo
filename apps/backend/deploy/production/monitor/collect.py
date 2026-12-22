@@ -111,7 +111,7 @@ def check_site(now):
 def summarize(lines, now):
     result = dict(requests=0, errors=0, throttled=0, max_ms=0)
     for line in lines:
-        m = re.fullmatch(r"RB1 (\d+)\.\d+ (session|password|email|google|other) (\d{3}) (\d+\.\d+)", line)
+        m = re.fullmatch(r"RB1 (\d+)\.\d+ (session|email|google|other) (\d{3}) (\d+\.\d+)", line)
         if not m or not now - 300 <= int(m[1]) < now:
             continue
         result["requests"] += 1

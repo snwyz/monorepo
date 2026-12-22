@@ -16,13 +16,14 @@ export function EmailField({ value, onChange }: EmailFieldProps) {
   const menuId = `${id}-suggestions`;
   const control = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  const composing = useRef(false);
+  const [composition, setComposition] = useState<string | null>(null);
+  const composing = composition !== null;
   const [expanded, setExpanded] = useState(false);
   const [active, setActive] = useState(-1);
   const suggestions = suggestEmailAddresses(value);
   const open = expanded && suggestions.length > 0;
 
-  // 按抽屉实际可见空间布局，短视口下向上展开，不挤动密码或验证码行。
+  // 按抽屉实际可见空间布局，短视口下向上展开，不挤动验证码行。
   useLayoutEffect(() => {
     const anchor = control.current;
     const menu = list.current;
@@ -75,12 +76,17 @@ export function EmailField({ value, onChange }: EmailFieldProps) {
     setExpanded(visible);
     setActive(-1);
   }
+  function commitEmail(input: string) {
+    const address = input.replace(/\p{Script=Han}/gu, "");
+    if (address !== value) onChange(address);
+    show(true);
+  }
   function select(address: string) {
     show(false);
     onChange(address);
   }
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || composing.current) {
+    if (event.nativeEvent.isComposing || composing) {
       event.stopPropagation();
       return;
     }
@@ -104,14 +110,18 @@ export function EmailField({ value, onChange }: EmailFieldProps) {
     <label htmlFor={id}>邮箱</label>
     <div className={`${fields.control} ${styles.anchor}`} ref={control}>
       <Mail aria-hidden />
-      <input id={id} type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+      {/* 先过滤域名中的汉字，避免浏览器在 input 事件前将其转为 Punycode。 */}
+      <input id={id} type="text" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={open ? menuId : undefined}
         aria-activedescendant={open && active >= 0 ? `${menuId}-${active}` : undefined}
-        name="email" maxLength={254} value={value} placeholder="you@example.com"
-        onChange={event => { onChange(event.target.value); show(!composing.current); }}
-        onFocus={() => show(true)} onClick={() => show(!composing.current)} onBlur={() => show(false)}
-        onCompositionStart={() => { composing.current = true; show(false); }}
-        onCompositionEnd={() => { composing.current = false; show(true); }}
+        name="email" maxLength={254} value={composition ?? value} placeholder="you@example.com"
+        onChange={event => {
+          if (composing) setComposition(event.currentTarget.value);
+          else commitEmail(event.currentTarget.value);
+        }}
+        onFocus={() => show(true)} onClick={() => show(!composing)} onBlur={() => show(false)}
+        onCompositionStart={event => { setComposition(event.currentTarget.value); show(false); }}
+        onCompositionEnd={event => { setComposition(null); commitEmail(event.currentTarget.value); }}
         onKeyDown={keyDown} />
       {open && <ul ref={list} className={styles.menu} role="listbox" id={menuId} aria-label="邮箱建议"
         onMouseDown={event => event.preventDefault()}>

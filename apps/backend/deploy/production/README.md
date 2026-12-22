@@ -1,8 +1,15 @@
 # 上海生产环境执行记录
 
-## 2026-12-22 本机 Admin 发布入口（本地实现，尚未生产切换）
+## 2026-12-22 邮箱验证码和 Google 登录生产发布
 
-见[后端发布与回滚](../../../roadbook-admin/README.md#后端发布与回滚)。本次只读检查确认线上仍使用下文的两份 Compose 文件，当前镜像摘要前缀为 `636a302cc59a`。预发业务容器已关闭，共享网关仍在服务生产。Admin 的发布路径不启动预发，也不改动共享网关。
+- 北京时间 03:15 自动备份定时器和服务均正常，退出码 0，归档 SHA-256 校验通过。未新增备份，未执行恢复演练。
+- 构建取自本机隔离快照 `6be7e33dd9d7d4deb7ad0f6b09442968de0ff7fe`，父提交 `f395f6f`。快照未推送、未移动分支。Vercel 候选就绪后将 [正式域名](https://qqmap.app/) 从 `dpl_6ycQEthrQfk2btm4TncsCcUopyZy` 切换至 `dpl_H8LV8Me8KGR68CH5ff5dS9Mzg7tQ`。
+- 后端由本机 Buildx 构建并通过 SSH 上传，调用仓库发布程序完成容器切换、镜像复核和探针检查。运行镜像 `sha256:8236ac7208e498b5658deb7271118f2d1b8d871cf1c03254b388606a99cad7c6`。共享网关核对模板、预验配置后原位更新并平滑重载。未启动预发，也未更改证书、环境分流或路线接口。
+- 本机和生产的两张邮箱相关表已与当前空库基线对齐。禁止直接回退到依赖不同表结构的旧应用版本。优先使用本次已验证镜像或兼容当前结构的版本。详细检查见[后端验证记录](../../docs/验证文档.md)和[Web 验证记录](../../../roadbook-web/docs/验证文档.md)。
+
+## 本机 Admin 发布入口
+
+见[后端发布与回滚](../../../roadbook-admin/README.md#后端发布与回滚)。Admin 的发布路径不启动预发，也不改动共享网关。
 
 首次通过 Admin 切换时，主机在 `/opt/roadbook/production` 创建版本记录 `admin-releases.json` 和覆盖文件 `compose.admin-release.yml`。后者只指定后端镜像。文件存在后，人工维护须使用原项目 `roadbook-production`、原环境文件 `/etc/roadbook/production/compose.env`，按以下顺序合并配置。漏掉最后一份会重新选中旧镜像。
 
@@ -60,7 +67,7 @@
 
 1. 既有网关在 /opt/roadbook/preview/gateway，续期仍由 roadbook-preview-certbot.timer 和原网关容器处理。现网 Compose 已合入生产网络。若从原始模板重建，应将 compose.preview-gateway.yml 与 compose.gateway.override.yml 合并，先验证网络。单独应用旧模板会断开生产入口。
 2. 在生产执行目录以 umask 077 生成配置。render-gateway.py 从两端运行容器取得四个路由前缀并检查冲突，配合上级的 nginx.shared-ip.conf.example 生成 gateway.conf。前缀只用于分流，后端校验完整凭据。密钥轮换、容器名称变化须同步更新分流。不要打印生成文件。
-3. 网关使用单文件绑定。预验 Nginx 配置通过后保留原文件和挂载点，写入现网 nginx.conf，执行 nginx -t，成功再平滑重载。验收两端 context、session、四个密码入口及来源隔离。避免将旧预览专用 nginx.conf 或旧续期配置覆盖到现网。
+3. 网关使用单文件绑定。预验 Nginx 配置通过后保留原文件和挂载点，写入现网 nginx.conf，执行 nginx -t，成功再平滑重载。验收两端 context、session、邮箱发码与验证、Google、退出和来源隔离。确认白名单以外的认证路径不转发。避免将旧预览专用 nginx.conf 或旧续期配置覆盖到现网。
 4. 上线前配置副本位于 /var/lib/roadbook/production/rollback。仅在授权回退时使用。回退到旧 Vercel 版本或预览专用网关会再次中断正式登录，应先评估影响。rollback-gateway.sh 只恢复入口配置和 Compose 文件，未断开当前网络。保留生产卷和备份，不覆盖数据库。
 
 ## 备份与演练

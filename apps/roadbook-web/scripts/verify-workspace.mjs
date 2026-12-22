@@ -13,6 +13,15 @@ const bundles = await build({
 const assets = new Map([bundles].flat().flatMap(b => b.output).map(item => ["/"+item.fileName,item]));
 const entry = [...assets.keys()].find(path => assets.get(path).isEntry);
 const style = [...assets.keys()].find(path => path.endsWith(".css"));
+async function loginWithEmailCode(page) {
+  const dialog = page.getByRole("dialog", { name: "登录 Roadbook" });
+  await dialog.getByRole("combobox", { name: "邮箱" }).fill("receiver@example.com");
+  await dialog.getByRole("button", { name: "获取验证码" }).click();
+  await dialog.getByText("验证码已发送，请查收邮件。").waitFor();
+  await dialog.getByLabel("邮箱验证码").fill("386241");
+  await dialog.getByRole("button", { name: "登录", exact: true }).click();
+}
+
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   const shareOnly = process.argv.includes("--share-only");
@@ -43,7 +52,10 @@ try {
       if (url.pathname === "/api/auth/context") return route.fulfill({json:{ csrf:"csrf", nonce:"test", emailEnabled:true, googleClientId:null }});
       if (url.pathname === "/api/auth/session") return route.fulfill({json:{account}});
       if (url.pathname === "/api/shared-routes") return route.fulfill({json:{version:3, content, allowFork:true, sharerAlias:"旅行者 A7D302"}});
-      if (url.pathname === "/api/auth/password/login") {
+      if (url.pathname === "/api/auth/email/code") {
+        return route.fulfill({json:{challengeId:"test", expiresAt:Date.now()+300000, resendAt:Date.now()+60000, deliveryStatus:"sent"}});
+      }
+      if (url.pathname === "/api/auth/email/verify") {
         account = {id:"receiver", displayName:"接收者"};
         return route.fulfill({json:{account}});
       }
@@ -296,10 +308,7 @@ try {
       await checkPanel('section[aria-label="分享路线"]');
       if (width === 390 || width === 1366) {
         await button("保存到我的路线").click();
-        await page.getByRole("radio", {name:"密码登录"}).click();
-        await page.locator('input[type="email"]').fill("receiver@example.com");
-        await page.locator('input[type="password"]').fill("Example-Only-123");
-        await button("登录").click();
+        await loginWithEmailCode(page);
       } else {
         account = {id:"receiver", displayName:"接收者"};
         await page.reload();
@@ -359,10 +368,7 @@ try {
           return route.fulfill({json:{id:"active",version:1}});
         });
         await button("登录账号").click();
-        await page.getByRole("radio", {name:"密码登录"}).click();
-        await page.locator('input[type="email"]').fill("receiver@example.com");
-        await page.locator('input[type="password"]').fill("Example-Only-123");
-        await button("登录").click();
+        await loginWithEmailCode(page);
         await page.locator(".route-preferences__guest").waitFor({state:"hidden"});
         await page.waitForFunction(() => Object.keys(localStorage).some(key =>
           key.startsWith("roadbook:account-routes:") && JSON.parse(localStorage.getItem(key)).remoteId === "active"));

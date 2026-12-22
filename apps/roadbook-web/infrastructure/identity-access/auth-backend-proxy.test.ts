@@ -53,7 +53,15 @@ describe("Web 认证转发", () => {
   });
 });
 
-it.each(["password/login", "password/register", "password/verify-reset", "password/reset"])("只转发已声明的密码 POST %s，保留 CSRF 和不可缓存策略", async action => {
+it.each(["password/login", "password/register", "password/verify-reset", "password/reset"])("不转发已下线的 %s", async action => {
+  const transport = vi.fn();
+  const proxy = createAuthBackendProxy(env, transport);
+  const result = await proxy(new Request("https://qqmap.app/", { method: "POST" }), action);
+  expect(result.status).toBe(404);
+  expect(transport).not.toHaveBeenCalled();
+});
+
+it.each(["email/code", "email/verify", "google", "logout"])("只转发已声明的 POST %s，保留 CSRF 和不可缓存策略", async action => {
   const transport = vi.fn().mockResolvedValue(Response.json({ ok: true }));
   const proxy = createAuthBackendProxy(env, transport);
   const headers = { "x-vercel-forwarded-for": "127.0.0.1", "x-auth-csrf": "test-csrf", "content-type": "application/json" };

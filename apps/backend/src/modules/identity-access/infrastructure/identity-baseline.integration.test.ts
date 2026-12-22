@@ -146,49 +146,10 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("新基线跨�
     const ended = await fetch(`${base}/api/auth/session`, { headers: { ...gateway, cookie } });
     expect(await ended.json()).toEqual({ account: null });
   });
-  it("密码注册要求专用挑战，重置许可只能消费一次并撤销存量会话", async () => {
-    const gateway = { "x-roadbook-gateway-key": key, "x-roadbook-client-ip": "127.0.0.1" };
-    const context = await fetch(`${base}/api/auth/context`, { headers: gateway });
-    const { csrf } = await context.json() as { csrf: string };
-    const cookie = context.headers.getSetCookie()[0].split(";")[0];
-    const post = (path: string, body: unknown) => fetch(`${base}/api/auth/${path}`, {
-      method: "POST", headers: { ...gateway, origin: "http://localhost:3000", cookie, "content-type": "application/json", "x-auth-csrf": csrf },
-      body: JSON.stringify(body),
-    });
-    const email = "register@example.com";
-    const password = "test-password-0123";
-    const issued = await post("email/code", { email, purpose: "register" });
-    const { challengeId } = await issued.json() as { challengeId: string };
-    const code = sent.get(email);
-    expect((await post("email/verify", { challengeId, code })).status).toBe(400);
-    expect((await post("password/register", { challengeId, code, password, confirmation: "mismatch" })).status).toBe(400);
-    const registered = await post("password/register", { challengeId, code, password, confirmation: password });
-    expect(registered.status).toBe(200);
-    expect((await post("password/login", { email, password: "wrong" })).status).toBe(400);
-    const login = await post("password/login", { email, password });
-    expect(login.status).toBe(200);
-    expect(await login.json()).toEqual(await registered.json());
-
-    // 独立的验证码用户，模拟已有无密码凭据，不绕过发信冷却。
-    const resetEmail = "reset@example.com";
-    const value = { ...challenge(), emailHash: crypto.digest("email", resetEmail), emailCiphertext: crypto.encrypt(resetEmail) };
-    await insert(value);
-    const prior = proof();
-    const owner = await repository.consumeEmailChallenge(value.id, value.browserHash, value.codeDigest, prior);
-    await setup.query("UPDATE identity.identity_email_challenge SET created_at = now() - interval '2 minutes' WHERE id = $1", [value.id]);
-    const start = await post("email/code", { email: resetEmail, purpose: "reset" });
-    const data = await start.json() as { challengeId: string };
-    const verification = { challengeId: data.challengeId, code: sent.get(resetEmail) };
-    expect((await post("email/verify", verification)).status).toBe(400);
-    const authorized = await post("password/verify-reset", verification);
-    expect(authorized.status).toBe(200);
-    expect(authorized.headers.getSetCookie()).toHaveLength(0);
-    expect((await post("password/verify-reset", verification)).status).toBe(400);
-    const { ticket } = await authorized.json() as { ticket: string };
-    const reset = { challengeId: data.challengeId, ticket, password, confirmation: password };
-    const responses = await Promise.all([post("password/reset", reset), post("password/reset", reset)]);
-    expect(responses.map(response => response.status).sort()).toEqual([200, 400]);
-    expect(await repository.findSession(prior.tokenHash)).toBeNull();
-    expect(await (await post("password/login", { email: resetEmail, password })).json()).toEqual({ account: owner });
+  it("已移除的认证路由不再进入 Nest 控制器", async () => {
+    for (const action of ["password/login", "password/register", "password/verify-reset", "password/reset"]) {
+      const response = await fetch(base + "/api/auth/" + action, { method: "POST" });
+      expect(response.status).toBe(404);
+    }
   });
 });

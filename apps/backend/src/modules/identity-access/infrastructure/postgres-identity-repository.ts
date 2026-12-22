@@ -1,7 +1,7 @@
 import { supportsGoogleEmail } from "./google-email-storage";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import { AuthError, MAX_CODE_ATTEMPTS, type Account, type EmailPurpose } from "../domain/model";
+import { AuthError, MAX_CODE_ATTEMPTS, type Account } from "../domain/model";
 import type { IdentityRepository, SessionProof } from "../domain/ports";
 import { constantTimeEqual, type ReadMaskedEmail } from "./cryptography";
 
@@ -56,22 +56,20 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
   interface ChallengeRow {
     email_lookup_hmac: string;
     email_ciphertext: string;
-    purpose: EmailPurpose;
     browser_hash: string;
     code_digest: string;
-    reset_token_hash: string | null;
     status: string;
     attempt_count: number;
     expired: boolean;
   }
-  async function withCode<T>(id: string, browserHash: string, codeDigest: string, purpose: EmailPurpose,
+  async function withCode<T>(id: string, browserHash: string, codeDigest: string,
     work: (connection: PoolClient, row: ChallengeRow) => Promise<T>): Promise<T> {
     const result = await transaction(async connection => {
-      const query = await connection.query<ChallengeRow>("SELECT email_lookup_hmac, email_ciphertext, purpose, reset_token_hash, browser_hash, code_digest, status, attempt_count, expires_at <= clock_timestamp() AS expired FROM identity.identity_email_challenge WHERE id = $1 FOR UPDATE", [id]);
+      const query = await connection.query<ChallengeRow>("SELECT email_lookup_hmac, email_ciphertext, browser_hash, code_digest, status, attempt_count, expires_at <= clock_timestamp() AS expired FROM identity.identity_email_challenge WHERE id = $1 FOR UPDATE", [id]);
       const challenge = query.rows[0];
-      if (!challenge || challenge.purpose !== purpose || !constantTimeEqual(challenge.browser_hash, browserHash)) return { error: "invalid-code" as const };
+      if (!challenge || !constantTimeEqual(challenge.browser_hash, browserHash)) return { error: "invalid-code" as const };
       if (challenge.status === "locked") return { error: "attempt-limit" as const };
-      if (challenge.reset_token_hash || challenge.expired || !["pending", "sent", "unknown"].includes(challenge.status)) return { error: "expired" as const };
+      if (challenge.expired || !["pending", "sent", "unknown"].includes(challenge.status)) return { error: "expired" as const };
       if (!constantTimeEqual(challenge.code_digest, codeDigest)) {
         const attempts = challenge.attempt_count + 1;
         await connection.query("UPDATE identity.identity_email_challenge SET attempt_count = $2::integer, status = CASE WHEN $2::integer >= $3::integer THEN 'locked' ELSE status END WHERE id = $1", [id, attempts, MAX_CODE_ATTEMPTS]);
@@ -85,7 +83,7 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
     return result.value as T;
   }
   const consume = (connection: PoolClient, id: string) => connection.query(
-    "UPDATE identity.identity_email_challenge SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP, reset_token_hash = NULL WHERE id = $1", [id]);
+    "UPDATE identity.identity_email_challenge SET status = 'consumed', consumed_at = CURRENT_TIMESTAMP WHERE id = $1", [id]);
   const touch = (connection: PoolClient, userId: string) => connection.query(
     "UPDATE identity.identity_email_credential SET last_authenticated_at = CURRENT_TIMESTAMP WHERE user_id = $1", [userId]);
 
@@ -98,70 +96,25 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
         const budget = await connection.query("INSERT INTO identity.identity_email_budget (budget_day, reserved_count) VALUES ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date, 1) ON CONFLICT (budget_day) DO UPDATE SET reserved_count = identity.identity_email_budget.reserved_count + 1 WHERE identity.identity_email_budget.reserved_count < $1 RETURNING reserved_count", [dailyLimit]);
         if (!budget.rowCount) throw new AuthError("rate-limited", 3600);
         await connection.query("UPDATE identity.identity_email_challenge SET status = 'superseded' WHERE email_lookup_hmac = $1 AND status IN ('pending', 'sent', 'unknown')", [challenge.emailHash]);
-        await connection.query("INSERT INTO identity.identity_email_challenge (id, email_lookup_hmac, email_ciphertext, browser_hash, code_digest, expires_at, purpose) VALUES ($1, $2, $3, $4, $5, $6, $7)", [challenge.id, challenge.emailHash, challenge.emailCiphertext, challenge.browserHash, challenge.codeDigest, challenge.expiresAt, challenge.purpose ?? "login"]);
+        await connection.query("INSERT INTO identity.identity_email_challenge (id, email_lookup_hmac, email_ciphertext, browser_hash, code_digest, expires_at) VALUES ($1, $2, $3, $4, $5, $6)", [challenge.id, challenge.emailHash, challenge.emailCiphertext, challenge.browserHash, challenge.codeDigest, challenge.expiresAt]);
       });
     },
     async finishEmailDelivery(id, status) {
       await pool.query("UPDATE identity.identity_email_challenge SET status = $2 WHERE id = $1 AND status = 'pending'", [id, status]);
     },
-    async consumeEmailChallenge(id, browserHash, codeDigest, proof, registrationHash) {
-      return withCode(id, browserHash, codeDigest, registrationHash ? "register" : "login", async (connection, challenge) => {
+    async consumeEmailChallenge(id, browserHash, codeDigest, proof) {
+      return withCode(id, browserHash, codeDigest, async (connection, challenge) => {
         const existing = await connection.query<{ user_id: string }>("SELECT user_id FROM identity.identity_email_credential WHERE email_lookup_hmac = $1", [challenge.email_lookup_hmac]);
-        if (existing.rowCount && registrationHash) throw new AuthError("account-exists");
         const userId = existing.rows[0]?.user_id ?? await createUser(connection, "旅行者");
         if (!existing.rowCount) {
           await connection.query(`INSERT INTO identity.identity_email_credential
-            (id, user_id, email_lookup_hmac, email_ciphertext, password_hash) VALUES ($1, $2, $3, $4, $5)`,
-            [randomUUID(), userId, challenge.email_lookup_hmac, challenge.email_ciphertext, registrationHash ?? null]);
+            (id, user_id, email_lookup_hmac, email_ciphertext) VALUES ($1, $2, $3, $4)`,
+            [randomUUID(), userId, challenge.email_lookup_hmac, challenge.email_ciphertext]);
         }
         await touch(connection, userId);
         const account = await issueSession(connection, userId, proof);
         await consume(connection, id);
         return account;
-      });
-    },
-    async findPasswordHash(emailHash) {
-      const result = await pool.query<{ password_hash: string | null }>(
-        "SELECT password_hash FROM identity.identity_email_credential WHERE email_lookup_hmac = $1", [emailHash]);
-      return result.rows[0]?.password_hash ?? null;
-    },
-    async loginPassword(emailHash, expectedHash, proof) {
-      return transaction(async connection => {
-        // 慢哈希在事务外验证，签发会话前持锁复核，避免重置后旧密码仍能登录。
-        await lock(connection, `credential:${emailHash}`);
-        const result = await connection.query<{ user_id: string }>(
-          "SELECT user_id FROM identity.identity_email_credential WHERE email_lookup_hmac = $1 AND password_hash = $2 FOR UPDATE",
-          [emailHash, expectedHash]);
-        if (!result.rows[0]) throw new AuthError("password-required");
-        const userId = result.rows[0].user_id;
-        await touch(connection, userId);
-        return issueSession(connection, userId, proof);
-      });
-    },
-    async authorizeReset(id, browserHash, codeDigest, ticketHash) {
-      await withCode(id, browserHash, codeDigest, "reset", async (connection, challenge) => {
-        const found = await connection.query(`SELECT c.user_id FROM identity.identity_email_credential c
-          JOIN identity.identity_user u ON u.id = c.user_id WHERE c.email_lookup_hmac = $1 AND u.status = 'active'`, [challenge.email_lookup_hmac]);
-        if (!found.rowCount) throw new AuthError("no-account");
-        // 验证码仅可换取一次重置许可，不签发会话。再次发码会使此许可同时失效。
-        await connection.query("UPDATE identity.identity_email_challenge SET reset_token_hash = $2 WHERE id = $1", [id, ticketHash]);
-      });
-    },
-    async resetPassword(id, browserHash, ticketHash, passwordHash) {
-      await transaction(async connection => {
-        const result = await connection.query<{ email_lookup_hmac: string }>(`SELECT email_lookup_hmac FROM identity.identity_email_challenge
-          WHERE id = $1 AND purpose = 'reset' AND browser_hash = $2 AND reset_token_hash = $3
-          AND status IN ('pending','sent','unknown') AND expires_at > clock_timestamp() FOR UPDATE`, [id, browserHash, ticketHash]);
-        const emailHash = result.rows[0]?.email_lookup_hmac;
-        if (!emailHash) throw new AuthError("expired");
-        await lock(connection, `credential:${emailHash}`);
-        const owner = await connection.query<{ user_id: string }>(`SELECT c.user_id FROM identity.identity_email_credential c
-          JOIN identity.identity_user u ON u.id = c.user_id WHERE c.email_lookup_hmac = $1 AND u.status = 'active' FOR UPDATE`, [emailHash]);
-        const userId = owner.rows[0]?.user_id;
-        if (!userId) throw new AuthError("forbidden");
-        await connection.query("UPDATE identity.identity_email_credential SET password_hash = $2 WHERE user_id = $1", [userId, passwordHash]);
-        await connection.query("UPDATE identity.identity_auth_session SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
-        await consume(connection, id);
       });
     },
     async loginGoogle(subject, displayName, proof, email) {

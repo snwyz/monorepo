@@ -2,10 +2,28 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { authBrowserClient } from "@/infrastructure/identity-access/auth-browser-client";
 import { AccountAccessProvider, AccountEntry } from "./account-entry";
+import * as loginFormLoader from "./login-form-loader";
 
 afterEach(() => vi.restoreAllMocks());
 
+it("游客双入口只排一次预取，不提前访问认证上下文，点击取消空闲任务", async () => {
+  const cancel = vi.fn();
+  const schedule = vi.spyOn(loginFormLoader, "scheduleLoginFormPreload").mockReturnValue(cancel);
+  vi.spyOn(authBrowserClient, "session").mockResolvedValue({ account: null });
+  const context = vi.spyOn(authBrowserClient, "context");
+  render(<AccountAccessProvider>
+    <AccountEntry placement="toolbar" />
+    <AccountEntry placement="mobile" />
+  </AccountAccessProvider>);
+  expect(schedule).not.toHaveBeenCalled();
+  await waitFor(() => expect(schedule).toHaveBeenCalledTimes(1));
+  expect(context).not.toHaveBeenCalled();
+  fireEvent.click(screen.getAllByRole("button", { name: "登录账号" })[0]);
+  expect(cancel).toHaveBeenCalledTimes(1);
+});
+
 it("桌面和手机入口共享会话，仅桌面展示路线头像，退出后同步复原", async () => {
+  const schedule = vi.spyOn(loginFormLoader, "scheduleLoginFormPreload").mockReturnValue(undefined);
   const session = vi.spyOn(authBrowserClient, "session").mockResolvedValue({
     account: { id: "sample", displayName: "旅行者" },
   });
@@ -22,6 +40,7 @@ it("桌面和手机入口共享会话，仅桌面展示路线头像，退出后�
 
   const [desktop, mobile] = await screen.findAllByRole("button", { name: "账号：旅行者" });
   expect(session).toHaveBeenCalledTimes(1);
+  expect(schedule).not.toHaveBeenCalled();
   expect(desktop).toHaveTextContent("旅行者");
   expect(desktop.querySelector("svg circle")).toBeTruthy();
   expect(mobile.querySelectorAll("svg")).toHaveLength(1);

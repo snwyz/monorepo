@@ -1,40 +1,29 @@
 .field { min-width: 0; display: grid; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 500; }
-.row { display: flex; align-items: center; justify-content: space-between; }
-.row button { font-size: 13px; padding: 9px 0; margin: -9px 0; }
-.control, .digits span {
+.control {
   display: flex; align-items: center; min-width: 0; border-radius: 15px;
   background: rgb(255 255 255 / .72); border: 1px solid var(--glass-control-border); box-shadow: inset 0 1px 1px #fff;
 }
 .control { gap: 10px; padding: 0 12px; min-height: 46px; }
-.control:focus-within, .digits:focus-within span[data-active="true"],
-.digits:focus-within:not(:has([data-active="true"])) { outline: 2px solid var(--rb-color-focus); outline-offset: 1px; }
+.control:focus-within { outline: 2px solid var(--rb-color-focus); outline-offset: 1px; }
 .control input {
   width: 100%; min-width: 0; flex: 1; height: 44px; padding: 0; color: var(--rb-color-ink);
   background: transparent; border: 0; font-size: 16px; font-weight: 400; line-height: 22px;
 }
 .control input:focus-visible { outline: none; }
 .control input::placeholder { color: #64696f; opacity: 1; }
-.control input[type="password"] { letter-spacing: 2px; }
-.control input::placeholder { letter-spacing: normal; }
 .control svg { width: 19px; height: 19px; stroke-width: 1.7; color: #64696f; flex: none; }
-.eye { width: 44px; height: 44px; display: grid; place-items: center; margin-right: -10px; }
 .resend { font-size: 14px; line-height: 20px; min-height: 44px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .control .resend { position: relative; padding-left: 12px; }
 .control .resend::before { content: ""; width: 1px; height: 18px; background: #4a535c40; position: absolute; top: 13px; left: 0; }
 .resend:disabled { color: #555b62; cursor: default; }
-.resend:hover:enabled, .row button:hover { text-decoration: underline; }
-.verification { display: grid; gap: 8px; text-align: center; min-width: 0; }
-.digits { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(5px, 1.8vw, 10px); position: relative; border-radius: 12px; }
-.digits span { justify-content: center; height: 54px; border-radius: 12px; font-size: 24px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.digits input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; }
+.resend:hover:enabled { text-decoration: underline; }
 @media (max-width: 760px) {
-  .control:focus-within, .digits:focus-within span[data-active="true"],
-  .digits:focus-within:not(:has([data-active="true"])) { outline-offset: -2px; }
+  .control:focus-within { outline-offset: -2px; }
 }
 @media (max-width: 360px) {
   .control { gap: 6px; padding-inline: 9px; }
   .resend { font-size: 13px; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .control, .digits span { background: Canvas; border-color: CanvasText; }
+  .control { background: Canvas; border-color: CanvasText; }
 }

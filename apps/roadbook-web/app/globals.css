@@ -1,5 +1,10 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "tw-animate-css";
+
+/* 只从界面源码提取工具类，避免将无关文件中的字节识别为任意值。 */
+@source "./**/*.{ts,tsx}";
+@source "../components/**/*.{ts,tsx}";
+@source "../lib/**/*.{ts,tsx}";
 
 @theme inline {
   --font-sans: var(--rb-font-sans);
@@ -68,6 +73,8 @@ body { background: var(--rb-color-canvas); color: var(--rb-color-text); font-fam
 button, input, select { font: inherit; }
 button, select { cursor: pointer; }
 button:disabled, select:disabled { cursor: not-allowed; }
+/* 等待内容时焦点可暂留在容器上，内部控件保留键盘焦点提示。 */
+dialog[data-slot="native-dialog"]:focus { outline: none; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--rb-color-focus); outline-offset: 2px; }
 @media (forced-colors: active) {
   :root { --rb-color-focus: Highlight; }

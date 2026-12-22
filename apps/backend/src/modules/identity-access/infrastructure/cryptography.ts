@@ -1,4 +1,3 @@
-import { hashPassword, verifyPassword } from "./password-hasher";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { maskEmail, normalizeEmail } from "../domain/model";
 import type { IdentityCryptography } from "../domain/ports";
@@ -18,7 +17,6 @@ export function createIdentityCryptography(hmacKey: string, encryptionKey: strin
   const key = Buffer.from(encryptionKey, "hex");
   const readEmail = createVerifiedEmailReader(encryptionKey, digest);
   return {
-    hashPassword, verifyPassword,
     randomToken: () => randomBytes(32).toString("base64url"),
     randomCode: () => randomInt(0, 1_000_000).toString().padStart(6, "0"),
     randomId: randomUUID,

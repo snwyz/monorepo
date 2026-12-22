@@ -1,6 +1,7 @@
 "use client";
 
 import { ActionContent } from "@/components/ui/mobius-loader";
+import { NativeDialog } from "@/components/ui/native-dialog";
 import { Link2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DrivingRoute, WebMapProvider } from "@roadbook/map/web";
@@ -95,7 +96,7 @@ export default function RouteShareDialog({ plan, route, onRetry, provider, inclu
   }, []);
 
   return (
-    <dialog ref={dialog} className={styles.dialog} aria-label="分享路线" data-sheet-gesture-ignore
+    <NativeDialog ref={dialog} className={styles.dialog} aria-label="分享路线" data-sheet-gesture-ignore
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => {
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
@@ -117,6 +118,6 @@ export default function RouteShareDialog({ plan, route, onRetry, provider, inclu
         </>}
         {error && <p className={styles.feedback} role="alert">{error}</p>}
       </RouteShareCard>
-    </dialog>
+    </NativeDialog>
   );
 }

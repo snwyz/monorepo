@@ -48,7 +48,6 @@ model IdentityEmailCredential {
   userId              String   @unique(map: "uq_identity_email_credential_user") @map("user_id") @db.Uuid
   emailLookupHmac     String   @unique(map: "uq_identity_email_credential_email") @map("email_lookup_hmac") @db.VarChar(64)
   emailCiphertext     String   @map("email_ciphertext") @db.VarChar(768)
-  passwordHash        String?  @map("password_hash") @db.VarChar(128)
   verifiedAt          DateTime @default(now()) @map("verified_at") @db.Timestamptz
   lastAuthenticatedAt DateTime @default(now()) @map("last_authenticated_at") @db.Timestamptz
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -79,8 +78,6 @@ model IdentityEmailChallenge {
   emailLookupHmac String   @map("email_lookup_hmac") @db.VarChar(64)
   emailCiphertext String   @map("email_ciphertext") @db.VarChar(768)
   browserHash     String   @map("browser_hash") @db.VarChar(64)
-  purpose         String   @default("login") @db.VarChar(16)
-  resetTokenHash  String?  @map("reset_token_hash") @db.VarChar(64)
   codeDigest      String   @map("code_digest") @db.VarChar(64)
   status          String   @default("pending") @db.VarChar(24)
   attemptCount    Int      @default(0) @map("attempt_count")

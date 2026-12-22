@@ -7,6 +7,7 @@ import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/compone
 import { RouteAvatar } from "./route-avatar";
 import styles from "./account-entry.module.css";
 import { AccountLoginDialog } from "./account-login-dialog";
+import { scheduleLoginFormPreload } from "./login-form-loader";
 
 const mobileQuery = "(max-width: 760px)";
 function subscribeLoginLayout(onChange: () => void) {
@@ -32,6 +33,9 @@ export function AccountAccessProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const activeAttempt = useRef(0);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!checking && !account && !open) return scheduleLoginFormPreload();
+  }, [checking, account, open]);
   const mobile = useSyncExternalStore(subscribeLoginLayout, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
   const loginInSheet = open && mobile;
   const [notice, setNotice] = useState("");

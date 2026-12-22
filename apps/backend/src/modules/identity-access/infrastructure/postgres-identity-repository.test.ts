@@ -19,7 +19,7 @@ function fixture(challenge: Record<string, unknown>, emailFields: Partial<typeof
   const connection = { query, release: vi.fn() };
   return { repository: createPostgresIdentityRepository({ connect: vi.fn().mockResolvedValue(connection), query } as unknown as Pool, crypto.readMaskedEmail), statements, query, connection };
 }
-const validChallenge = { purpose: "login", email_lookup_hmac: "email", email_ciphertext: "encrypted", browser_hash: "browser", code_digest: "correct", status: "sent", attempt_count: 0, expired: false };
+const validChallenge = { email_lookup_hmac: "email", email_ciphertext: "encrypted", browser_hash: "browser", code_digest: "correct", status: "sent", attempt_count: 0, expired: false };
 const proof = { tokenHash: "token-hash", proofHash: "proof", expiresAt: new Date(Date.now() + 100000) };
 describe("PostgreSQL 事务边界", () => {
   it("错误次数必须提交，第五次锁定；返回错误不回滚计数", async () => {
@@ -57,19 +57,6 @@ describe("PostgreSQL 事务边界", () => {
   });
 });
 
-it("验证注册挑战不能覆盖已有邮箱凭据", async () => {
-  const f = fixture({ ...validChallenge, purpose: "register" });
-  await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof, "new-hash")).rejects.toMatchObject({ code: "account-exists" });
-  expect(f.statements.some(({ sql }) => sql.includes("UPDATE identity.identity_email_credential"))).toBe(false);
-});
-it("重置许可不能跨浏览器签发或重复兑换", async () => {
-  for (const overrides of [{ browser_hash: "other" }, { reset_token_hash: "used" }, { purpose: "login" }]) {
-    const f = fixture({ ...validChallenge, purpose: "reset", ...overrides });
-    await expect(f.repository.authorizeReset("id", "browser", "correct", "ticket")).rejects.toThrow();
-    expect(f.statements.some(({ sql }) => sql.includes("SET reset_token_hash"))).toBe(false);
-  }
-});
-
 describe("账号邮箱投影", () => {
   it.each([["a", "•••"], ["ab", "a•••"], ["abc", "ab•••"], ["abc+tag", "ab•••"]])(
     "只展示安全长度的前缀 %s", (local, prefix) => {
@@ -78,11 +65,24 @@ describe("账号邮箱投影", () => {
     },
   );
 
-  it("密码登录和会话刷新使用同一份账号投影", async () => {
+  it("首次验证自动建号，新凭据与会话使用同一用户 ID", async () => {
     const f = fixture(validChallenge);
-    const account = await f.repository.loginPassword(credential.email_lookup_hmac, "hash", proof);
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => {
+      const result = await original(sql, args);
+      if (sql.includes("SELECT user_id FROM identity.identity_email_credential")) return { rows: [], rowCount: 0 };
+      if (sql.includes("SELECT u.id, u.display_name")) {
+        return { rows: [{ id: String(args?.[0]), display_name: "旅行者", status: "active", ...credential }], rowCount: 1 };
+      }
+      return result;
+    });
+    const account = await f.repository.consumeEmailChallenge("id", "browser", "correct", proof);
+    const inserted = (table: string) => f.statements.find(({ sql }) => sql.includes("INSERT INTO identity." + table))?.args;
     expect(account.maskedEmail).toBe("ya•••@example.com");
-    expect(await f.repository.findSession(proof.tokenHash)).toEqual(account);
+    expect(inserted("identity_user")?.[0]).toBe(account.id);
+    expect(inserted("identity_email_credential")).toEqual([expect.any(String), account.id, "email", "encrypted"]);
+    expect(inserted("identity_auth_session")?.[1]).toBe(account.id);
+    expect(f.statements.at(-1)?.sql).toBe("COMMIT");
   });
 
   it("凭据缺失、认证标签损坏或摘要不符时只返回昵称与 ID", async () => {
