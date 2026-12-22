@@ -55,6 +55,10 @@ function createProxy(routes: boolean, env: NodeJS.ProcessEnv, transport: typeof 
       if (!ip || !isIP(ip)) return unavailable("trusted-client-ip");
       const headers = new Headers({ "x-roadbook-gateway-key": key, "x-roadbook-client-ip": ip });
       const routeHeaders = routes ? ["idempotency-key", "x-route-share", "x-route-actor"] : [];
+      if (!routes && (action === "email/verify" || action === "google")) {
+        const agent = request.headers.get("user-agent");
+        if (agent) headers.set("user-agent", agent.slice(0, 512));
+      }
       for (const name of [...routeHeaders, "cookie", "origin", "content-type", "x-auth-csrf", "sec-fetch-site"]) {
         const value = request.headers.get(name);
         if (value !== null) headers.set(name, value);

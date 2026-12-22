@@ -114,6 +114,7 @@ export function Save({
   disabled?: boolean;
 }) {
   const api = useApi();
+  const revoke = edit.entity === "device";
   const production = useContext(SessionContext).environment === "production";
   const [preview, set] = useState<Preview>();
   const [busy, loading] = useState(false);
@@ -124,7 +125,7 @@ export function Save({
     try {
       if (preview) {
         await api({ action: "commit", ticket: preview.ticket, confirmation: phrase });
-        message.success("变更已保存");
+        message.success(revoke ? "已撤销该设备的登录会话" : "变更已保存");
         set(undefined);
         saved();
       } else {
@@ -140,16 +141,16 @@ export function Save({
   }
   return (
     <>
-      <Button type="primary" danger={production} loading={busy} onClick={submit} disabled={disabled}>
-        预览变更
+      <Button type={revoke ? "default" : "primary"} danger={production || revoke} loading={busy} onClick={submit} disabled={disabled}>
+        {revoke ? "强制下线" : "预览变更"}
       </Button>
       <Modal
         title={(production ? "生产环境" : "本地开发") + " · 确认变更"}
         open={!!preview}
-        okText={production ? "保存到生产环境" : "确认保存"}
+        okText={revoke ? "确认下线" : production ? "保存到生产环境" : "确认保存"}
         cancelText="取消"
         confirmLoading={busy}
-        okButtonProps={{ danger: production, disabled: production && phrase !== "确认生产" }}
+        okButtonProps={{ danger: production || revoke, disabled: production && phrase !== "确认生产" }}
         onCancel={() => !busy && set(undefined)}
         onOk={submit}
       >

@@ -92,23 +92,61 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("新基线跨�
     expect((await pool.query("SELECT attempt_count,status FROM identity.identity_email_challenge WHERE id=$1", [value.id])).rows[0]).toEqual({ attempt_count: 5, status: "locked" });
     await expect(repository.consumeEmailChallenge(value.id, value.browserHash, value.codeDigest, proof())).rejects.toMatchObject({ code: "attempt-limit" });
   });
-  it("存量 Google 身份补存、重复证明回滚、按邮箱查询均不创建邮箱登录凭据", async () => {
+  function contact(email: string) {
+    return { lookup: crypto.digest("google-email", email), credentialHash: crypto.digest("email", email),
+      gmail: email.endsWith("@gmail.com"), ciphertext: crypto.encrypt(email) };
+  }
+  it.each(["邮箱优先", "Google 优先", "同时登录"])("%s 时只创建一个账号，凭据与 Google 分别校验", async order => {
+    const email = randomUUID() + "@gmail.com";
+    const google = contact(email);
     const subject = randomUUID();
-    const email = "google-contact@example.com";
-    const contact = (value: string) => ({ lookup: crypto.digest("google-email", value), ciphertext: crypto.encrypt(value) });
-    const account = await repository.loginGoogle(subject, "合成身份", proof());
-    const second = proof();
-    await repository.loginGoogle(subject, "合成身份", second, contact(email));
-    await expect(repository.loginGoogle(subject, "合成身份", second, contact("other@example.com"))).rejects.toMatchObject({ code: "expired" });
+    const value = { ...challenge(), emailHash: google.credentialHash, emailCiphertext: crypto.encrypt(email) };
+    await insert(value);
+    const byGoogle = () => repository.loginGoogle(subject, "合成身份", proof(), google);
+    const byCode = () => repository.consumeEmailChallenge(value.id, value.browserHash, value.codeDigest, proof());
+    const [first, second] = order === "同时登录" ? await Promise.all([byCode(), byGoogle()])
+      : order === "邮箱优先" ? [await byCode(), await byGoogle()] : [await byGoogle(), await byCode()];
+    expect(first.id).toBe(second.id);
     const directory = createDirectory("1".repeat(64), "2".repeat(64));
     const result = await directory(setup, { action: "find", reveal: false }, email);
-    expect(result.记录.map(user => user.id)).toEqual([account.id]);
-    expect(JSON.stringify(result)).toContain("go•••@example.com");
-    expect((await setup.query("SELECT 1 FROM identity.identity_email_credential WHERE user_id = $1", [account.id])).rowCount).toBe(0);
+    expect(result.记录.map(user => user.id)).toEqual([first.id]);
+    expect(JSON.stringify(result)).not.toContain(email);
+    await expect(repository.loginGoogle(randomUUID(), "新身份", proof(), google)).rejects.toMatchObject({ code: "identity-conflict" });
+    await expect(repository.loginGoogle(subject, "合成身份", proof(), contact("changed@gmail.com"))).rejects.toMatchObject({ code: "identity-conflict" });
+    expect((await byGoogle()).id).toBe(first.id);
+  });
+  it("旧 Google 账号绑定同一 UUID，重复证明回滚补存，停用后不能登录", async () => {
+    const subject = randomUUID(), user = randomUUID();
+    await setup.query("INSERT INTO identity.identity_user(id,display_name) VALUES ($1,'原账号')", [user]);
+    await setup.query("INSERT INTO identity.identity_external_identity(id,user_id,provider,issuer,subject) VALUES ($1,$2,'google','https://accounts.google.com',$3)", [randomUUID(), user, subject]);
+    const shared = proof();
+    await repository.loginGoogle(subject, "合成身份", shared);
+    const email = contact("legacy@gmail.com");
+    await expect(repository.loginGoogle(subject, "合成身份", shared, email)).rejects.toMatchObject({ code: "expired" });
+    expect((await setup.query("SELECT 1 FROM identity.identity_email_credential WHERE user_id=$1",[user])).rowCount).toBe(0);
+    expect((await repository.loginGoogle(subject, "合成身份", proof(), email)).id).toBe(user);
+    await setup.query("UPDATE identity.identity_user SET status='suspended' WHERE id=$1", [user]);
+    await expect(repository.loginGoogle(subject, "合成身份", proof(), email)).rejects.toMatchObject({ code: "forbidden" });
+  });
+  it("第三方邮箱首次绑定必须验证同邮箱，失败不创建账号，成功只消费一次", async () => {
+    const subject = randomUUID();
+    const email = contact("third-party@example.com");
+    const value = { ...challenge(), emailHash: email.credentialHash, emailCiphertext: email.ciphertext };
+    await insert(value);
+    const verification = { id: value.id, browserHash: value.browserHash, digest: value.codeDigest };
+    const login = () => repository.loginGoogle(subject, "合成身份", proof(), email, verification);
+    await expect(repository.loginGoogle(subject, "合成身份", proof())).rejects.toMatchObject({ code: "google-failed" });
+    await expect(repository.loginGoogle(subject, "合成身份", proof(), email)).rejects.toMatchObject({ code: "google-email-required" });
+    await expect(repository.loginGoogle(subject, "合成身份", proof(), contact("other@example.com"), verification)).rejects.toMatchObject({ code: "invalid-email" });
+    await expect(repository.loginGoogle(subject, "合成身份", proof(), email, { ...verification, digest: digest() })).rejects.toMatchObject({ code: "invalid-code" });
+    expect((await setup.query("SELECT 1 FROM identity.identity_external_identity WHERE subject=$1", [subject])).rowCount).toBe(0);
+    const account = await login();
+    await expect(login()).rejects.toMatchObject({ code: "expired" });
+    expect((await repository.loginGoogle(subject, "合成身份", proof(), email)).id).toBe(account.id);
   });
   it("Google subject并发唯一，重复证明只签发一次", async () => {
-    const subject = randomUUID(); const shared = proof();
-    const results = await Promise.allSettled(Array.from({ length: 8 }, () => repository.loginGoogle(subject, "合成身份", { ...proof(), proofHash: shared.proofHash })));
+    const subject = randomUUID(); const shared = proof(); const email = contact("parallel@gmail.com");
+    const results = await Promise.allSettled(Array.from({ length: 8 }, () => repository.loginGoogle(subject, "合成身份", { ...proof(), proofHash: shared.proofHash }, email)));
     expect(results.filter(value => value.status === "fulfilled")).toHaveLength(1);
     expect((await pool.query("SELECT id FROM identity.identity_external_identity WHERE subject=$1", [subject])).rowCount).toBe(1);
   });

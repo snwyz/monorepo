@@ -58,7 +58,20 @@ describe("身份登录用例", () => {
     expect(call[3].tokenHash).toBe(f.crypto.digest("session", result.token));
     expect(JSON.stringify(call)).not.toContain(result.token);
   });
-  it("Google 仅使用已验证的 subject，不按邮箱合并账号", async () => {
+  it("仅已验证的 Gmail 使用直接关联，其他域名即使包含 gmail.com 也必须补验", async () => {
+    const f = fixture();
+    const id = f.crypto.randomId();
+    f.google.verify.mockResolvedValueOnce({ subject: "google", displayName: "用户", verifiedEmail: "qa@gmail.com" })
+      .mockResolvedValueOnce({ subject: "other", displayName: "用户", verifiedEmail: "qa@gmail.com.test" });
+    await f.service.verifyGoogle("header.payload.signature", "nonce", "ip");
+    await f.service.verifyGoogle("header.payload.signature", "nonce2", "ip", { id, browser: "browser", code: "123456" });
+    const calls = vi.mocked(f.repository.loginGoogle).mock.calls;
+    expect(calls[0][3]?.gmail).toBe(true);
+    expect(calls[1][3]?.gmail).toBe(false);
+    expect(calls[1][4]).toEqual({ id, browserHash: f.crypto.digest("browser", "browser"),
+      digest: f.crypto.digest("email-code", id + ":123456") });
+  });
+  it("Google 传递已验证 subject 及两种独立用途的邮箱摘要，第三方邮箱需补验", async () => {
     const f = fixture();
     f.google.verify.mockResolvedValue({ subject: "subject", displayName: "Google 用户", verifiedEmail: "qauser@example.com" });
     const session = await f.service.verifyGoogle("header.payload.signature", "nonce", "ip");
@@ -66,6 +79,8 @@ describe("身份登录用例", () => {
     expect(f.google.verify).toHaveBeenCalledWith("header.payload.signature", "nonce");
     const call = vi.mocked(f.repository.loginGoogle).mock.calls[0];
     expect(call[0]).toBe("subject");
+    expect(call[3]?.gmail).toBe(false);
+    expect(call[3]?.credentialHash).toBe(f.crypto.digest("email", "qauser@example.com"));
     expect(call[3]?.lookup).toBe(f.crypto.digest("google-email", "qauser@example.com"));
     expect(call[3]?.ciphertext).toMatch(/^v1\./);
     expect(JSON.stringify([call, session])).not.toContain("qauser@example.com");

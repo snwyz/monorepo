@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { Command, Edit, Environment, Point } from "../src/contracts";
+import { localIdentityKeys } from "../server/local-identity-keys";
+import { directory } from "../server/directory";
+import { createIdentityCryptography } from "../server/backend";
 import { adminServer } from "../server/http";
 import { content, editRecord } from "../server/edit";
 import { worker } from "../server/transport";
@@ -170,5 +173,43 @@ describe("本机管理入口", () => {
     expect((await send({ ...commit, confirmation: "确认生产" })).status).toBe(400);
     expect(run).toHaveBeenLastCalledWith("production", expect.objectContaining({ action: "commit", edit }));
     expect(run.mock.calls.filter(([, c]) => c.action === "commit")).toHaveLength(1);
+  });
+});
+
+describe("管理端邮箱展示", () => {
+  it.each(["users", "user"] as const)("查询 %s 直接返回经校验的完整地址，隐藏密文和摘要", async action => {
+    const hmac = "a".repeat(64), key = "b".repeat(64);
+    const crypto = createIdentityCryptography(hmac, key);
+    const address = "traveler@example.invalid";
+    const ciphertext = crypto.encrypt(address);
+    const contacts = [
+      { source: "email", ciphertext, lookup: crypto.digest("email", address) },
+      { source: "google", ciphertext, lookup: crypto.digest("google-email", address) },
+      { source: "email", ciphertext, lookup: "a".repeat(64) },
+      { source: "google", ciphertext: null, lookup: null },
+    ];
+    const db = { query: vi.fn().mockResolvedValueOnce({ rows: [{ enabled: true }] })
+      .mockResolvedValueOnce({ rows: [{ devices: true }] })
+      .mockResolvedValueOnce({ rows: [{ total: 1 }] })
+      .mockResolvedValueOnce({ rows: [{ name: "旅行者", contacts }] }) } as unknown as PoolClient;
+    const result = await directory(db, { action, id: action === "user" ? id : undefined }, 0, hmac, key);
+    const user = result && "rows" in result ? result.rows[0] : result;
+    expect(user?.contacts.map(c => c.address)).toEqual([address, address, "邮箱校验失败", "未保存邮箱"]);
+    expect(JSON.stringify(result)).not.toContain(ciphertext);
+    expect(JSON.stringify(result)).not.toContain(contacts[0].lookup);
+  });
+});
+
+describe("本机后台身份配置", () => {
+  it("普通启动不读取私有文件", async () => {
+    const read = vi.fn();
+    expect(await localIdentityKeys(false, read)).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+  });
+  it("显式配置只提取两把密钥，缺失时不退回开发默认值", async () => {
+    const hmac = "a".repeat(64), encryption = "b".repeat(64);
+    const source = ["AUTH_DATABASE_URL=unused", "AUTH_HMAC_KEY=" + hmac, "AUTH_ENCRYPTION_KEY=" + encryption];
+    expect(await localIdentityKeys(true, async () => source.join("\n"))).toEqual({ hmac, encryption });
+    await expect(localIdentityKeys(true, async () => source[1])).rejects.toThrow("密钥");
   });
 });

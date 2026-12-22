@@ -21,6 +21,7 @@ export const authBrowserClient = {
   send: (email: string, csrf: string, signal: AbortSignal) =>
     request<EmailChallenge>("email/code", { email }, csrf, signal),
   verify: (challengeId: string, code: string, csrf: string, signal?: AbortSignal) => request<{ account: Account }>("email/verify", { challengeId, code }, csrf, signal),
-  google: (credential: string, csrf: string, signal?: AbortSignal) => request<{ account: Account }>("google", { credential }, csrf, signal),
+  google: (credential: string, csrf: string, signal?: AbortSignal, verification?: { challengeId: string; code: string }) =>
+    request<{ account: Account }>("google", { credential, ...verification }, csrf, signal),
   logout: (csrf: string, signal?: AbortSignal) => request<{ account: null }>("logout", {}, csrf, signal),
 };

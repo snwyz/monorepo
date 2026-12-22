@@ -14,10 +14,14 @@ const person = {
   created,
   last: created,
   stamp: "1",
-  sessions: 1,
+  devices: 1,
+  unknownSessions: 1,
   plans: 1,
   shares: 1,
-  contacts: [{ source: "email", address: "tr•••@example.invalid", verified: created }],
+  contacts: [
+    { source: "email", address: "traveler@example.invalid", verified: created },
+    { source: "google", address: "未保存邮箱", verified: null },
+  ],
 };
 const plan = {
   id,
@@ -73,7 +77,8 @@ async function simulate(environment: Environment, q: Command) {
         deleted: empty ? 0 : 326,
         shares: empty ? 0 : 5268,
         active: empty ? 0 : 4917,
-        sessions: empty ? 0 : 1275,
+        devices: empty ? 0 : 1275,
+        unknownSessions: 0,
         googleEnabled: true,
         email: empty ? 0 : 4752,
         google: empty ? 0 : 8448,
@@ -83,10 +88,11 @@ async function simulate(environment: Environment, q: Command) {
           plans: empty ? 0 : dailyPlans[i],
         })),
       };
+    case "devices":
+      assert.equal(q.id, id);
+      return { rows: [{ label: "macOS · Chrome", lastSeen: created, sessions: 2, stamp: "a".repeat(64) }], total: 1 };
     case "users":
       return { rows: [person], total: 1 };
-    case "reveal":
-      return [{ ...person.contacts[0], address: "traveler@example.invalid" }];
     case "plans":
       return { rows: [plan], total: 1 };
     case "history":
@@ -239,9 +245,18 @@ try {
     );
     await search.press("Enter");
     await query;
-    await button("详情").click();
-    await button("查看完整邮箱").click();
     await page.getByText("traveler@example.invalid").waitFor();
+    await page.getByText("已关联此账号").waitFor();
+    await button("详情").click();
+    await page.locator(".detail").getByText("traveler@example.invalid").waitFor();
+    await page.locator(".detail").getByText("已关联此账号").waitFor();
+    assert.equal(await button("查看完整邮箱").count(), 0);
+    await text("macOS · Chrome").waitFor();
+    await text("2 个有效会话").waitFor();
+    await button("强制下线").click();
+    await button("确认下线").click();
+    await text("已撤销该设备的登录会话").waitFor();
+    await button("详情").click();
     await button("关联路线 1").click();
     await button("详情").click();
     await page.getByRole("tab", { name: "历史版本" }).click();
@@ -274,7 +289,7 @@ try {
     await page.getByPlaceholder("请输入「确认生产」").fill("确认生产");
     await button("保存到生产环境").click();
     await page.getByLabel("昵称", { exact: true }).waitFor({ state: "hidden" });
-    assert.deepEqual(submitted, ["local:plan", "local:share", "production:user"]);
+    assert.deepEqual(submitted, ["local:device", "local:plan", "local:share", "production:user"]);
     await button("后端发布").click();
     const versions = page.getByRole("region", { name: "可回滚版本" });
     await versions.getByRole("columnheader", { name: "镜像 ID" }).waitFor();

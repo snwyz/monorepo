@@ -9,7 +9,8 @@ export function offset(q: Query) {
   ensure(Number.isInteger(page) && page >= 1 && page <= 100000);
   if (q.search !== undefined) ensure(typeof q.search === "string" && q.search.length <= 254);
   if (q.owner !== undefined) ensure(typeof q.owner === "string" && uuid.test(q.owner));
-  if (["user", "plan", "share", "history", "reveal"].includes(q.action)) {
+  if (q.action === "devices") ensure(typeof q.id === "string" && uuid.test(q.id));
+  else if (["user", "plan", "share", "history"].includes(q.action)) {
     ensure(typeof q.id === "string" && uuid.test(q.id) && page === 1);
   } else ensure(q.id === undefined);
   if (q.action === "history") ensure(Number.isSafeInteger(q.version) && q.version! > 0);

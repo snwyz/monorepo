@@ -1,18 +1,22 @@
 import { Pool } from "pg";
 import type { Command, Environment } from "../src/contracts";
+import type { LocalIdentityKeys } from "./local-identity-keys";
 import { RouteError } from "./backend";
+import { loginDevices } from "./login-devices";
 import { directory, overview } from "./directory";
 import { editRecord } from "./edit";
 import { planning } from "./planning";
 import { offset, ensure } from "./validation";
 
-export async function execute(environment: Environment, command: Command) {
+export const localDatabaseUrl = "postgresql://roadbook_runtime:rb_runtime_dev_only@127.0.0.1:15432/roadbook_dev";
+
+export async function execute(environment: Environment, command: Command, keys?: LocalIdentityKeys) {
   const local = environment === "local";
   const connectionString = local
-    ? "postgresql://roadbook_runtime:rb_runtime_dev_only@127.0.0.1:15432/roadbook_dev"
+    ? localDatabaseUrl
     : process.env.AUTH_DATABASE_URL;
-  const hmac = process.env.AUTH_HMAC_KEY || (local ? "1".repeat(64) : "");
-  const key = process.env.AUTH_ENCRYPTION_KEY || (local ? "2".repeat(64) : "");
+  const hmac = (local && keys?.hmac) || process.env.AUTH_HMAC_KEY || (local ? "1".repeat(64) : "");
+  const key = (local && keys?.encryption) || process.env.AUTH_ENCRYPTION_KEY || (local ? "2".repeat(64) : "");
   ensure(connectionString && hmac && key, "后端数据库或密钥未配置");
   const pool = new Pool({
     connectionString,
@@ -38,9 +42,11 @@ export async function execute(environment: Environment, command: Command) {
         case "overview":
           result = await overview(db);
           break;
+        case "devices":
+          result = await loginDevices(db, command.id!, offset(command));
+          break;
         case "user":
         case "users":
-        case "reveal":
           result = await directory(db, command, offset(command), hmac, key);
           break;
         case "plans":

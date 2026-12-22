@@ -19,6 +19,8 @@ export function useEmailLogin(onAuthenticated: (account: Account) => void) {
   const lifecycle = useRef<AbortController | null>(null);
   const loading = useRef<Promise<BrowserLoginContext> | null>(null);
   const busy = useRef(false);
+  // 仅在当前登录面板内保留，补验时后端重新验签并核对浏览器和邮箱。
+  const googleProof = useRef<string | null>(null);
   const { email, challenge, code } = state;
   const sameEmail = challenge?.email === email.trim().toLowerCase();
   const resendAt = Math.max(retryAt, sameEmail ? challenge.resendAt : 0);
@@ -70,6 +72,7 @@ export function useEmailLogin(onAuthenticated: (account: Account) => void) {
       if (signal.aborted) return;
       const failure = cause instanceof LoginRequestError ? cause : new LoginRequestError("unavailable", unavailable);
       setError(failure.message);
+      if (["expired", "forbidden", "google-failed", "identity-conflict"].includes(failure.code)) googleProof.current = null;
       if (failure.code === "expired" || failure.code === "forbidden") {
         setContext(null);
         setState(previous => ({ ...previous, challenge: null, code: "" }));
@@ -103,14 +106,24 @@ export function useEmailLogin(onAuthenticated: (account: Account) => void) {
     if (!/^\d{6}$/.test(code)) { setError("请输入 6 位邮箱验证码。"); return; }
     const { challengeId } = current;
     void run("submit", async (csrf, signal) => {
-      const result = await api.verify(challengeId, code, csrf, signal);
+      const result = googleProof.current
+        ? await api.google(googleProof.current, csrf, signal, { challengeId, code })
+        : await api.verify(challengeId, code, csrf, signal);
       if (!signal.aborted) onAuthenticated(result.account);
     });
   }
 
   const googleLogin = (credential: string) => void run("google", async (csrf, signal) => {
-    const result = await api.google(credential, csrf, signal);
-    if (!signal.aborted) onAuthenticated(result.account);
+    googleProof.current = null;
+    try {
+      const result = await api.google(credential, csrf, signal);
+      if (!signal.aborted) onAuthenticated(result.account);
+    } catch (cause) {
+      if (!signal.aborted && cause instanceof LoginRequestError && cause.code === "google-email-required") {
+        googleProof.current = credential;
+      }
+      throw cause;
+    }
   });
   const disabled = context?.emailEnabled === false;
   return {

@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { parseRoute, uuid, RouteError, hash, owned, save } from "./backend";
 import { type Edit, type Point, type Change, statuses, strategies, modes } from "../src/contracts";
 import { ensure } from "./validation";
+import { revokeDevice } from "./login-devices";
 import { points } from "./planning";
 
 function current(ok: unknown): asserts ok {
@@ -41,7 +42,10 @@ export async function editRecord(db: PoolClient, edit: Edit, key: string, commit
   };
   const lock = commit ? " FOR UPDATE" : "";
   let owner: string, version: number | undefined;
-  if (entity === "user") {
+  if (entity === "device") {
+    owner = id;
+    changes.push(await revokeDevice(db, id, stamp, commit));
+  } else if (entity === "user") {
     const {
       rows: [row],
     } = await db.query(

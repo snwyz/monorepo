@@ -14,6 +14,7 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("本机身份�
   const redis = new Redis(redisOptions);
   const secondRedis = new Redis(redisOptions);
   const digest = () => randomBytes(32).toString("hex");
+  const contact = () => ({ credentialHash: digest(), gmail: true, lookup: digest(), ciphertext: "v1.integration-only" });
   const proof = (): SessionProof => ({ tokenHash: digest(), proofHash: digest(), expiresAt: new Date(Date.now() + 60_000) });
   const challenge = (): EmailChallenge => ({ id: randomUUID(), emailHash: digest(), emailCiphertext: "v1.integration-only", browserHash: digest(), codeDigest: digest(), expiresAt: new Date(Date.now() + 60_000) });
   const query = (sql: string, args?: unknown[]) => client.query(sql, args);
@@ -81,7 +82,7 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("本机身份�
   it("Google 相同 subject 复用账号，重复证明被拒，退出仅撤销当前会话", async () => {
     const subject = `integration-${randomUUID()}`;
     const first = proof();
-    const account = await repository.loginGoogle(subject, "本机合成身份", first);
+    const account = await repository.loginGoogle(subject, "本机合成身份", first, contact());
     const second = proof();
     expect(await repository.loginGoogle(subject, "本机合成身份", second)).toEqual(account);
     await expect(repository.loginGoogle(subject, "本机合成身份", { ...proof(), proofHash: first.proofHash })).rejects.toMatchObject({ code: "expired" });
@@ -92,7 +93,7 @@ describe.skipIf(process.env.ROADBOOK_LOCAL_STORAGE_TEST !== "1")("本机身份�
 
   it("会话唯一约束失败时回滚新建账号、凭据和验证码消费", async () => {
     const reusedProof = proof();
-    await repository.loginGoogle(`integration-${randomUUID()}`, "本机合成身份", reusedProof);
+    await repository.loginGoogle(`integration-${randomUUID()}`, "本机合成身份", reusedProof, contact());
     const value = challenge();
     await insertChallenge(value);
     const usersBefore = Number((await query("SELECT count(*) FROM identity.identity_user")).rows[0].count);

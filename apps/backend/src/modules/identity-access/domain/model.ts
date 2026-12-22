@@ -9,7 +9,7 @@ export interface LoginSession {
   token: string;
   expiresAt: Date;
 }
-export type AuthErrorCode = "invalid-email" | "invalid-code" | "expired" | "attempt-limit" | "rate-limited" | "unavailable" | "google-failed" | "forbidden" | "invalid-request";
+export type AuthErrorCode = "invalid-email" | "invalid-code" | "expired" | "attempt-limit" | "rate-limited" | "unavailable" | "google-failed" | "google-email-required" | "identity-conflict" | "forbidden" | "invalid-request";
 export class AuthError extends Error {
   constructor(public readonly code: AuthErrorCode, public readonly retryAfter = 0) {
     super(code);

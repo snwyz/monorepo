@@ -22,7 +22,14 @@ function OverviewMetrics({ data, navigate }: { data: Overview; navigate: Navigat
       icon: Users,
       view: "users",
     },
-    { title: "有效会话", value: data.sessions, note: "未过期且未撤销", icon: KeyRound, view: "users" },
+    {
+      title: "登录设备",
+      value: data.devices == null || (!data.devices && data.unknownSessions) ? "—" : data.devices,
+      note: data.devices == null ? "设备统计未启用" : data.unknownSessions
+        ? `${data.unknownSessions} 个会话设备未知` : "按账号和浏览器去重",
+      icon: KeyRound,
+      view: "users",
+    },
     {
       title: "云端路线",
       value: data.plans,
@@ -101,8 +108,7 @@ export function OverviewPage({ navigate }: { navigate: Navigate }) {
           <div className="overview-notes">
             <Info size={17} aria-hidden="true" />
             <div>
-              <p>云端路线不含游客草稿及已删除路线。一个用户可以同时拥有多个有效会话。</p>
-              {!data.googleEnabled && <p>当前数据库尚未启用 Google 邮箱补存。用户列表仍会显示 Google 身份。</p>}
+              <p>云端路线不含游客草稿及已删除路线。登录设备只统计有效会话，同一账号在同一浏览器的多次登录计为一台。</p>
             </div>
           </div>
         </>

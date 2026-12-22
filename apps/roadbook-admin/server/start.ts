@@ -1,10 +1,12 @@
 import { developmentServer } from "./development";
+import { localIdentityKeys } from "./local-identity-keys";
 import { connect } from "./transport";
 import { productionReleases } from "./releases/transport";
 import { ReleaseHistory } from "./releases/history";
 
 async function start() {
-  const { server, vite } = await developmentServer(await connect(), {
+  const keys = await localIdentityKeys(process.argv.includes("--configured"));
+  const { server, vite } = await developmentServer(await connect(keys), {
     ...productionReleases, history: new ReleaseHistory(),
   });
   const port = Number(process.env.ROADBOOK_ADMIN_PORT ?? 3002);
@@ -16,6 +18,6 @@ async function start() {
   server.listen(port, "127.0.0.1", () => console.log(`本机管理后台 http://127.0.0.1:${port}/`));
 }
 void start().catch(() => {
-  console.error("管理端启动失败，请检查本机依赖");
+  console.error("管理端启动失败，请检查本机依赖与所选身份配置");
   process.exitCode = 1;
 });

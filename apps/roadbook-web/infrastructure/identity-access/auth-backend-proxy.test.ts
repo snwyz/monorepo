@@ -64,12 +64,13 @@ it.each(["password/login", "password/register", "password/verify-reset", "passwo
 it.each(["email/code", "email/verify", "google", "logout"])("只转发已声明的 POST %s，保留 CSRF 和不可缓存策略", async action => {
   const transport = vi.fn().mockResolvedValue(Response.json({ ok: true }));
   const proxy = createAuthBackendProxy(env, transport);
-  const headers = { "x-vercel-forwarded-for": "127.0.0.1", "x-auth-csrf": "test-csrf", "content-type": "application/json" };
+  const headers = { "user-agent": "test-agent", "x-vercel-forwarded-for": "127.0.0.1", "x-auth-csrf": "test-csrf", "content-type": "application/json" };
   const result = await proxy(new Request("https://qqmap.app/", { method: "POST", headers, body: "{}" }), action);
   expect(result.status).toBe(200);
   expect(result.headers.get("cache-control")).toContain("no-store");
   const [url, options] = transport.mock.calls[0];
   expect(url.pathname).toBe(`/api/auth/${action}`);
+  expect(options.headers.get("user-agent")).toBe(["google", "email/verify"].includes(action) ? "test-agent" : null);
   expect(options.headers.get("x-auth-csrf")).toBe("test-csrf");
   expect((await proxy(new Request("https://qqmap.app/"), action)).status).toBe(404);
   expect(transport).toHaveBeenCalledTimes(1);

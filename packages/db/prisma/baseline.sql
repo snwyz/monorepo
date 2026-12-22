@@ -71,6 +71,14 @@ CREATE TABLE identity.identity_auth_session (
   expires_at timestamptz NOT NULL,
   revoked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  device_hash varchar(64),
+  device_label varchar(64),
+  last_seen_at timestamptz,
+  CONSTRAINT ck_identity_auth_session_device CHECK (
+    (device_hash IS NULL AND device_label IS NULL AND last_seen_at IS NULL)
+    OR (device_hash IS NOT NULL AND device_hash ~ '^[a-f0-9]{64}$'
+      AND device_label IS NOT NULL AND length(device_label) > 0 AND last_seen_at IS NOT NULL)
+  ),
   CONSTRAINT pk_identity_auth_session PRIMARY KEY (id),
   CONSTRAINT uq_identity_auth_session_token UNIQUE (token_hash),
   CONSTRAINT uq_identity_auth_session_proof UNIQUE (login_proof_hash),

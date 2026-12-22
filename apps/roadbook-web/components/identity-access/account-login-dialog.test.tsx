@@ -40,6 +40,23 @@ describe("真实登录面板交互", () => {
     expect(screen.queryByText("登录成功")).not.toBeInTheDocument();
     expect(authBrowserClient.verify).toHaveBeenCalledWith("challenge", "123456", "csrf", expect.any(AbortSignal));
   });
+  it("Google 第三方邮箱补验时带回原凭证和同一浏览器的挑战", async () => {
+    const account = { id: "user", displayName: "旅行者" };
+    const google = vi.spyOn(authBrowserClient, "google")
+      .mockRejectedValueOnce(new LoginRequestError("google-email-required", "请验证 Google 邮箱"))
+      .mockResolvedValueOnce({ account });
+    const complete = vi.fn();
+    render(<AccountLoginDialog onClose={vi.fn()} onAuthenticated={complete} />);
+    fireEvent.click(await screen.findByText("Google 测试入口"));
+    await screen.findByText("请验证 Google 邮箱");
+    fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "a@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
+    await screen.findByText("验证码已发送，请查收邮件。");
+    fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "登录" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledWith(account));
+    expect(google).toHaveBeenLastCalledWith("google-token", "csrf", expect.any(AbortSignal), { challengeId: "challenge", code: "123456" });
+  });
   it("验证码失败保留输入页并展示服务端错误", async () => {
     vi.spyOn(authBrowserClient, "verify").mockRejectedValue(new LoginRequestError("invalid-code", "验证码不正确，请检查后再试。"));
     const complete = vi.fn();

@@ -61,6 +61,9 @@ model IdentityAuthSession {
   id             String   @id(map: "pk_identity_auth_session") @db.Uuid
   userId         String   @map("user_id") @db.Uuid
   tokenHash      String   @unique(map: "uq_identity_auth_session_token") @map("token_hash") @db.VarChar(64)
+  deviceHash     String?  @map("device_hash") @db.VarChar(64)
+  deviceLabel    String?  @map("device_label") @db.VarChar(64)
+  lastSeenAt     DateTime? @map("last_seen_at") @db.Timestamptz(6)
   loginProofHash String   @unique(map: "uq_identity_auth_session_proof") @map("login_proof_hash") @db.VarChar(64)
   expiresAt      DateTime @map("expires_at") @db.Timestamptz
   revokedAt      DateTime? @map("revoked_at") @db.Timestamptz

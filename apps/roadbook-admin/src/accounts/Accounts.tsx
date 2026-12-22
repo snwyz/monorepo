@@ -1,43 +1,31 @@
-import { useEffect, useState } from "react";
+import { DeviceCount, LoginDevices } from "./LoginDevices";
+import { useState } from "react";
 import { Button, Drawer, Input, Select, Table, Tag, Alert } from "antd";
-import { ChevronRight, Eye, EyeOff, Route, Link2 } from "lucide-react";
+import { ChevronRight, Route, Link2 } from "lucide-react";
 import { statuses, type Contact, type User, type Page, type Status } from "../contracts";
-import { time, useApi, useQuery, type Navigate } from "../shell/session";
+import { time, useQuery, type Navigate } from "../shell/session";
 import { Identifier, Problem, State, Save, Title, useList } from "../shell/common";
 
 function ContactList({ contacts }: { contacts: Contact[] }) {
+  const hasEmail = contacts.some(c => c.source === "email" && c.address.includes("@"));
   return (
     <>
+      {contacts.length === 0 && <span>无登录身份</span>}
       {contacts.map((c, i) => (
         <div className="contact" key={i}>
           <Tag bordered={false}>{c.source === "google" ? "Google" : "邮箱"}</Tag>
-          <span>{c.address}</span>
+          {hasEmail && c.source === "google" && c.address === "未保存邮箱"
+            ? <span title="未单独保存 Google 邮箱">已关联此账号</span>
+            : <span>{c.address}</span>}
         </div>
       ))}
     </>
   );
 }
 function Profile({ user, navigate, saved }: { user: User; navigate: Navigate; saved: () => void }) {
-  const api = useApi();
-  const [clear, set] = useState<Contact[]>();
-  const [error, fail] = useState("");
   const [name, rename] = useState(user.name);
   const [status, change] = useState<Status>(user.status);
   const editable = ["active", "suspended"].includes(status) && user.name !== "（昵称含邮箱）";
-  useEffect(() => {
-    if (clear) {
-      const t = setTimeout(() => set(undefined), 30000);
-      return () => clearTimeout(t);
-    }
-  }, [clear]);
-  async function reveal() {
-    if (clear) return set(undefined);
-    try {
-      set(await api<Contact[]>({ action: "reveal", id: user.id }));
-    } catch (e) {
-      fail((e as Error).message);
-    }
-  }
   return (
     <div className="detail">
       <div className="between">
@@ -48,22 +36,13 @@ function Profile({ user, navigate, saved }: { user: User; navigate: Navigate; sa
         用户 ID　
         <Identifier id={user.id} />
       </div>
-      <div className="between">
-        <h3>登录身份</h3>
-        <Button size="small" icon={clear ? <EyeOff size={14} /> : <Eye size={14} />} onClick={reveal}>
-          {clear ? "隐藏邮箱" : "查看完整邮箱"}
-        </Button>
-      </div>
-      <ContactList contacts={clear ?? user.contacts} />
-      {error && <Alert type="error" title={error} />}
-      {clear && <small>30 秒后自动隐藏。仅显示已保存且能通过校验的地址。</small>}
+      <h3>登录身份</h3>
+      <ContactList contacts={user.contacts} />
       <dl>
         <dt>注册时间</dt>
         <dd>{time(user.created)}</dd>
         <dt>最近登录</dt>
         <dd>{time(user.last)}</dd>
-        <dt>有效会话</dt>
-        <dd>{user.sessions}</dd>
       </dl>
       <div className="inline account-links">
         <Button icon={<Route size={16} />} onClick={() => navigate("plans", user.id)}>
@@ -73,6 +52,8 @@ function Profile({ user, navigate, saved }: { user: User; navigate: Navigate; sa
           关联分享 {user.shares}
         </Button>
       </div>
+      <hr />
+      <LoginDevices user={user} saved={saved} />
       <hr />
       <h3>编辑账号</h3>
       {editable ? (
@@ -113,12 +94,9 @@ export default function Accounts({ navigate }: { navigate: Navigate }) {
   const [user, open] = useState<User>();
   return (
     <>
-      <Title name="用户管理" description="查看登录身份、会话和关联的云端数据" refresh={refresh} />
+      <Title name="用户管理" description="查看登录身份、登录设备和关联的云端数据" refresh={refresh} />
       <section className="surface directory">
         {list.toolbar("搜索昵称、完整邮箱或用户 ID", data?.total)}
-        {data?.googleEnabled === false && (
-          <Alert type="info" showIcon title="尚未启用 Google 邮箱补存，未保存的地址无法通过邮箱检索。" />
-        )}
         {error ? (
           <Problem error={error} retry={refresh} />
         ) : (
@@ -128,7 +106,7 @@ export default function Accounts({ navigate }: { navigate: Navigate }) {
             loading={loading}
             pagination={false}
             tableLayout="fixed"
-            scroll={{ x: 988 }}
+            scroll={{ x: 1044 }}
             columns={[
               {
                 title: "用户",
@@ -139,9 +117,9 @@ export default function Accounts({ navigate }: { navigate: Navigate }) {
                   </>
                 ),
               },
-              { title: "登录身份", width: 226, render: (_, u) => <ContactList contacts={u.contacts} /> },
+              { title: "登录身份", width: 282, render: (_, u) => <ContactList contacts={u.contacts} /> },
               { title: "状态", width: 88, render: (_, u) => <State value={statuses[u.status]} /> },
-              { title: "有效会话", dataIndex: "sessions", width: 84, align: "center" },
+              { title: <span title="按账号下有有效会话的浏览器标识去重">登录设备</span>, width: 96, align: "center", render: (_, u) => <DeviceCount user={u} /> },
               { title: "云端路线", dataIndex: "plans", width: 84, align: "center" },
               { title: "注册时间", width: 144, render: (_, u) => time(u.created) },
               { title: "最近登录", width: 144, render: (_, u) => time(u.last) },

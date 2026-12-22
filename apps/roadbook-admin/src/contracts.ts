@@ -1,6 +1,6 @@
 export type Environment = "local" | "production";
 export type Entity = "user" | "plan" | "share";
-export type Resource = Entity | "overview" | "users" | "plans" | "shares" | "reveal" | "history";
+export type Resource = Entity | "devices" | "overview" | "users" | "plans" | "shares" | "history";
 export type Status = "active" | "suspended" | "deleted" | "deletion_pending";
 export interface Query {
   action: Resource;
@@ -23,9 +23,16 @@ export interface User {
   created: string;
   last: string | null;
   contacts: Contact[];
-  sessions: number;
+  devices: number | null;
+  unknownSessions: number;
   plans: number;
   shares: number;
+}
+export interface LoginDevice {
+  stamp: string;
+  label: string;
+  lastSeen: string;
+  sessions: number;
 }
 export interface Point {
   id: string;
@@ -91,7 +98,8 @@ export interface Overview {
   week: number;
   google: number;
   email: number;
-  sessions: number;
+  devices: number | null;
+  unknownSessions: number;
   plans: number;
   newPlans: number;
   deleted: number;
@@ -106,7 +114,7 @@ export interface Change {
   after: string;
 }
 export interface Edit {
-  entity: Entity;
+  entity: Entity | "device";
   id: string;
   stamp: string;
   values: {

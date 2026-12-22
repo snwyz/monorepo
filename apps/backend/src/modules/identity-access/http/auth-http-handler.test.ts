@@ -12,9 +12,34 @@ function fixture() {
   const runtime = { config: { origin: "https://qqmap.app", secureCookies: true, googleClientId: "client", mail: { enabled: true } }, crypto, limiter: { consume: vi.fn() }, service } as unknown as AuthenticationRuntime;
   const handle = createAuthHttpHandler(async () => runtime, () => "test-ip");
   const request = (headers: Record<string, string> = {}, body: object = { challengeId: "challenge", code: "123456" }) => new Request("https://qqmap.app/api/auth/email/verify", { method: "POST", headers: { origin: "https://qqmap.app", "Content-Type": "application/json", cookie: `__Host-rb_login=${browser}`, "x-auth-csrf": crypto.digest("csrf", browser), ...headers }, body: JSON.stringify(body) });
-  return { handle, service, request };
+  return { handle, service, request, browser };
 }
 describe("登录响应与 Cookie", () => {
+  it("成功登录续用签名设备标识，摘要隔离账号，伪造标识会轮换", async () => {
+    const { handle, request, service, browser } = fixture();
+    const ua = { "user-agent": "Mozilla/5.0 (Macintosh) Chrome/120.0 Safari/537.36" };
+    const first = await handle(request(ua), "email/verify");
+    const cookie = first.headers.getSetCookie().find(c => c.startsWith("__Host-rb_device="))!;
+    expect(cookie).toContain("HttpOnly; SameSite=Lax; Max-Age=7776000; Secure");
+    const pair = cookie.split(";")[0];
+    const again = (value: string) => handle(request({ ...ua, cookie: `__Host-rb_login=${browser}; ${value}` }), "email/verify");
+    await again(pair);
+    await again(pair.replace("=", "=x"));
+    const [original, reused, replaced] = service.verifyEmail.mock.calls.map(call => call[4]);
+    expect(original.label).toBe("macOS · Chrome");
+    expect(original.hashFor("u")).toBe(reused.hashFor("u"));
+    expect(original.hashFor("u")).not.toBe(reused.hashFor("v"));
+    expect(original.hashFor("u")).not.toBe(replaced.hashFor("u"));
+    expect(JSON.stringify(await first.json())).not.toContain("device");
+  });
+  it("Google 补验沿用当前浏览器，不能用请求体指定浏览器或跳过验证", async () => {
+    const { handle, request, browser, service } = fixture();
+    service.verifyGoogle.mockRejectedValue(new AuthError("google-email-required"));
+    const response = await handle(request({}, { credential: "token", challengeId: "id", code: "123456", browser: "forged" }), "google");
+    expect(service.verifyGoogle).toHaveBeenCalledWith("token", expect.any(String), "test-ip", { id: "id", code: "123456", browser }, expect.objectContaining({ hashFor: expect.any(Function) }));
+    expect((await response.json()).error).toBe("google-email-required");
+    expect(response.headers.has("set-cookie")).toBe(false);
+  });
   it.each(["password/register", "password/login", "password/verify-reset", "password/reset"])("已下线的接口 %s 返回 404 且不写 Cookie", async action => {
     const { handle, request } = fixture();
     const response = await handle(request(), action);

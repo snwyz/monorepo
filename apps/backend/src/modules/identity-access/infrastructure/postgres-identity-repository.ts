@@ -1,8 +1,9 @@
+import { supportsLoginDevices } from "./login-device-storage";
 import { supportsGoogleEmail } from "./google-email-storage";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { AuthError, MAX_CODE_ATTEMPTS, type Account } from "../domain/model";
-import type { IdentityRepository, SessionProof } from "../domain/ports";
+import type { IdentityRepository, SessionProof, VerifiedGoogleEmail } from "../domain/ports";
 import { constantTimeEqual, type ReadMaskedEmail } from "./cryptography";
 
 interface AccountRow {
@@ -13,6 +14,15 @@ interface AccountRow {
 }
 
 export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: ReadMaskedEmail): IdentityRepository {
+  // 旧库可以独立升级，避免每次鉴权都查询结构。
+  let deviceSupport: { enabled: boolean; until: number } | undefined;
+  async function devicesEnabled(connection: Pool | PoolClient) {
+    if (!deviceSupport || deviceSupport.until <= Date.now()) {
+      deviceSupport = { enabled: await supportsLoginDevices(connection), until: Date.now() + 60_000 };
+    }
+    return deviceSupport.enabled;
+  }
+
   function projectAccount(row: AccountRow): Account {
     const account: Account = { id: row.id, displayName: row.display_name };
     if (row.email_ciphertext && row.email_lookup_hmac) {
@@ -44,7 +54,14 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
       LEFT JOIN identity.identity_email_credential c ON c.user_id = u.id
       WHERE u.id = $1 FOR UPDATE OF u`, [userId]);
     if (user.rows[0]?.status !== "active") throw new AuthError("forbidden");
-    const inserted = await connection.query("INSERT INTO identity.identity_auth_session (id, user_id, token_hash, login_proof_hash, expires_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (login_proof_hash) DO NOTHING RETURNING id", [randomUUID(), userId, proof.tokenHash, proof.proofHash, proof.expiresAt]);
+    const device = proof.device && await devicesEnabled(connection) ? proof.device : undefined;
+    const args = [randomUUID(), userId, proof.tokenHash, proof.proofHash, proof.expiresAt];
+    if (device) args.push(device.hashFor(userId), device.label);
+    const inserted = await connection.query(`
+      INSERT INTO identity.identity_auth_session
+        (id, user_id, token_hash, login_proof_hash, expires_at${device ? ", device_hash, device_label, last_seen_at" : ""})
+      VALUES ($1, $2, $3, $4, $5${device ? ", $6, $7, CURRENT_TIMESTAMP" : ""})
+      ON CONFLICT (login_proof_hash) DO NOTHING RETURNING id`, args);
     if (!inserted.rowCount) throw new AuthError("expired");
     return projectAccount(user.rows[0]);
   }
@@ -52,6 +69,52 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
     const id = randomUUID();
     await connection.query("INSERT INTO identity.identity_user (id, display_name) VALUES ($1, $2)", [id, displayName]);
     return id;
+  }
+  async function emailOwner(connection: PoolClient, hash: string) {
+    const result = await connection.query<{ user_id: string }>(
+      "SELECT user_id FROM identity.identity_email_credential WHERE email_lookup_hmac = $1 FOR UPDATE", [hash]);
+    return result.rows[0]?.user_id;
+  }
+  async function bindEmail(connection: PoolClient, userId: string, hash: string, ciphertext: string) {
+    await connection.query(`INSERT INTO identity.identity_email_credential
+      (id, user_id, email_lookup_hmac, email_ciphertext) VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), userId, hash, ciphertext]);
+  }
+  // 两种登录都先锁邮箱，再锁 Google 身份。锁内只补缺失的凭据，绝不移动已有归属。
+  async function signInGoogle(connection: PoolClient, subject: string, displayName: string,
+    proof: SessionProof, email: VerifiedGoogleEmail | undefined, mailboxVerified: boolean) {
+    await lock(connection, `google:${subject}`);
+    const identity = await connection.query<{ user_id: string }>(
+      "SELECT user_id FROM identity.identity_external_identity WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1 FOR UPDATE", [subject]);
+    const linked = identity.rows[0]?.user_id;
+    if (!email) {
+      if (!linked || mailboxVerified) throw new AuthError("google-failed");
+      return issueSession(connection, linked, proof);
+    }
+    const owner = await emailOwner(connection, email.credentialHash);
+    if (!email.gmail && !mailboxVerified && (!linked || owner !== linked)) throw new AuthError("google-email-required");
+    if (linked && owner && linked !== owner) throw new AuthError("identity-conflict");
+    if (linked && !owner) {
+      const other = await connection.query("SELECT 1 FROM identity.identity_email_credential WHERE user_id = $1", [linked]);
+      if (other.rowCount) throw new AuthError("identity-conflict");
+    }
+    if (owner && !linked) {
+      const other = await connection.query("SELECT 1 FROM identity.identity_external_identity WHERE user_id = $1 AND provider = 'google'", [owner]);
+      if (other.rowCount) throw new AuthError("identity-conflict");
+    }
+    const userId = linked ?? owner ?? await createUser(connection, displayName);
+    if (!owner) await bindEmail(connection, userId, email.credentialHash, email.ciphertext);
+    if (!linked) {
+      await connection.query(`INSERT INTO identity.identity_external_identity (id, user_id, provider, issuer, subject)
+        VALUES ($1, $2, 'google', 'https://accounts.google.com', $3)`, [randomUUID(), userId, subject]);
+    }
+    if (await supportsGoogleEmail(connection)) {
+      await connection.query(`UPDATE identity.identity_external_identity
+        SET email_lookup_hmac = $2, email_ciphertext = $3, email_verified_at = clock_timestamp()
+        WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1 AND user_id = $4`,
+      [subject, email.lookup, email.ciphertext, userId]);
+    }
+    return issueSession(connection, userId, proof);
   }
   interface ChallengeRow {
     email_lookup_hmac: string;
@@ -104,37 +167,39 @@ export function createPostgresIdentityRepository(pool: Pool, readMaskedEmail: Re
     },
     async consumeEmailChallenge(id, browserHash, codeDigest, proof) {
       return withCode(id, browserHash, codeDigest, async (connection, challenge) => {
-        const existing = await connection.query<{ user_id: string }>("SELECT user_id FROM identity.identity_email_credential WHERE email_lookup_hmac = $1", [challenge.email_lookup_hmac]);
-        const userId = existing.rows[0]?.user_id ?? await createUser(connection, "旅行者");
-        if (!existing.rowCount) {
-          await connection.query(`INSERT INTO identity.identity_email_credential
-            (id, user_id, email_lookup_hmac, email_ciphertext) VALUES ($1, $2, $3, $4)`,
-            [randomUUID(), userId, challenge.email_lookup_hmac, challenge.email_ciphertext]);
-        }
+        const existing = await emailOwner(connection, challenge.email_lookup_hmac);
+        const userId = existing ?? await createUser(connection, "旅行者");
+        if (!existing) await bindEmail(connection, userId, challenge.email_lookup_hmac, challenge.email_ciphertext);
         await touch(connection, userId);
         const account = await issueSession(connection, userId, proof);
         await consume(connection, id);
         return account;
       });
     },
-    async loginGoogle(subject, displayName, proof, email) {
+    async loginGoogle(subject, displayName, proof, email, verification) {
+      if (verification) {
+        return withCode(verification.id, verification.browserHash, verification.digest, async (connection, row) => {
+          if (!email || !constantTimeEqual(email.credentialHash, row.email_lookup_hmac)) throw new AuthError("invalid-email");
+          const account = await signInGoogle(connection, subject, displayName, proof, email, true);
+          await consume(connection, verification.id);
+          return account;
+        });
+      }
       return transaction(async connection => {
-        await lock(connection, `google:${subject}`);
-        const existing = await connection.query<{ user_id: string }>("SELECT user_id FROM identity.identity_external_identity WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1", [subject]);
-        const userId = existing.rows[0]?.user_id ?? await createUser(connection, displayName);
-        if (!existing.rowCount) await connection.query("INSERT INTO identity.identity_external_identity (id, user_id, provider, issuer, subject) VALUES ($1, $2, 'google', 'https://accounts.google.com', $3)", [randomUUID(), userId, subject]);
-        // 旧库仍可登录。补存与会话同事务，只更新已验签 subject 对应的外部身份。
-        if (email && await supportsGoogleEmail(connection)) {
-          await connection.query(`UPDATE identity.identity_external_identity
-            SET email_lookup_hmac = $2, email_ciphertext = $3, email_verified_at = clock_timestamp()
-            WHERE provider = 'google' AND issuer = 'https://accounts.google.com' AND subject = $1 AND user_id = $4`,
-          [subject, email.lookup, email.ciphertext, userId]);
-        }
-        return issueSession(connection, userId, proof);
+        if (email) await lock(connection, `credential:${email.credentialHash}`);
+        return signInGoogle(connection, subject, displayName, proof, email, false);
       });
     },
     async findSession(tokenHash) {
-      const result = await pool.query<AccountRow>(`
+      const touch = await devicesEnabled(pool) ? `
+        WITH activity AS (
+          UPDATE identity.identity_auth_session s SET last_seen_at = CURRENT_TIMESTAMP
+          FROM identity.identity_user u
+          WHERE s.token_hash = $1 AND s.user_id = u.id AND u.status = 'active'
+            AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+            AND s.last_seen_at < CURRENT_TIMESTAMP - interval '5 minutes'
+        )` : "";
+      const result = await pool.query<AccountRow>(`${touch}
         SELECT u.id, u.display_name, c.email_ciphertext, c.email_lookup_hmac
         FROM identity.identity_auth_session s
         JOIN identity.identity_user u ON u.id = s.user_id

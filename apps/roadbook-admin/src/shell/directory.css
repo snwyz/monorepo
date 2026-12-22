@@ -161,6 +161,19 @@
   flex: 1 1 auto;
 }
 
+.login-device {
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.login-device b {
+  color: var(--ink);
+  font-size: 14px;
+}
+
 /* 路线版本与控制点 */
 .detail section .muted {
   margin-block: 8px 16px;

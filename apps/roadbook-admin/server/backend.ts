@@ -2,6 +2,7 @@
 import * as routeDomain from "../../backend/src/modules/route-planning/domain/route";
 import * as identityCrypto from "../../backend/src/modules/identity-access/infrastructure/cryptography";
 import * as accountModel from "../../backend/src/modules/identity-access/domain/model";
+import * as deviceStorage from "../../backend/src/modules/identity-access/infrastructure/login-device-storage";
 import * as googleStorage from "../../backend/src/modules/identity-access/infrastructure/google-email-storage";
 import * as routeStorage from "../../backend/src/modules/route-planning/infrastructure/route-repository";
 
@@ -10,6 +11,7 @@ function common<T>(module: T): T {
 }
 export const { RouteError, hash, parseRoute, uuid } = common(routeDomain);
 export const { createIdentityCryptography, createVerifiedEmailReader } = common(identityCrypto);
-export const { maskEmail, normalizeEmail } = common(accountModel);
+export const { normalizeEmail } = common(accountModel);
+export const { supportsLoginDevices } = common(deviceStorage);
 export const { supportsGoogleEmail } = common(googleStorage);
 export const { owned, save } = common(routeStorage);

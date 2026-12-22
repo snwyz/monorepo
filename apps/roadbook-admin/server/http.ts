@@ -164,14 +164,13 @@ export function adminServer(assets: Assets | DevelopmentAssets, run: Handler, ac
         }
       }
       ensure(
-        ["overview", "user", "users", "plans", "plan", "history", "shares", "share", "reveal"].includes(
+        ["overview", "devices", "user", "users", "plans", "plan", "history", "shares", "share"].includes(
           data.action,
         ),
       );
       const { action, id, page, search, owner, version } = data;
       const result = await run(environment, { action, id, page, search, owner, version } as Query);
       if (!current()) return send({ error: "环境已切换" }, 409);
-      if (action === "reveal") console.info("查看单个账号邮箱", environment, id);
       return send(result);
     } catch (error) {
       const { status, error: message } = failure(error, writing);

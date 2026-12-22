@@ -11,6 +11,7 @@ function fixture(challenge: Record<string, unknown>, emailFields: Partial<typeof
   const statements: { sql: string; args?: unknown[] }[] = [];
   const query = vi.fn(async (sql: string, args?: unknown[]) => {
     statements.push({ sql, args });
+    if (sql.includes("AS devices")) return { rows: [{ devices: true }], rowCount: 1 };
     if (sql.includes("SELECT email_lookup_hmac")) return { rows: [challenge], rowCount: 1 };
     if (sql.includes("SELECT user_id FROM identity.identity_email_credential")) return { rows: [{ user_id: "existing-user" }], rowCount: 1 };
     if (sql.includes("SELECT u.id, u.display_name")) return { rows: [{ id: "existing-user", display_name: "旅行者", status: "active", ...emailFields }], rowCount: 1 };
@@ -34,6 +35,19 @@ describe("PostgreSQL 事务边界", () => {
     const f = fixture({ ...validChallenge, ...update });
     await expect(f.repository.consumeEmailChallenge("id", "browser", "correct", proof)).rejects.toThrow();
     expect(f.statements.some(item => item.sql.includes("INSERT INTO"))).toBe(false);
+  });
+  it.each([true, false])("设备字段启用=%s 时按库能力签发，旧库不引用新列", async enabled => {
+    const f = fixture(validChallenge);
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => sql.includes("AS devices")
+      ? { rows: [{ devices: enabled }], rowCount: 1 } : original(sql, args));
+    const device = { hashFor: (user: string) => "hash:" + user, label: "iPhone · Safari" };
+    await f.repository.consumeEmailChallenge("id", "browser", "correct", { ...proof, device });
+    const insert = f.statements.find(s => s.sql.includes("INSERT INTO identity.identity_auth_session"))!;
+    expect(insert.sql.includes("device_hash")).toBe(enabled);
+    expect(insert.args?.slice(5)).toEqual(enabled ? ["hash:existing-user", device.label] : []);
+    await f.repository.findSession(proof.tokenHash);
+    expect(f.statements.at(-1)?.sql.includes("last_seen_at")).toBe(enabled);
   });
   it("已有邮箱复用用户，创建会话与消费验证码在一次提交中", async () => {
     const f = fixture(validChallenge);
@@ -98,7 +112,7 @@ describe("账号邮箱投影", () => {
 });
 
 describe("Google 已验证邮箱补存", () => {
-  const contact = { lookup: "a".repeat(64), ciphertext: "v1.synthetic" };
+  const contact = { credentialHash: "email", gmail: true, lookup: "a".repeat(64), ciphertext: "v1.synthetic" };
   function googleFixture(existing: boolean, enabled: boolean, rejectProof = false) {
     const f = fixture(validChallenge, {});
     const original = f.query.getMockImplementation()!;
@@ -107,6 +121,7 @@ describe("Google 已验证邮箱补存", () => {
       if (sql.includes("SELECT user_id FROM identity.identity_external_identity")) {
         return { rows: existing ? [{ user_id: "existing-user" }] : [], rowCount: Number(existing) };
       }
+      if (sql.includes("SELECT 1 FROM identity.identity_external_identity")) return { rows: [], rowCount: 0 };
       if (sql.includes("pg_catalog.pg_attribute")) return { rows: [{ enabled }], rowCount: 1 };
       if (rejectProof && sql.includes("INSERT INTO identity.identity_auth_session")) return { rows: [], rowCount: 0 };
       return result;

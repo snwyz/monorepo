@@ -1,12 +1,13 @@
 import type { PoolClient } from "pg";
 import { createIdentityCryptography, createVerifiedEmailReader } from "./backend";
-import { maskEmail, normalizeEmail } from "./backend";
-import { supportsGoogleEmail } from "./backend";
+import { normalizeEmail } from "./backend";
+import { supportsGoogleEmail, supportsLoginDevices } from "./backend";
 import { pageSize, type Query, type Overview, type Contact, type User } from "../src/contracts";
 import { invalid } from "./validation";
 
 export async function overview(db: PoolClient): Promise<Overview> {
   const googleEnabled = await supportsGoogleEmail(db);
+  const enabled = await supportsLoginDevices(db);
   const {
     rows: [row],
   } = await db.query(`
@@ -16,15 +17,20 @@ export async function overview(db: PoolClient): Promise<Overview> {
       (SELECT count(*)::int FROM identity.identity_user WHERE created_at >= current_date - 6) week,
       (SELECT count(DISTINCT user_id)::int FROM identity.identity_external_identity WHERE provider='google') google,
       (SELECT count(*)::int FROM identity.identity_email_credential) email,
-      (SELECT count(*)::int FROM identity.identity_auth_session s JOIN identity.identity_user u ON u.id=s.user_id
-        WHERE u.status='active' AND expires_at>now() AND revoked_at IS NULL) sessions,
+      totals.*,
       (SELECT count(*)::int FROM planning.planning_route_plan WHERE deleted_at IS NULL) plans,
       (SELECT count(*)::int FROM planning.planning_route_plan WHERE created_at>=current_date) "newPlans",
       (SELECT count(*)::int FROM planning.planning_route_plan WHERE deleted_at IS NOT NULL) deleted,
       (SELECT count(*)::int FROM planning.planning_route_share) shares,
       (SELECT count(*)::int FROM planning.planning_route_share s JOIN planning.planning_route_plan p ON p.id=s.plan_id
         JOIN identity.identity_user u ON u.id=s.owner_id WHERE s.revoked_at IS NULL AND (s.expires_at IS NULL OR s.expires_at>now())
-        AND p.deleted_at IS NULL AND u.status='active') active`);
+        AND p.deleted_at IS NULL AND u.status='active') active
+    FROM (
+      SELECT ${enabled ? "count(DISTINCT (s.user_id,s.device_hash)) FILTER (WHERE s.device_hash IS NOT NULL)::int" : "NULL::int"} devices,
+        count(*) FILTER (WHERE ${enabled ? "s.device_hash IS NULL" : "TRUE"})::int "unknownSessions"
+      FROM identity.identity_auth_session s JOIN identity.identity_user u ON u.id=s.user_id
+      WHERE u.status='active' AND s.expires_at>now() AND s.revoked_at IS NULL
+    ) totals`);
   const { rows: days } = await db.query(`
     WITH days AS (SELECT current_date-i AS d FROM generate_series(0,13) i),
       accounts AS (SELECT created_at::date d,count(*)::int n FROM identity.identity_user WHERE created_at>=current_date-13 GROUP BY 1),
@@ -43,6 +49,7 @@ interface StoredContact {
 
 export async function directory(db: PoolClient, request: Query, offset: number, hmac: string, key: string) {
   const googleEnabled = await supportsGoogleEmail(db);
+  const enabled = await supportsLoginDevices(db);
   const { digest } = createIdentityCryptography(hmac, key);
   const decrypt = createVerifiedEmailReader(key, digest);
   const search = request.search?.trim();
@@ -72,8 +79,7 @@ export async function directory(db: PoolClient, request: Query, offset: number, 
   const { rows } = await db.query(
     `
     SELECT u.id, u.display_name AS name, u.created_at AS created, u.status, u.xmin::text stamp,
-      (SELECT max(created_at) FROM identity.identity_auth_session WHERE user_id=u.id) AS last,
-      (SELECT count(*)::int FROM identity.identity_auth_session WHERE user_id=u.id AND revoked_at IS NULL AND expires_at>now()) sessions,
+      activity.*,
       (SELECT count(*)::int FROM planning.planning_route_plan WHERE owner_id=u.id AND deleted_at IS NULL) plans,
       (SELECT count(*)::int FROM planning.planning_route_share WHERE owner_id=u.id) shares,
       (SELECT json_agg(c ORDER BY c.source) FROM (
@@ -83,7 +89,18 @@ export async function directory(db: PoolClient, request: Query, offset: number, 
         SELECT 'google',${googleEnabled ? "email_lookup_hmac,email_ciphertext,email_verified_at" : "NULL,NULL,NULL"}
         FROM identity.identity_external_identity WHERE user_id=u.id AND provider='google' AND issuer='https://accounts.google.com'
       ) c) contacts
-    FROM identity.identity_user u WHERE ${where}
+    FROM identity.identity_user u
+    CROSS JOIN LATERAL (
+      SELECT max(created_at) AS last,
+        ${enabled ? "count(DISTINCT device_hash) FILTER (WHERE valid)::int" : "NULL::int"} devices,
+        count(*) FILTER (WHERE valid${enabled ? " AND device_hash IS NULL" : ""})::int AS "unknownSessions"
+      FROM (
+        SELECT created_at, ${enabled ? "device_hash," : ""}
+          u.status='active' AND revoked_at IS NULL AND expires_at>now() AS valid
+        FROM identity.identity_auth_session WHERE user_id=u.id
+      ) logins
+    ) activity
+    WHERE ${where}
     ORDER BY u.created_at DESC,u.id LIMIT ${pageSize} OFFSET $${args.length + 1}`,
     [...args, offset],
   );
@@ -95,17 +112,10 @@ export async function directory(db: PoolClient, request: Query, offset: number, 
         c.ciphertext &&
         c.lookup &&
         decrypt(c.ciphertext, c.lookup, c.source === "google" ? "google-email" : "email");
-      const address = clear
-        ? request.action === "reveal"
-          ? clear
-          : maskEmail(clear)
-        : c.lookup || c.ciphertext
-          ? "邮箱校验失败"
-          : "未保存邮箱";
+      const address = clear || (c.lookup || c.ciphertext ? "邮箱校验失败" : "未保存邮箱");
       return { source: c.source, address, verified: c.verified };
     }),
   }));
-  if (request.action === "reveal") return safe[0]?.contacts ?? [];
   if (request.id) return safe[0] ?? null;
   return { rows: safe, total, googleEnabled };
 }

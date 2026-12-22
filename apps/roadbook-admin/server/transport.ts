@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { build } from "esbuild";
+import type { LocalIdentityKeys } from "./local-identity-keys";
 import { RouteError } from "./backend";
 import type { Command, Environment } from "../src/contracts";
 import { execute } from "./database";
@@ -18,12 +19,12 @@ export async function worker() {
   return outputFiles[0].text;
 }
 
-export async function connect() {
+export async function connect(keys?: LocalIdentityKeys) {
   // 只传入固定构建的程序。所有浏览器输入经标准输入传递，不拼入命令。
   const code = (await worker()).replaceAll("'", "'\\''");
   const command = "docker exec -i roadbook-production-backend-1 node -e '" + code + "'";
   return (env: Environment, request: Command): Promise<unknown> => {
-    if (env === "local") return execute(env, request);
+    if (env === "local") return execute(env, request, keys);
     return new Promise((resolve, reject) => {
       const failed = () =>
         reject(
