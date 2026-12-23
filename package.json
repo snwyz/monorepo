@@ -10,6 +10,7 @@
     "db:studio": "pnpm --filter @roadbook/db studio",
     "build": "turbo run build",
     "lint": "node scripts/architecture/check.mjs && turbo run lint",
+    "lint:context": "node scripts/architecture/check.mjs --context",
     "lint:architecture": "node scripts/architecture/check.mjs && turbo run lint --filter=roadbook-web --filter=@roadbook/route-import",
     "typecheck": "turbo run typecheck",
     "test": "node --test scripts/architecture/*.test.mjs && turbo run test",

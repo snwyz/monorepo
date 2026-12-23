@@ -36,27 +36,39 @@ function read(file) {
   return readFileSync(location, "utf8");
 }
 
-let total = 0;
-const errors = Object.keys(budgets)
+const contextOnly = process.argv.includes("--context");
+const contextFiles = new Set([
+  ...Object.keys(budgets),
+  "docs/Roadbook.md",
+  "apps/roadbook-web/docs/协作.md",
+  "apps/backend/docs/README.md",
+]);
+const selected = contextOnly
+  ? documents.filter((file) => contextFiles.has(file))
+  : documents;
+let rootBytes = 0;
+const errors = [...contextFiles]
   .filter((file) => !documents.includes(file))
   .map((file) => "缺少入口 " + file);
-for (const file of documents) {
+for (const file of selected) {
   const text = read(file);
-  if (file in budgets) total += Buffer.byteLength(text);
+  if (file === "AGENTS.md") rootBytes = Buffer.byteLength(text);
   errors.push(...checkDocument(file, text, paths));
 }
-const json = (file) => JSON.parse(read(file));
-errors.push(
-  ...checkDependencies(json("packages/route-import/package.json")),
-  ...checkMap(
-    json("packages/map/tsconfig.json"),
-    json("packages/config/tsconfig.taro.json"),
-  ),
-);
+if (!contextOnly) {
+  const json = (file) => JSON.parse(read(file));
+  errors.push(
+    ...checkDependencies(json("packages/route-import/package.json")),
+    ...checkMap(
+      json("packages/map/tsconfig.json"),
+      json("packages/config/tsconfig.taro.json"),
+    ),
+  );
+}
 console.log(
-  "智能体默认入口合计 %d 字节，已检查 %d 份文档",
-  total,
-  documents.length,
+  "仓库根 AGENTS.md %d 字节，已检查 %d 份文档",
+  rootBytes,
+  selected.length,
 );
 if (errors.length) {
   console.error(errors.join("\n"));

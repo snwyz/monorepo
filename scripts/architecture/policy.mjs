@@ -1,13 +1,62 @@
 import { posix } from "node:path";
 
 export const budgets = {
-  "AGENTS.md": 2048,
+  "AGENTS.md": 1024,
   "AI.md": 1024,
-  "apps/roadbook-web/AGENTS.md": 4096,
+  "apps/roadbook-web/AGENTS.md": 2048,
 };
 
-export function checkDocument(file, text, paths) {
+// 根文件只允许链接到这些分流入口，不能直接挂载专项规范或历史记录。
+const routes = new Map([
+  ["AGENTS.md", ["growthX/AI.md", "AI.md"]],
+  [
+    "AI.md",
+    [
+      "growthX/AI.md",
+      "docs/产品决策/Roadbook/需求与验证.md",
+      "docs/Roadbook.md",
+      "apps/roadbook-web/AGENTS.md",
+      "apps/backend/docs/README.md",
+    ],
+  ],
+]);
+
+export function checkRouting(file, text) {
+  const allowed = routes.get(file);
+  if (!allowed) return [];
   const errors = [];
+  const stop = /独立研究[^。\n]{0,24}(?:停止读取|不读取项目|无需进入项目)/;
+  if (!stop.test(text))
+    errors.push(file + " 须明确独立研究不读取项目文件");
+  if (
+    /(?:新会话|新对话|启动时|每次会话|默认|无条件|一律|独立研究也).{0,16}(?:先读|必读|读取|加载|打开|预读)|`required`/i.test(
+      text,
+    )
+  )
+    errors.push(file + " 不得要求会话默认读取其他文档");
+  if (
+    /分库分表|建表规范|领域模型|Prisma|\b(?:LCP|CLS|DDD)\b|地图(?:组件|适配|规范)|验证文档|验证记录|组件规范/i.test(
+      text,
+    )
+  )
+    errors.push(file + " 请把工程细则或验证记录移至对应专项文档");
+
+  const seen = new Set();
+  for (const match of text.matchAll(/\[[^\]\n]*\]\(([^)\n]*)\)/g)) {
+    const target = match[1];
+    if (!allowed.includes(target))
+      errors.push(file + " 不允许直连 " + target);
+    if (!/`on-demand`[ \t]+$/.test(text.slice(0, match.index)))
+      errors.push(file + " 链接须显式标记 on-demand " + target);
+    seen.add(target);
+  }
+  for (const target of allowed)
+    if (!seen.has(target)) errors.push(file + " 缺少分流入口 " + target);
+  return errors;
+}
+
+export function checkDocument(file, text, paths) {
+  const errors = checkRouting(file, text);
   const bytes = Buffer.byteLength(text);
   if (file in budgets && (!text.trim() || bytes > budgets[file]))
     errors.push(
