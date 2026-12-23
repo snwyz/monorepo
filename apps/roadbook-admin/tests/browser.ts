@@ -192,6 +192,9 @@ try {
     page.setDefaultTimeout(4000);
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const text = (name: string) => page.getByText(name, { exact: true });
+    const dialog = page.getByRole("dialog");
+    const production = page.getByRole("switch", { name: "线上生产环境" });
+    const warning = text("线上生产环境 · 修改会直接影响真实账号和路线");
     await page.addInitScript(() => {
       const perf = { lcp: 0, cls: 0 };
       Object.assign(window, { adminPerf: perf });
@@ -272,14 +275,23 @@ try {
     await page.getByText("变更已保存").waitFor();
     await button("分享管理").click();
     await button("详情").click();
-    await page.getByRole("switch").click();
+    const allowCopy = page.getByRole("switch", { name: "允许他人复制路线" });
+    await allowCopy.click();
     await button("预览变更").click();
     await button("确认保存").click();
-    await page.getByRole("switch").waitFor({ state: "hidden" });
-    await button("本地开发").click();
-    await text("线上生产").click();
+    await allowCopy.waitFor({ state: "hidden" });
+    await production.click();
+    await page.getByRole("dialog", { name: "切换到线上生产？" }).waitFor();
+    assert.equal(await production.isChecked(), false);
+    await dialog.getByRole("button", { name: /取\s*消/ }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(await production.isChecked(), false);
+    assert.equal(await warning.count(), 0);
+    await production.press("Space");
     await button("确认切换").click();
-    await text("线上生产环境 · 修改会直接影响真实账号和路线").waitFor();
+    await warning.waitFor();
+    assert(await production.isChecked());
+    await text("线上生产").waitFor();
     await text("新增趋势").waitFor();
     await button("用户管理").click();
     await button("详情").click();
@@ -298,7 +310,6 @@ try {
     await versions.getByText("00000000000a").waitFor();
     assert.equal(await versions.getByRole("button", { name: "回滚到此版本" }).count(), 1);
     await button("回滚到此版本").click();
-    const dialog = page.getByRole("dialog");
     await dialog.getByText(olderVersions[10].image, { exact: true }).waitFor();
     await dialog.getByRole("button", { name: /取\s*消/ }).click();
     await dialog.waitFor({ state: "hidden" });
@@ -385,7 +396,8 @@ try {
     await page.setViewportSize({ width: 1366, height: 900 });
     await page.reload();
     await text("新增趋势").waitFor();
-    await button("本地开发").waitFor();
+    await text("本地开发").waitFor();
+    assert.equal(await production.isChecked(), false);
     const beforeLocalReview = remoteReads;
     olderVersions.push({ image: publishedImage, revision: "e".repeat(40), at: created });
     await button("后端发布").click();
@@ -408,7 +420,7 @@ try {
     await page.locator(".log-console").waitFor({ state: "hidden" });
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    await button("本地开发").waitFor();
+    await text("本地开发").waitFor();
     const sample = [...savedTasks.values()][0];
     for (let i = 0; i < 8; i++) {
       olderTasks.push({ ...sample, id: "older-" + i, target: "older-commit-" + i });
@@ -437,6 +449,23 @@ try {
     assert.equal(await page.locator('input[type="password"]').count(), 0);
     for (const width of [320, 390, 768, 961, 1366, 1440]) {
       await page.setViewportSize({ width, height: 850 });
+      const toggle = await production.boundingBox();
+      assert(toggle && toggle.x >= 0 && toggle.x + toggle.width <= width, "环境开关超出页面");
+      if (width > 960) {
+        const service = await page.locator("aside .local").boundingBox();
+        assert(
+          service && toggle.x < service.x + service.width &&
+            toggle.y >= service.y - service.height && toggle.y + toggle.height <= service.y,
+          "环境开关应位于左下角本机管理服务上方",
+        );
+      } else {
+        const brand = await page.locator("aside .brand").boundingBox();
+        assert(
+          brand && toggle.x >= brand.x + brand.width &&
+            toggle.y >= brand.y && toggle.y + toggle.height <= brand.y + brand.height,
+          "窄屏环境开关应位于品牌右侧",
+        );
+      }
       for (const name of ["数据概览", "用户管理", "路线管理", "分享管理"]) {
         await button(name).click();
         await page.locator(name === "数据概览" ? ".trend" : ".directory").waitFor();
@@ -477,6 +506,15 @@ try {
       }
     }
     await page.setViewportSize({ width: 320, height: 800 });
+    await production.click();
+    await button("确认切换").click();
+    await warning.waitFor();
+    await production.click();
+    await page.getByRole("dialog", { name: "切换到本地开发？" }).waitFor();
+    assert(await production.isChecked());
+    await button("确认切换").click();
+    await warning.waitFor({ state: "hidden" });
+    assert.equal(await production.isChecked(), false);
     await button("路线管理").click();
     await button("详情").click();
     await page.getByLabel("控制点 1", { exact: true }).waitFor();

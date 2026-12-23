@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState } from "react";
-import { App, Dropdown, Spin } from "antd";
+import { App, Spin, Switch } from "antd";
 import {
-  ChevronDown,
   Cloud,
   PackageCheck,
   LayoutDashboard,
@@ -45,7 +44,8 @@ export function Console() {
   const { modal, message } = App.useApp();
   const navigate: Navigate = (view, owner) => go({ view, owner });
   const prod = session.environment === "production";
-  function switchEnv(target: string) {
+  const EnvironmentIcon = prod ? Cloud : Monitor;
+  function switchEnv(target: Session["environment"]) {
     if (session.environment === target) return;
     modal.confirm({
       title: target === "production" ? "切换到线上生产？" : "切换到本地开发？",
@@ -83,6 +83,15 @@ export function Console() {
             ))}
           </nav>
           <SidebarTerrain />
+          <label className="environment">
+            <EnvironmentIcon size={20} aria-hidden="true" />
+            {prod ? "线上生产" : "本地开发"}
+            <Switch
+              aria-label="线上生产环境"
+              checked={prod}
+              onChange={(checked) => switchEnv(checked ? "production" : "local")}
+            />
+          </label>
           <div className="local">
             <ShieldCheck size={23} aria-hidden="true" />
             <div>
@@ -93,22 +102,6 @@ export function Console() {
         <div className="workspace">
           {prod && <div className="warning" role="alert">线上生产环境 · 修改会直接影响真实账号和路线</div>}
           <div className="workspace-content">
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                selectedKeys: [session.environment],
-                items: [
-                  { key: "local", label: "本地开发", icon: <Monitor size={15} /> },
-                  { key: "production", label: "线上生产", icon: <Cloud size={15} /> },
-                ],
-                onClick: ({ key }) => switchEnv(key),
-              }}
-            >
-              <button className="environment" aria-haspopup="menu">
-                {prod ? "线上生产" : "本地开发"}
-                <ChevronDown size={17} aria-hidden="true" />
-              </button>
-            </Dropdown>
             <main key={session.epoch + location.view + (location.owner ?? "")}>
               <Suspense
                 fallback={

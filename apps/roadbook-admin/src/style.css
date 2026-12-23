@@ -7,7 +7,6 @@
   --side: 228px;
   --gutter: clamp(24px, 3.06vw, 44px);
   --top: 50px;
-  --environment-width: 146px;
 }
 * {
   box-sizing: border-box;
@@ -119,6 +118,30 @@ nav button[aria-current] {
   margin: auto -16px 8px;
   pointer-events: none;
 }
+.environment {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  gap: 8px;
+  border-radius: 11px;
+  color: var(--text);
+  font-weight: 500;
+  cursor: pointer;
+}
+.environment:hover {
+  background: #e8efef;
+}
+.environment .ant-switch {
+  margin-left: auto;
+}
+.prod .environment, .warning {
+  background: #fff1ec;
+  color: #aa321f;
+}
+.prod .environment .ant-switch-checked {
+  background: #aa321f;
+}
 .local {
   margin: 0 8px;
   padding-left: 5px;
@@ -140,12 +163,13 @@ nav button[aria-current] {
   margin-left: var(--side);
 }
 .workspace-content {
-  position: relative;
   max-width: 1540px;
   margin: auto;
   padding: var(--top) var(--gutter) 44px;
 }
-.environment, .refresh {
+.refresh {
+  min-width: 86px;
+  gap: 8px;
   justify-content: center;
   height: 40px;
   border: 1px solid #dfe5e8;
@@ -155,38 +179,9 @@ nav button[aria-current] {
   font-weight: 500;
   font-size: 14.5px;
 }
-.environment {
-  position: absolute;
-  top: var(--top);
-  right: var(--gutter);
-  width: var(--environment-width);
-  color: var(--ink);
-}
-.environment::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #0b9a74;
-}
-.refresh {
-  min-width: 86px;
-  gap: 8px;
-}
-.environment:hover, .refresh:hover {
+.refresh:hover {
   border-color: #a6c7c1;
   background: #f5fbfa;
-}
-.prod .environment, .warning {
-  background: #fff1ec;
-  color: #aa321f;
-  border-color: #ffcabf;
-}
-.prod .environment::before {
-  background: currentColor;
-}
-.prod .environment:hover {
-  border-color: currentColor;
 }
 .warning {
   text-align: center;
@@ -195,7 +190,7 @@ nav button[aria-current] {
 }
 .heading {
   align-items: flex-start;
-  margin: 0 calc(var(--environment-width) + 12px) 37px 0;
+  margin-bottom: 37px;
 }
 .heading p {
   margin-top: 5px;
@@ -221,7 +216,6 @@ nav button[aria-current] {
     --side: 194px;
     --gutter: 22px;
     --top: 32px;
-    --environment-width: 130px;
   }
   aside {
     padding-top: 32px;
@@ -239,6 +233,9 @@ nav button[aria-current] {
   h1 {
     font-size: 28px;
   }
+  .environment {
+    padding: 0 6px;
+  }
   .local {
     margin: 0;
   }
@@ -247,7 +244,7 @@ nav button[aria-current] {
   .terrain {
     display: none;
   }
-  .local {
+  .environment {
     margin-top: auto;
   }
 }
@@ -256,10 +253,11 @@ nav button[aria-current] {
     --side: 0px;
     --top: 24px;
   }
-  aside, .workspace-content {
-    position: static;
-  }
   aside {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
     width: 100%;
     padding: 0 var(--gutter) 10px;
     border: 0;
@@ -276,9 +274,11 @@ nav button[aria-current] {
     height: 32px;
   }
   .environment {
-    top: 14px;
+    grid-area: 1 / 2;
+    margin: 0;
   }
   nav {
+    grid-column: 1 / -1;
     grid-template-columns: repeat(5, 1fr);
     gap: 4px;
   }
@@ -297,7 +297,6 @@ nav button[aria-current] {
   :root {
     --top: 18px;
     --gutter: 14px;
-    --environment-width: 118px;
   }
   h1 {
     font-size: 24px;
@@ -321,7 +320,10 @@ nav button[aria-current] {
     font-size: 13px;
     border-radius: 9px;
   }
-  .environment, .refresh {
+  .environment svg {
+    display: none;
+  }
+  .refresh {
     font-size: 14px;
     gap: 6px;
     height: 38px;
