@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>四川轨迹列表助手 · growthX</title>
+  <link rel="stylesheet" href="panel.css">
+  <script type="module" src="panel.js"></script>
+</head>
+<body>
+  <header><b>growthX</b><span>本地研究工具</span></header>
+  <main>
+    <div class="heading">
+      <h1>四川轨迹列表</h1>
+      <span id="state" role="status">检查中</span>
+    </div>
+    <p class="summary">全部类型　/　全部长度　/　综合排名</p>
+    <section>
+      <div class="row"><strong>保存位置</strong><div>
+        <button id="authorize" hidden>重新授权</button>
+        <button id="folder" disabled>选择文件夹</button>
+      </div></div>
+      <p id="path">正在检查上次选择的文件夹…</p>
+      <p id="storageWarning" role="status" hidden>目录未能记住，下次打开需重新选择。</p>
+      <label class="row">采集范围
+        <select id="limit">
+          <option value="3">本批次 3 页</option>
+          <option value="10">本批次 10 页</option>
+          <option value="0">直到末页</option>
+        </select>
+      </label>
+    </section>
+    <section class="stats">
+      <div>当前页<strong id="page">—</strong></div>
+      <div>已存页数<strong id="pages">—</strong></div>
+      <div>记录数<strong id="count">—</strong></div>
+      <div class="process">
+        <div class="row"><b id="phase">等待开始</b><span id="duration">—</span></div>
+        <ol id="steps" aria-label="本页处理进度">
+          <li>翻页加载</li><li>列表稳定</li><li>解析校验</li><li>写入与断点</li>
+        </ol>
+      </div>
+    </section>
+    <section class="efficiency">
+      <div class="row"><strong>本次采集效率</strong><span id="elapsed">00:00</span></div>
+      <div class="rates">
+        <div><b id="avg">—</b>平均处理耗时</div>
+        <div><b id="ppm">—</b>页 / 分钟</div>
+        <div><b id="rpm">—</b>条 / 分钟</div>
+      </div>
+      <div id="eta" hidden></div>
+      <details id="breakdown">
+        <summary>耗时明细</summary>
+        <div id="recent"></div>
+        <table>
+          <thead><tr><th>阶段</th><th>本页</th><th>最近已存</th><th>近期均值</th><th>占比</th></tr></thead>
+          <tbody id="timings"></tbody>
+        </table>
+      </details>
+    </section>
+    <div id="message" aria-live="polite">正在检查标签页…</div>
+    <aside id="failure" hidden>
+      <div class="row"><strong id="failureTitle">失败现场</strong><button id="copy">复制诊断</button></div>
+      <p id="failureStatus" role="status"></p>
+      <details><summary>查看现场</summary><textarea id="report" readonly aria-label="脱敏诊断信息"></textarea></details>
+    </aside>
+    <label class="check"><input type="checkbox" id="consent">我已确认有权自动翻页并保存这些列表数据</label>
+    <div class="actions">
+      <button id="resume" hidden disabled>继续采集</button>
+      <button id="here" hidden disabled>从当前页开始</button>
+      <button id="start" disabled>新建批次</button>
+      <button hidden id="pause">暂停</button>
+    </div>
+    <footer><span id="paceLabel"></span>遇到验证会暂停，请保留原标签页和本窗口。</footer>
+  </main>
+</body>
+</html>
